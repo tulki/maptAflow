@@ -78,20 +78,25 @@ export function openLeadingInside(snapshot: Snapshot, id: Id): Node[] {
   return openSubtree(snapshot, id).filter((n) => n.type === 'leading');
 }
 
-/** Every visible `task` and `leading` inside is done, and there is at least one (model C5). */
+/**
+ * Hint "Внутри не осталось открытых шагов — закрыть?" (model C5): no visible
+ * `task` or `leading` inside is still open, and at least one of them is done.
+ * Failed and dropped ones do not block the hint.
+ */
 export function allInsideDone(snapshot: Snapshot, id: Id): boolean {
-  const result: Node[] = [];
+  const steps: Node[] = [];
   const seen = new Set<Id>([id]);
   const visit = (parentId: Id) => {
     for (const child of children(snapshot, parentId)) {
       if (seen.has(child.id) || child.removed) continue;
       seen.add(child.id);
-      if (child.type === 'task' || child.type === 'leading') result.push(child);
+      if (child.type === 'task' || child.type === 'leading') steps.push(child);
       visit(child.id);
     }
   };
   visit(id);
-  return result.length > 0 && result.every((n) => n.type !== 'link' && n.status === 'done');
+  const status = (n: Node) => (n.type === 'link' ? undefined : n.status);
+  return !steps.some((n) => status(n) === 'active') && steps.some((n) => status(n) === 'done');
 }
 
 /** Entries without `removed`. */
