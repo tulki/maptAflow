@@ -38,7 +38,7 @@ import { applyAll } from './reduce';
 import * as rules from './rules';
 import { openDescendants, openLeadingInside } from './state';
 import { isLocalDate, localDateAt, timestampAt } from './time';
-import { children } from './tree';
+import { ancestors, children } from './tree';
 
 export interface CommandContext {
   snapshot: Snapshot;
@@ -53,8 +53,12 @@ export interface CommandContext {
 
 /** Something the command did besides the asked change; the app turns these into notices. */
 export type Consequence =
-  /** A closed node was reopened because a child was added or moved into it (C6). */
-  | { kind: 'reopened'; node: Id }
+  /**
+   * Closed nodes reopened because a child was added or moved into them (C6):
+   * every closed ancestor up to the first open one, nearest first. One notice
+   * ("Снова открыты: …") for all of them.
+   */
+  | { kind: 'reopened'; nodes: Id[] }
   /** After closing: open descendants now closed with it (C2). `canMoveUp` is false for direct children of a goal. */
   | { kind: 'closedAlong'; node: Id; open: Id[]; canMoveUp: boolean }
   /** Closed with open `leading` inside; they will not count (C3). */
@@ -174,12 +178,19 @@ function emitNodeUpdate(
   }
 }
 
-/** Reopen a closed parent when a node is added or moved into it (C6). */
-function reopenParent(batch: Batch, parentId: Id): void {
-  const parent = batch.snapshot.byId[parentId];
-  if (!parent || parent.type === 'link' || parent.status === 'active') return;
-  batch.emit('node.status', parentId, { from: parent.status, to: 'active' });
-  batch.consequences.push({ kind: 'reopened', node: parentId });
+/**
+ * Reopen the closed parent and every closed ancestor above it, up to the
+ * first open one (the goal included), when a node is added or moved in (C6).
+ * One `node.status` event per node.
+ */
+function reopenUpwards(batch: Batch, parentId: Id): void {
+  const reopened: Id[] = [];
+  for (const node of [batch.snapshot.byId[parentId], ...ancestors(batch.snapshot, parentId)]) {
+    if (!node || node.type === 'link' || node.status === 'active') break;
+    batch.emit('node.status', node.id, { from: node.status, to: 'active' });
+    reopened.push(node.id);
+  }
+  if (reopened.length > 0) batch.consequences.push({ kind: 'reopened', nodes: reopened });
 }
 
 /** `toward` of the latest earlier mark of the node (T9). */
@@ -258,7 +269,7 @@ export function createGoal(
   return batch.result();
 }
 
-/** New child, last among siblings unless `order` is given. Reopens a closed parent (C6). */
+/** New child, last among siblings unless `order` is given. Reopens closed ancestors (C6). */
 export function createNode(
   ctx: CommandContext,
   input: { parent: Id; title: string; type: Exclude<NodeType, 'goal' | 'link'>; order?: OrderKey },
@@ -278,7 +289,7 @@ export function createNode(
     ...(input.type === 'leading' ? { weight: DEFAULT_WEIGHT } : {}),
   } as Node;
   batch.emit('node.created', node.id, node);
-  reopenParent(batch, input.parent);
+  reopenUpwards(batch, input.parent);
   return batch.result();
 }
 
@@ -382,7 +393,7 @@ export function setDue(ctx: CommandContext, id: Id, due: LocalDate | null): Comm
   return batch.result();
 }
 
-/** Last among new siblings unless `order` is given. Reopens a closed new parent (C6). */
+/** Last among new siblings unless `order` is given. Reopens closed ancestors (C6). */
 export function move(ctx: CommandContext, id: Id, newParent: Id, order?: OrderKey): CommandResult {
   const refused = refuse(rules.canMove(ctx.snapshot, id, newParent));
   if (refused) return refused;
@@ -393,7 +404,7 @@ export function move(ctx: CommandContext, id: Id, newParent: Id, order?: OrderKe
     to: newParent,
     order: order ?? orderAtEnd(ctx.snapshot, newParent, id),
   });
-  reopenParent(batch, newParent);
+  reopenUpwards(batch, newParent);
   return batch.result();
 }
 
