@@ -51,7 +51,7 @@ Before every commit: `npm run typecheck && npm run test && npm run lint` must pa
 
 ## Git
 
-- Never change `git config` (author name/email). Commits are authored by the human running the agent.
+- Don't change `git config` unless the human asks. Commits must be authored by the human's GitHub identity, not noreply@anthropic.com.
 - Small commits, Conventional Commits style (`feat(core): …`, `test(core): …`, `chore: …`).
 - One milestone (or sub-milestone) per branch and pull request. Do not push to `main` directly.
 - Commit messages and code comments in English.
