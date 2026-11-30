@@ -11,5 +11,13 @@ export default defineConfig(({ command }) => ({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/core/**/*.ts'],
+      exclude: ['src/**/*.test.ts', 'src/**/test-utils.ts', 'src/core/model.ts'],
+      reporter: ['text-summary', 'text'],
+      // TZ §9: core and format are covered for at least 90% of lines.
+      thresholds: { lines: 90, statements: 90, functions: 90, branches: 85 },
+    },
   },
 }));
