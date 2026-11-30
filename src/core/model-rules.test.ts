@@ -341,7 +341,7 @@ describe('C — closing', () => {
     expect(w.node(g).status).toBe('active');
   });
 
-  it('C5: "everything inside is done" when every task and leading inside is done', async () => {
+  it('C5: the hint shows when no task or leading inside is open and one is done', async () => {
     const { allInsideDone } = await import('./state');
     const w = new World();
     const g = w.goal();
@@ -349,11 +349,17 @@ describe('C — closing', () => {
     expect(allInsideDone(w.snapshot, folder)).toBe(false);
     const a = w.add(folder, 'task', 'A');
     const b = w.add(folder, 'leading', 'B');
+    const c = w.add(folder, 'task', 'C');
     w.add(folder, 'repeat', 'R');
-    w.run((c) => cmd.close(c, a, 'done'));
+    w.run((x) => cmd.close(x, b, 'failed', 'не вышло'));
+    w.run((x) => cmd.close(x, c, 'dropped', 'гипотеза'));
+    // Only failed and dropped: nothing is done yet.
     expect(allInsideDone(w.snapshot, folder)).toBe(false);
-    w.run((c) => cmd.close(c, b, 'done'));
+    w.run((x) => cmd.close(x, a, 'done'));
+    // Failed and dropped do not block the hint; open repeat and note do not count.
     expect(allInsideDone(w.snapshot, folder)).toBe(true);
+    w.add(folder, 'task', 'D');
+    expect(allInsideDone(w.snapshot, folder)).toBe(false);
   });
 
   it('C6: adding or moving into a closed node reopens it; siblings keep their status', () => {
@@ -364,13 +370,41 @@ describe('C — closing', () => {
     w.run((c) => cmd.close(c, failed, 'failed', 'не вышло'));
     w.run((c) => cmd.close(c, folder, 'done'));
     w.add(folder, 'task', 'Новый');
-    expect(w.consequences).toEqual([{ kind: 'reopened', node: folder }]);
+    expect(w.consequences).toEqual([{ kind: 'reopened', nodes: [folder] }]);
     expect(w.node(folder).status).toBe('active');
     expect(w.node(failed).status).toBe('failed');
     const other = w.add(g, 'task', 'Другой');
     w.run((c) => cmd.close(c, folder, 'done'));
     w.run((c) => cmd.move(c, other, folder));
-    expect(w.consequences).toEqual([{ kind: 'reopened', node: folder }]);
+    expect(w.consequences).toEqual([{ kind: 'reopened', nodes: [folder] }]);
+  });
+
+  it('C6: every closed ancestor up to the first open one reopens, the goal included', () => {
+    const w = new World();
+    const g = w.goal('Цель', 1);
+    const top = w.add(g, 'note', 'Верх');
+    const middle = w.add(top, 'note', 'Середина');
+    const leaf = w.add(middle, 'note', 'Низ');
+    w.run((c) => cmd.close(c, middle, 'dropped', 'старое'));
+    w.run((c) => cmd.close(c, leaf, 'done'));
+    w.run((c) => cmd.close(c, g, 'done'));
+    // top is open, so the walk stops there and the goal stays closed.
+    const { events } = w.run((c) =>
+      cmd.createNode(c, { parent: leaf, type: 'task', title: 'Новый' }),
+    );
+    expect(events.map((e) => [e.type, e.target])).toEqual([
+      ['node.created', events[0]!.target],
+      ['node.status', leaf],
+      ['node.status', middle],
+    ]);
+    expect(w.consequences).toEqual([{ kind: 'reopened', nodes: [leaf, middle] }]);
+    expect(w.node(g).status).toBe('done');
+    // With every ancestor closed, the goal reopens too.
+    w.run((c) => cmd.close(c, top, 'done'));
+    w.run((c) => cmd.close(c, middle, 'done'));
+    w.add(middle, 'task', 'Ещё');
+    expect(w.consequences).toEqual([{ kind: 'reopened', nodes: [middle, top, g] }]);
+    expect(effectiveState(w.snapshot, middle)).toBe('active');
   });
 
   it('C7: leading and goal are not closed by a tap in the to-do list', () => {

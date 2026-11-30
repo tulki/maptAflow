@@ -35,18 +35,26 @@ describe('scenarios', () => {
     expect(progressHistory(w.events, books).map((p) => p.after)).toEqual([1, 2, 3]);
   });
 
-  it('теннис: each tournament is a leading whose weight is the number of wins', () => {
+  it('теннис: each tournament is a leading with weight 1, done or failed', () => {
     const w = new World();
-    const tennis = w.goal('100 побед', 100);
+    const tennis = w.goal('Выиграть 10 турниров', 10);
     const t1 = w.add(tennis, 'leading', 'Турнир в Алматы');
     const match = w.add(t1, 'task', 'Четвертьфинал');
+    expect(w.node(t1).weight).toBe(1);
+    // Matches inside a tournament are not counted on their own (K4).
     expect(w.attempt((c) => cmd.setType(c, match, 'leading')).ok).toBe(false);
     w.run((c) => cmd.close(c, match, 'done'));
-    w.run((c) => cmd.setWeight(c, t1, 3));
     w.run((c) => cmd.close(c, t1, 'done'));
     const t2 = w.add(tennis, 'leading', 'Турнир в Астане');
     w.run((c) => cmd.close(c, t2, 'failed', 'проиграл в первом круге'));
-    expect(progress(w.snapshot, tennis)).toBe(3);
+    const t3 = w.add(tennis, 'leading', 'Турнир в Шымкенте');
+    w.run((c) => cmd.close(c, t3, 'done'));
+    expect(progress(w.snapshot, tennis)).toBe(2);
+    // Closing never touches the weight: only setWeight changes it.
+    expect(
+      w.events.filter((e) => e.type === 'node.status').every((e) => !('weight' in e.data)),
+    ).toBe(true);
+    expect([t1, t2, t3].map((t) => w.node(t).weight)).toEqual([1, 1, 1]);
   });
 
   it('закрыл папку с повторяемой внутри и «Поднять выше»', () => {
