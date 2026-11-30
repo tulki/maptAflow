@@ -1,3 +1,5 @@
+⚠️ README is being rewritten. Current plan: docs/app/TZ.md, format: docs/format/SPEC.md
+
 # maptAflow
 
 **maptAflow** is a local-first desktop tool for structuring complex goals into executable trees.
