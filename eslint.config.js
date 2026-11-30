@@ -22,6 +22,10 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   {
     languageOptions: { globals: { ...globals.browser } },
+    rules: {
+      // Contract stubs and callbacks often ignore some parameters.
+      '@typescript-eslint/no-unused-vars': ['error', { args: 'none' }],
+    },
   },
   {
     files: ['src/ui/**/*.{ts,tsx}'],
