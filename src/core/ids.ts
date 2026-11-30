@@ -1,19 +1,25 @@
 /** Identifiers, mark IDs and sibling order keys (SPEC 4.1, 4.5, 7.1). */
-import type { Id, LocalDate, OrderKey } from './model';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
+import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing';
+import { v5 as uuidv5, v7 as uuidv7 } from 'uuid';
+import { MARK_ID_NAMESPACE, type Id, type LocalDate, type OrderKey } from './model';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** New UUIDv7 for nodes, entries, documents, attachments and events. */
 export function newId(): Id {
-  throw new Error('not implemented');
+  return uuidv7();
 }
 
 /** Derived mark ID: UUIDv5(MARK_ID_NAMESPACE, `"<nodeId>/<YYYY-MM-DD>"`) (SPEC 7.1). */
 export function markId(nodeId: Id, date: LocalDate): Id {
-  throw new Error('not implemented');
+  return uuidv5(`${nodeId}/${date}`, MARK_ID_NAMESPACE);
 }
 
 /** Canonical lowercase UUID. */
 export function isUuid(value: string): boolean {
-  throw new Error('not implemented');
+  return UUID_RE.test(value);
 }
 
 /**
@@ -21,15 +27,15 @@ export function isUuid(value: string): boolean {
  * `null` for `a` = before the first; `null` for `b` = after the last.
  */
 export function orderBetween(a: OrderKey | null, b: OrderKey | null): OrderKey {
-  throw new Error('not implemented');
+  return generateKeyBetween(a, b);
 }
 
 /** `n` evenly spread keys strictly between `a` and `b`. */
 export function orderKeysBetween(a: OrderKey | null, b: OrderKey | null, n: number): OrderKey[] {
-  throw new Error('not implemented');
+  return generateNKeysBetween(a, b, n);
 }
 
 /** SHA-256 of the UTF-8 text, lowercase hex. Used for document and day-note bodies. */
 export function textHash(text: string): string {
-  throw new Error('not implemented');
+  return bytesToHex(sha256(utf8ToBytes(text)));
 }
