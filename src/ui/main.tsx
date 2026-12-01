@@ -1,5 +1,8 @@
-import '@fontsource-variable/inter';
-import '@fontsource-variable/manrope';
+import '@fontsource-variable/literata/opsz.css';
+import '@fontsource-variable/literata/opsz-italic.css';
+import '@fontsource-variable/golos-text';
+import '@fontsource/ibm-plex-mono/400.css';
+import '@fontsource/ibm-plex-mono/500.css';
 import './tokens.css';
 import './styles.css';
 import { createRoot } from 'solid-js';
