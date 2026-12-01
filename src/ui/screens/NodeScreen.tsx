@@ -24,7 +24,8 @@ import { nodeMeta, scheduleDays, titleOf } from '../describe';
 import { shortDate } from '../format';
 import { hrefOf } from '../router';
 import { strings } from '../strings';
-import { CloseDialog } from './CloseDialog';
+import { CloseSheet } from '../sheets/CloseSheet';
+import { CountSheet } from '../sheets/CountSheet';
 
 /** Depth of the tree window before branches fold into "+N" (TZ §7.4). */
 const WINDOW_DEPTH = 2;
@@ -286,10 +287,11 @@ function NodePanel(props: { node: Node; hint?: 'firstLeading' }) {
 
       <Show when={closing()}>
         {(status) => (
-          <CloseDialog
+          <CloseSheet
             nodeId={props.node.id}
             initial={status()}
-            onClose={() => setClosing(undefined)}
+            onCancel={() => setClosing(undefined)}
+            onDone={() => setClosing(undefined)}
           />
         )}
       </Show>
@@ -385,14 +387,13 @@ function GoalFields(props: { goal: GoalNode; onResult: Report }) {
 /** "Шаг / Ведущая / Повторяемая / Папка" with disabled options and their reasons (TZ §7.5). */
 function TypeSwitcher(props: { node: Node; onResult: Report }) {
   const app = useApp();
-  const choose = (type: Exclude<NodeType, 'goal' | 'link'>) => {
-    if (
-      needsCountConfirmation(app.store.snapshot(), props.node.id, type) &&
-      !confirm(strings.node.countConfirm)
-    ) {
-      return;
-    }
+  /** A done item about to become a result: «Засчитать?» first (K3). */
+  const [counting, setCounting] = createSignal<Exclude<NodeType, 'goal' | 'link'>>();
+  const apply = (type: Exclude<NodeType, 'goal' | 'link'>) =>
     void app.commands.setType(props.node.id, type).then(props.onResult);
+  const choose = (type: Exclude<NodeType, 'goal' | 'link'>) => {
+    if (needsCountConfirmation(app.store.snapshot(), props.node.id, type)) setCounting(type);
+    else apply(type);
   };
   return (
     <fieldset class="chips">
@@ -413,6 +414,18 @@ function TypeSwitcher(props: { node: Node; onResult: Report }) {
           );
         }}
       </For>
+      <Show when={counting()}>
+        {(type) => (
+          <CountSheet
+            nodeId={props.node.id}
+            onConfirm={() => {
+              apply(type());
+              setCounting(undefined);
+            }}
+            onClose={() => setCounting(undefined)}
+          />
+        )}
+      </Show>
     </fieldset>
   );
 }

@@ -8,7 +8,7 @@ import { nodeMeta, titleOf } from '../describe';
 import { dateOfTimestamp, shortDate } from '../format';
 import { hrefOf } from '../router';
 import { strings } from '../strings';
-import { CloseDialog } from './CloseDialog';
+import { CloseSheet } from '../sheets/CloseSheet';
 
 /** Entering a goal (TZ §7.3): title and counter, why, the path so far, next step. */
 export function GoalEntryScreen(props: { id: Id }) {
@@ -137,7 +137,14 @@ function GoalEntry(props: { goal: GoalNode }) {
       </section>
 
       <Show when={closing()}>
-        {(id) => <CloseDialog nodeId={id()} initial="done" onClose={() => setClosing(undefined)} />}
+        {(id) => (
+          <CloseSheet
+            nodeId={id()}
+            initial="done"
+            onCancel={() => setClosing(undefined)}
+            onDone={() => setClosing(undefined)}
+          />
+        )}
       </Show>
     </main>
   );

@@ -1,15 +1,17 @@
 import { For, Match, Show, Switch } from 'solid-js';
 import { BottomNav } from './components/BottomNav';
 import { NoticeList } from './components/NoticeList';
+import { Toasts } from './components/Toasts';
 import { useApp } from './context';
+import { isPhone } from './layout';
 import { hrefOf, route, type Route } from './router';
 import { DataScreen } from './screens/DataScreen';
 import { GoalEntryScreen } from './screens/GoalEntryScreen';
 import { GoalsScreen } from './screens/GoalsScreen';
 import { NewGoalScreen } from './screens/NewGoalScreen';
 import { NodeScreen } from './screens/NodeScreen';
-import { TodoScreen } from './screens/TodoScreen';
 import { strings } from './strings';
+import { TodayScreen } from './today/TodayScreen';
 
 /** The current route if it has this name, for `<Match>`. */
 function routeOf<N extends Route['name']>(name: N): Extract<Route, { name: N }> | undefined {
@@ -17,8 +19,50 @@ function routeOf<N extends Route['name']>(name: N): Extract<Route, { name: N }> 
   return current.name === name ? (current as Extract<Route, { name: N }>) : undefined;
 }
 
-/** Layout (TZ §7.12): bottom navigation on the phone, goals on the left on a computer. */
+/** One app, two layouts by width (docs/design/v2 §1). */
 export function App() {
+  return (
+    <Show when={isPhone()} fallback={<DesktopLayout />}>
+      <PhoneLayout />
+    </Show>
+  );
+}
+
+/**
+ * Phone (`< 768px`): one screen, «Сегодня», no bottom panel (§4). "Данные и
+ * копии" opens from its menu; a new goal only when there are none yet.
+ */
+function PhoneLayout() {
+  const app = useApp();
+  return (
+    <div class="phone">
+      <Show when={app.store.ready()} fallback={<p class="screen">{strings.common.loading}</p>}>
+        <Switch fallback={<TodayScreen />}>
+          <Match when={route().name === 'data'}>
+            <BackToToday />
+            <DataScreen />
+          </Match>
+          <Match when={route().name === 'newGoal'}>
+            <BackToToday />
+            <NewGoalScreen />
+          </Match>
+        </Switch>
+      </Show>
+      <Toasts notices />
+    </div>
+  );
+}
+
+function BackToToday() {
+  return (
+    <a class="back-link" href={hrefOf({ name: 'today' })}>
+      ‹ {strings.today.back}
+    </a>
+  );
+}
+
+/** Computer (`≥ 768px`): goals on the left. Redone in stage B (§5). */
+function DesktopLayout() {
   const app = useApp();
   return (
     <div class="layout">
@@ -53,11 +97,12 @@ export function App() {
               <DataScreen />
             </Match>
             <Match when={route().name === 'today'}>
-              <TodoScreen />
+              <TodayScreen />
             </Match>
           </Switch>
         </Show>
       </div>
+      <Toasts />
     </div>
   );
 }
