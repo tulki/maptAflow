@@ -1,29 +1,18 @@
 /**
  * Hash routes, so the app works from any path on GitHub Pages and offline.
- * `#/today`, `#/goals`, `#/goals/new`, `#/goal/<id>`, `#/node/<id>`, `#/data`.
+ * `#/today`, `#/node/<id>` (a goal, or an item selected in its goal), `#/data`.
+ * Older links (`#/goals`, `#/goal/<id>`) still open.
  */
 import { createSignal } from 'solid-js';
 import type { Id } from '../core/model';
 
-export type Route =
-  | { name: 'today' }
-  | { name: 'goals' }
-  | { name: 'newGoal' }
-  | { name: 'goal'; id: Id }
-  | { name: 'node'; id: Id; hint?: 'firstLeading' }
-  | { name: 'data' };
+export type Route = { name: 'today' } | { name: 'node'; id: Id } | { name: 'data' };
 
 export function parseRoute(hash: string): Route {
-  const [path = '', query = ''] = hash.replace(/^#/, '').split('?');
+  const [path = ''] = hash.replace(/^#/, '').split('?');
   const parts = path.split('/').filter(Boolean);
-  if (parts[0] === 'goals' && parts[1] === 'new') return { name: 'newGoal' };
-  if (parts[0] === 'goals') return { name: 'goals' };
-  if (parts[0] === 'goal' && parts[1]) return { name: 'goal', id: parts[1] };
-  if (parts[0] === 'node' && parts[1]) {
-    return query === 'hint=firstLeading'
-      ? { name: 'node', id: parts[1], hint: 'firstLeading' }
-      : { name: 'node', id: parts[1] };
-  }
+  if ((parts[0] === 'node' || parts[0] === 'goal') && parts[1])
+    return { name: 'node', id: parts[1] };
   if (parts[0] === 'data') return { name: 'data' };
   return { name: 'today' };
 }
@@ -32,14 +21,8 @@ export function hrefOf(route: Route): string {
   switch (route.name) {
     case 'today':
       return '#/today';
-    case 'goals':
-      return '#/goals';
-    case 'newGoal':
-      return '#/goals/new';
-    case 'goal':
-      return `#/goal/${route.id}`;
     case 'node':
-      return `#/node/${route.id}${route.hint ? `?hint=${route.hint}` : ''}`;
+      return `#/node/${route.id}`;
     case 'data':
       return '#/data';
   }
@@ -52,6 +35,12 @@ if (hasWindow)
 
 export { route };
 
-export function navigate(to: Route): void {
-  window.location.hash = hrefOf(to);
+/** Go to a route; `replace` keeps the history clean when only the selection changes. */
+export function navigate(to: Route, options: { replace?: boolean } = {}): void {
+  if (options.replace) {
+    window.history.replaceState(null, '', hrefOf(to));
+    setRoute(to);
+  } else {
+    window.location.hash = hrefOf(to);
+  }
 }

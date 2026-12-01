@@ -127,14 +127,6 @@ export function DataScreen() {
             )}
           </For>
         </fieldset>
-        <label class="checkbox">
-          <input
-            type="checkbox"
-            checked={settings().showGoalEntry}
-            onChange={(e) => updateSettings({ showGoalEntry: e.currentTarget.checked })}
-          />
-          {strings.data.showEntry}
-        </label>
       </section>
     </main>
   );

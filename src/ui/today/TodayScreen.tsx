@@ -6,7 +6,8 @@ import { CheckIcon, DotsIcon, PlusIcon, RepeatIcon, StarIcon } from '../componen
 import { today, useApp } from '../context';
 import { titleOf } from '../describe';
 import { weekdayDate } from '../format';
-import { hrefOf, navigate } from '../router';
+import { openNewGoal } from '../dialogs';
+import { navigate } from '../router';
 import { CloseSheet } from '../sheets/CloseSheet';
 import { strings } from '../strings';
 import { runUndo } from '../undo';
@@ -46,9 +47,9 @@ export function TodayScreen() {
         fallback={
           <div class="today__empty">
             <p>{strings.today.noGoals}</p>
-            <a class="pill pill--quiet" href={hrefOf({ name: 'newGoal' })}>
+            <button type="button" class="pill pill--quiet" onClick={openNewGoal}>
               {strings.today.newGoal}
-            </a>
+            </button>
           </div>
         }
       >

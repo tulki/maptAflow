@@ -21,6 +21,8 @@
   /* Supporting shades taken from the v2 mockups */
   --on-accent: #ffffff;
   --accent-hover: #0a463d;
+  --accent-faint: #f0f6f4;
+  --stepper-bg: #f0f2ef;
   --line-soft: #eceeea;
   --control: #a3aba6;
   --control-2: #c9cfcb;
@@ -34,6 +36,7 @@
   --shadow-toast: 0 8px 24px rgb(18 24 21 / 18%);
   --shadow-accent: 0 8px 20px rgb(14 94 82 / 28%);
   --shadow-menu: 0 8px 24px rgb(18 24 21 / 14%);
+  --shadow-card: 0 1px 3px rgb(18 24 21 / 8%);
 
   /* Fonts */
   --font-heading: 'Manrope Variable', 'Manrope', system-ui, sans-serif;
@@ -87,6 +90,15 @@
   --goal-card: 136px;
   --content-width: 720px;
   --sidebar-width: 280px;
+  --sidebar-min: 220px;
+  --panel-min: 320px;
+  --panel-max: 380px;
+  --tree-row: 48px;
+  --tree-indent: 32px;
+  --tree-icon: 22px;
+  --fs-goal: 32px;
+  --fs-panel-title: 24px;
+  --fs-brand: 20px;
   --sheet-width: 480px;
   --border-width: 1px;
   --closed-opacity: 0.4;

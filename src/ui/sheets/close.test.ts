@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as cmd from '../../core/commands';
 import { World } from '../../core/test-utils';
-import {
-  canMoveUp,
-  closeOptions,
-  firstOption,
-  leadingLost,
-  needsReason,
-  openInside,
-} from './close';
+import { closeOptions, firstOption, leadingLost, needsReason, openInside } from './close';
 
 describe('closing sheet', () => {
   it('offers outcomes by type, with "Отпустить" for a goal', () => {
@@ -48,7 +41,7 @@ describe('closing sheet', () => {
     expect(needsReason('dropped')).toBe(true);
   });
 
-  it("lists what is open inside with core's canMoveUp flag", () => {
+  it('lists what is open inside with the flag of closePreview', () => {
     const w = new World();
     const goal = w.goal();
     const folder = w.add(goal, 'note', 'Книги');
@@ -56,20 +49,14 @@ describe('closing sheet', () => {
     const chapters = w.add(book, 'task', 'Главы 1–3');
     const lead = w.add(book, 'leading', 'Прочитать');
     const inner = w.add(lead, 'task', 'Внутри');
-    /** The flag core reports when the node is really closed. */
-    const coreFlag = (id: string) => {
-      const result = cmd.close(w.ctx, id, 'dropped', 'причина');
-      if (!result.ok) return false;
-      const along = result.consequences.find((c) => c.kind === 'closedAlong');
-      return along?.kind === 'closedAlong' && along.canMoveUp;
-    };
+    // Core's closePreview: lifting is offered everywhere except when closing the goal.
     expect(openInside(w.snapshot, book)).toEqual([
-      { id: chapters, title: 'Главы 1–3', type: 'task', canKeep: coreFlag(book) },
-      { id: lead, title: 'Прочитать', type: 'leading', canKeep: coreFlag(book) },
-      { id: inner, title: 'Внутри', type: 'task', canKeep: coreFlag(book) },
+      { id: chapters, title: 'Главы 1–3', type: 'task', canKeep: true },
+      { id: lead, title: 'Прочитать', type: 'leading', canKeep: true },
+      { id: inner, title: 'Внутри', type: 'task', canKeep: true },
     ]);
-    for (const id of [goal, folder, book]) expect(canMoveUp(w.snapshot, id)).toBe(coreFlag(id));
-    expect(canMoveUp(w.snapshot, 'nope')).toBe(false);
+    expect(openInside(w.snapshot, folder).every((o) => o.canKeep)).toBe(true);
+    expect(openInside(w.snapshot, goal).every((o) => !o.canKeep)).toBe(true);
     expect(openInside(w.snapshot, 'nope')).toEqual([]);
     expect(leadingLost(w.snapshot, book, new Set())).toBe(1);
     expect(leadingLost(w.snapshot, book, new Set([lead]))).toBe(0);

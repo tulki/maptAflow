@@ -3,11 +3,10 @@ import { createSignal } from 'solid-js';
 
 export interface Settings {
   orbitDays: 7 | 30;
-  showGoalEntry: boolean;
 }
 
 const KEY = 'mapta.settings';
-const DEFAULTS: Settings = { orbitDays: 7, showGoalEntry: true };
+const DEFAULTS: Settings = { orbitDays: 7 };
 
 function read(): Settings {
   try {
