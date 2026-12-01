@@ -21,7 +21,7 @@ export default defineConfig(({ command, isPreview }) => ({
         start_url: '.',
         scope: '.',
         display: 'standalone',
-        background_color: '#f3f4f1',
+        background_color: '#f5f6f3',
         theme_color: '#0e5e52',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
