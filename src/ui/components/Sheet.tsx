@@ -6,6 +6,8 @@ export type CloseSheet = () => void;
 
 /** Swipe distance that closes the sheet, px. */
 const SWIPE_CLOSE = 80;
+/** Clicks on the scrim right after opening come from the opening tap. */
+const OPEN_GRACE_MS = 350;
 /** Matches `--sheet-ms`: the sheet slides out before it is removed. */
 const LEAVE_MS = 240;
 
@@ -28,8 +30,10 @@ export function Sheet(props: {
   let startY: number | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
+  let openedAt = 0;
   onMount(() => {
     if (!dialog.open) dialog.showModal();
+    openedAt = performance.now();
   });
   onCleanup(() => {
     clearTimeout(timer);
@@ -69,7 +73,8 @@ export function Sheet(props: {
       }}
       onClick={(e) => {
         // A click on the dialog box itself is a click on the scrim around the content.
-        if (e.target === dialog) close();
+        // The click that follows the tap which opened the sheet is not a request to close it.
+        if (e.target === dialog && performance.now() - openedAt > OPEN_GRACE_MS) close();
       }}
     >
       <div class="sheet__inner">

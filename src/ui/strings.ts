@@ -320,7 +320,6 @@ export const strings = {
     menu: 'Меню: данные, карта',
     menuData: 'Данные и копии',
     menuMap: 'Открыть карту (удобнее на компьютере)',
-    menuMapSoon: 'скоро',
     mark: (title: string) => `Отметить «${title}»`,
     unmark: (title: string) => `Снять отметку «${title}»`,
     markedToday: (title: string) => `«${title}»: день отмечен`,
@@ -408,6 +407,42 @@ export const strings = {
 
   sheet: {
     close: 'Закрыть шторку',
+  },
+
+  /** «Карта» (docs/design/v2 §5). */
+  map: {
+    label: (goal: string) => `Карта цели «${goal}». Стрелки — ходить, Enter — новый пункт рядом.`,
+    selected: (title: string) => `Выбрано: ${title}`,
+    crumbs: 'Путь к ветке',
+    wholeGoal: 'вся цель',
+    next: 'дальше',
+    addStep: '+ шаг',
+    addKey: 'Enter',
+    insideOf: (done: number, total: number) => `${done} из ${total} внутри`,
+    done: (n: number) => `Сделано · ${n}`,
+    zoomOut: 'Отдалить',
+    zoomIn: 'Приблизить',
+    zoomReset: (percent: number) => `${percent}%`,
+    zoomResetLabel: 'Масштаб 100%',
+    fit: 'Вписать',
+    minimap: 'Мини-карта',
+    keys: 'Клавиши',
+    keyList: [
+      { key: 'Enter', label: 'сосед' },
+      { key: 'Tab', label: 'внутрь' },
+      { key: 'Пробел', label: 'отметить' },
+      { key: '↑↓←→', label: 'ходить' },
+      { key: '2×клик', label: 'войти' },
+      { key: 'Esc', label: 'назад' },
+    ],
+    tipDate: (weekday: string, date: string) => `${weekday}, ${date}`,
+    tipEmpty: 'Отметок нет',
+    tipVia: (title: string) => `через «${title}»`,
+    tipPhoto: 'фото',
+    moved: (title: string, parent: string) => `«${title}» теперь в «${parent}»`,
+    back: '‹ Сегодня',
+    phoneTitle: 'Карта',
+    loading: 'Рисую карту…',
   },
 
   /** Messages of rule refusals come from core; this is only for unexpected ones. */

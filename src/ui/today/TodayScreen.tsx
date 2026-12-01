@@ -33,7 +33,7 @@ export function TodayScreen() {
           <p class="cap">{weekdayDate(date)}</p>
           <h1 class="today__title">{strings.today.title}</h1>
         </div>
-        <HeaderMenu />
+        <HeaderMenu firstGoal={activeGoals()[0]?.id} />
       </header>
 
       <Show when={activeGoals().length > 0}>
@@ -122,7 +122,7 @@ export function TodayScreen() {
 }
 
 /** "⋯" in the header: data and copies; the map (stage C). */
-function HeaderMenu() {
+function HeaderMenu(props: { firstGoal?: Id }) {
   const [open, setOpen] = createSignal(false);
   let root!: HTMLDivElement;
   const onDocument = (e: PointerEvent) => {
@@ -162,9 +162,17 @@ function HeaderMenu() {
           >
             {strings.today.menuData}
           </button>
-          <button type="button" role="menuitem" class="menu__item" disabled>
+          <button
+            type="button"
+            role="menuitem"
+            class="menu__item"
+            disabled={!props.firstGoal}
+            onClick={() => {
+              setOpen(false);
+              if (props.firstGoal) navigate({ name: 'map', id: props.firstGoal });
+            }}
+          >
             {strings.today.menuMap}
-            <span class="menu__note">{strings.today.menuMapSoon}</span>
           </button>
         </div>
       </Show>
