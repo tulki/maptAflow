@@ -36,7 +36,7 @@ import {
 } from './model';
 import { applyAll } from './reduce';
 import * as rules from './rules';
-import { openDescendants, openLeadingInside } from './state';
+import { closePreview } from './state';
 import { isLocalDate, localDateAt, timestampAt } from './time';
 import { ancestors, children } from './tree';
 
@@ -422,8 +422,8 @@ export function close(
   if (refused) return refused;
   const node = ctx.snapshot.byId[id] as Exclude<Node, { type: 'link' }>;
   const batch = new Batch(ctx);
-  const open = openDescendants(ctx.snapshot, id).map((n) => n.id);
-  const leading = openLeadingInside(ctx.snapshot, id).map((n) => n.id);
+  // Consequences are computed before the status changes, as the person saw the tree.
+  const { open, canMoveUp, openLeading } = closePreview(ctx.snapshot, id);
 
   const data: EventOf<'node.status'>['data'] = { from: node.status, to: status };
   const why = reason === undefined ? null : cleanText(reason);
@@ -433,15 +433,10 @@ export function close(
     addEntry(batch, id, batch.today, {});
   }
 
-  if (open.length > 0) {
-    batch.consequences.push({
-      kind: 'closedAlong',
-      node: id,
-      open,
-      canMoveUp: node.parent !== null,
-    });
+  if (open.length > 0) batch.consequences.push({ kind: 'closedAlong', node: id, open, canMoveUp });
+  if (openLeading.length > 0) {
+    batch.consequences.push({ kind: 'leadingNotCounted', node: id, leading: openLeading });
   }
-  if (leading.length > 0) batch.consequences.push({ kind: 'leadingNotCounted', node: id, leading });
   return batch.result();
 }
 
