@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>maptA v2 — Новая цель</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Manrope:wght@700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#0E5E52}a:hover{color:#0A463D}
+.cap{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#4F5A54}
+.ex{font:inherit;font-size:14px;padding:10px 14px;border-radius:999px;border:1px solid #D5DBD7;background:#FFFFFF;color:#121815;cursor:pointer;text-align:left}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F6F3; font-family: Inter, sans-serif; color: #121815; position: relative; overflow: hidden; display: flex; flex-direction: column; padding: 52px 24px 34px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<a href="Goals.dc.html" aria-label="Назад" style="width: 44px; height: 44px; display: flex; align-items: center; margin-left: -10px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></a>
+<div aria-label="Шаг 2 из 3" style="display: flex; gap: 6px"><span style="width: 22px; height: 5px; border-radius: 3px; background: #0E5E52"></span><span style="width: 22px; height: 5px; border-radius: 3px; background: #0E5E52"></span><span style="width: 22px; height: 5px; border-radius: 3px; background: #D5DBD7"></span></div>
+<span style="width: 34px"></span>
+</div>
+
+<div style="margin-top: 36px">
+<div class="cap">Прочитать 100 книг</div>
+<h1 style="font-family: Manrope, sans-serif; font-weight: 800; font-size: 32px; line-height: 1.15; letter-spacing: -0.02em; margin: 10px 0 0">Как поймёшь, что дошёл?</h1>
+<p style="margin: 12px 0 0; font-size: 15px; line-height: 1.5; color: #4F5A54">«Быть начитанным» не проверишь. «100 книг» — проверишь.</p>
+</div>
+
+<label for="ng-c" style="position: absolute; left: -9999px">Критерий</label>
+<input id="ng-c" value="100 книг дочитаны до конца" style="margin-top: 28px; font: inherit; font-size: 18px; font-weight: 500; border: 0; border-bottom: 2px solid #0E5E52; background: none; padding: 10px 2px; color: #121815">
+
+<div style="margin-top: 26px; display: flex; align-items: center; justify-content: space-between; background: #FFFFFF; border-radius: 16px; padding: 8px 8px 8px 16px">
+<span style="font-size: 15px">Счётчик до</span>
+<div style="display: flex; align-items: center; gap: 4px">
+<button aria-label="Меньше" style="width: 44px; height: 44px; border: 0; border-radius: 12px; background: #F0F2EF; font-size: 20px; color: #4F5A54; cursor: pointer">−</button>
+<span style="min-width: 48px; text-align: center; font-family: Manrope, sans-serif; font-weight: 800; font-size: 20px">100</span>
+<button aria-label="Больше" style="width: 44px; height: 44px; border: 0; border-radius: 12px; background: #F0F2EF; font-size: 20px; color: #4F5A54; cursor: pointer">+</button>
+</div>
+</div>
+<p style="margin: 10px 4px 0; font-size: 13px; color: #4F5A54">Для «найти работу» поставьте 1.</p>
+
+<div style="margin-top: 26px">
+<div class="cap" style="margin-bottom: 10px">Или как у других</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button class="ex">10 официальных забегов</button>
+<button class="ex">Сертификат B2</button>
+<button class="ex">Оффер на работу</button>
+</div>
+</div>
+
+<a href="GoalTree.dc.html" style="margin-top: auto; display: flex; align-items: center; justify-content: center; min-height: 56px; border-radius: 28px; background: #0E5E52; color: #FFFFFF; text-decoration: none; font-weight: 600; font-size: 16px">Дальше</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

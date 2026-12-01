@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>maptA v2 — спецификация</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Manrope:wght@700;800&amp;family=JetBrains+Mono:wght@400&amp;display=swap">
+<style>
+body{margin:0}
+.h2{font-family:Manrope,sans-serif;font-weight:800;font-size:26px;letter-spacing:-0.01em;margin:0 0 16px}
+.cap{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#4F5A54}
+.card{background:#FFFFFF;border-radius:16px;padding:18px}
+.p{margin:0;font-size:14px;line-height:1.55;color:#3A4540}
+.mono{font-family:'JetBrains Mono',monospace;font-size:12px;color:#4F5A54}
+.sw{display:flex;flex-direction:column;gap:6px}
+.chip{width:100%;height:56px;border-radius:12px}
+.r{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 14px;border-top:1px solid #ECEEEA;font-size:15px}
+.c{width:24px;height:24px;flex:0 0 24px;border-radius:50%;box-sizing:border-box;display:flex;align-items:center;justify-content:center}
+</style>
+</helmet>
+<div style="width: 1200px; box-sizing: border-box; background: #F5F6F3; font-family: Inter, sans-serif; color: #121815; padding: 56px; display: flex; flex-direction: column; gap: 48px">
+
+<div>
+<div class="cap">maptA · интерфейс v2</div>
+<h1 style="font-family: Manrope, sans-serif; font-weight: 800; font-size: 48px; letter-spacing: -0.02em; margin: 10px 0 12px">Минимальная версия: спецификация</h1>
+<p class="p" style="font-size: 17px; max-width: 760px">Телефон — пульт дня, компьютер — место, где думают над целями. Данные и команды ядра не меняются — меняется только то, как экраны собраны.</p>
+</div>
+
+<section>
+<h2 class="h2">Телефон и компьютер</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+<div class="card"><div class="cap" style="margin-bottom: 8px">Телефон (ширина &lt; 768 px) — день</div><p class="p" style="white-space: pre-line">Один экран «Сегодня», без нижней панели.
+Сверху лента целей — только посмотреть счётчик.
+Тап по кружку — отметить; «⋯» — шторка отметки: фото, заметка, на что работало, другой день, «Закрыть пункт…».
+Одна кнопка «Добавить на сегодня»: поиск по пунктам всех целей или новый шаг в корень выбранной цели.
+Меню «⋯» сверху: данные и копии, «Открыть карту (удобнее на компьютере)».</p></div>
+<div class="card"><div class="cap" style="margin-bottom: 8px">Компьютер (≥ 768 px) — цели</div><p class="p" style="white-space: pre-line">Слева список целей и «+ Новая цель» (окно с тремя вопросами).
+В центре цель: «Список» (запасной вид дерева) · «Карта» (холст, M5) · «История» · «Для ИИ».
+Справа панель пункта — то же, что шторка пункта на телефоне.
+«Сегодня» на компьютере — тот же экран, что на телефоне, по ссылке слева.</p></div>
+</div>
+</section>
+
+<section>
+<h2 class="h2">Пять правил</h2>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px">
+<div class="card"><p style="margin: 0 0 6px; font-weight: 700">Одно действие — один тап</p><p class="p">Отметить пункт — тап по кружку. Повторный тап снимает отметку. Никаких подтверждений на обычные действия.</p></div>
+<div class="card"><p style="margin: 0 0 6px; font-weight: 700">Человеческие слова</p><p class="p">Никаких «нод», «подходов», «внутрь». Пункт, шаг, результат, привычка, папка.</p></div>
+<div class="card"><p style="margin: 0 0 6px; font-weight: 700">Подробности — в шторке</p><p class="p">Список показывает только название, тип значком и одну строку пояснения. Остальное — по тапу.</p></div>
+<div class="card"><p style="margin: 0 0 6px; font-weight: 700">Без инструкций на экране</p><p class="p">Если интерфейсу нужна подпись «нажмите, чтобы…» — значит, его надо переделать.</p></div>
+<div class="card"><p style="margin: 0 0 6px; font-weight: 700">Тишина</p><p class="p">Плашки — короткие всплывашки внизу, сами исчезают через 4 с. Ни красного, ни упрёков.</p></div>
+</div>
+</section>
+
+<section>
+<h2 class="h2">Словарь интерфейса</h2>
+<div class="card" style="padding: 0; overflow: hidden">
+<div style="display: grid; grid-template-columns: 200px 200px minmax(0, 1fr); padding: 12px 18px; background: #E8EBE6"><span class="cap">В модели</span><span class="cap">На экране</span><span class="cap">Значок и поведение</span></div>
+<div style="display: grid; grid-template-columns: 200px 200px minmax(0, 1fr); padding: 12px 18px; border-top: 1px solid #ECEEEA; font-size: 14px"><span class="mono">task</span><span>Шаг</span><span>Кружок. Тап — сделано, повторный тап — отмена.</span></div>
+<div style="display: grid; grid-template-columns: 200px 200px minmax(0, 1fr); padding: 12px 18px; border-top: 1px solid #ECEEEA; font-size: 14px"><span class="mono">leading</span><span>Результат</span><span>Звезда, «+N» к цели. В «Сегодня» тап отмечает день; закрывается только из шторки.</span></div>
+<div style="display: grid; grid-template-columns: 200px 200px minmax(0, 1fr); padding: 12px 18px; border-top: 1px solid #ECEEEA; font-size: 14px"><span class="mono">repeat</span><span>Привычка</span><span>Стрелки по кругу. Тап — отметка за сегодня; под названием 7 точек последних дней.</span></div>
+<div style="display: grid; grid-template-columns: 200px 200px minmax(0, 1fr); padding: 12px 18px; border-top: 1px solid #ECEEEA; font-size: 14px"><span class="mono">note</span><span>Папка</span><span>Без кружка, только «›» — зайти внутрь.</span></div>
+<div style="display: grid; grid-template-columns: 200px 200px minmax(0, 1fr); padding: 12px 18px; border-top: 1px solid #ECEEEA; font-size: 14px"><span class="mono">mark / entry</span><span>Отметка дня</span><span>Галочка с временем. Второй раз за день — только через «Ещё раз сегодня» в шторке отметки.</span></div>
+<div style="display: grid; grid-template-columns: 200px 200px minmax(0, 1fr); padding: 12px 18px; border-top: 1px solid #ECEEEA; font-size: 14px"><span class="mono">failed / dropped</span><span>Не получилось / Передумал</span><span>Оранжевый крестик / пунктирный кружок, причина серой строкой под названием. У цели третий вариант называется «Отпустить цель».</span></div>
+</div>
+</section>
+
+<section>
+<h2 class="h2">Токены</h2>
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px">
+<div class="sw"><div class="chip" style="background: #F5F6F3; border: 1px solid #E2E5E0"></div><b style="font-size: 13px">--bg</b><span class="mono">#F5F6F3 фон</span></div>
+<div class="sw"><div class="chip" style="background: #FFFFFF; border: 1px solid #E2E5E0"></div><b style="font-size: 13px">--surface</b><span class="mono">#FFFFFF карточки</span></div>
+<div class="sw"><div class="chip" style="background: #121815"></div><b style="font-size: 13px">--ink</b><span class="mono">#121815 текст</span></div>
+<div class="sw"><div class="chip" style="background: #4F5A54"></div><b style="font-size: 13px">--ink-2</b><span class="mono">#4F5A54 вторичный</span></div>
+<div class="sw"><div class="chip" style="background: #E2E5E0"></div><b style="font-size: 13px">--line</b><span class="mono">#E2E5E0 границы</span></div>
+<div class="sw"><div class="chip" style="background: #0E5E52"></div><b style="font-size: 13px">--accent</b><span class="mono">#0E5E52 действие</span></div>
+<div class="sw"><div class="chip" style="background: #DCEDE8"></div><b style="font-size: 13px">--accent-soft</b><span class="mono">#DCEDE8 «Дальше»</span></div>
+<div class="sw"><div class="chip" style="background: #2452A0"></div><b style="font-size: 13px">--done</b><span class="mono">#2452A0 сделано</span></div>
+<div class="sw"><div class="chip" style="background: #E6EDF8"></div><b style="font-size: 13px">--done-soft</b><span class="mono">#E6EDF8</span></div>
+<div class="sw"><div class="chip" style="background: #8A3D08"></div><b style="font-size: 13px">--signal</b><span class="mono">#8A3D08 не получилось</span></div>
+<div class="sw"><div class="chip" style="background: #FBEBDD"></div><b style="font-size: 13px">--signal-soft</b><span class="mono">#FBEBDD</span></div>
+<div class="sw"><div class="chip" style="background: #5E6662"></div><b style="font-size: 13px">--scrim</b><span class="mono">#5E6662 под шторкой</span></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 18px">
+<div class="card"><div class="cap" style="margin-bottom: 10px">Типографика</div><p style="margin: 0; font-family: Manrope, sans-serif; font-weight: 800; font-size: 34px">Заголовок 34</p><p style="margin: 6px 0 0; font-family: Manrope, sans-serif; font-weight: 800; font-size: 26px">Шторка 26</p><p style="margin: 6px 0 0; font-size: 16px; font-weight: 500">Пункт 16 / 500</p><p style="margin: 4px 0 0; font-size: 13px; color: #4F5A54">Пояснение 13</p><p class="cap" style="margin: 6px 0 0">Подпись 12 капс</p></div>
+<div class="card"><div class="cap" style="margin-bottom: 10px">Отступы и радиусы</div><p class="p">Сетка 4 px. Поля экрана 20. Между блоками 16–22.<br>Строка списка ≥ 52 px, цель касания ≥ 44 px.<br>Радиусы: строки-карточки 16, шторка 24, кнопки 27 (пилюля), чипы 999.</p></div>
+<div class="card"><div class="cap" style="margin-bottom: 10px">Движение</div><p class="p">Шторка выезжает снизу 240 мс, ease-out; закрывается свайпом вниз.<br>Галочка: заливка 150 мс + лёгкая вибрация (navigator.vibrate 10).<br>Плашка: появляется 200 мс, живёт 4 с, «Отменить» — всегда.</p></div>
+</div>
+</section>
+
+<section>
+<h2 class="h2">Строка списка — все состояния</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+<div class="card" style="padding: 0; overflow: hidden">
+<div class="r" style="border-top: 0"><span class="c" style="border: 2px solid #A3ABA6"></span><span>Шаг · открыт</span></div>
+<div class="r"><span class="c" style="background: #0E5E52"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span style="color: #4F5A54">Шаг · сделан сегодня (в «Сегодня»)</span></div>
+<div class="r"><span class="c" style="background: #2452A0"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span style="color: #4F5A54">Шаг · сделан (в дереве)</span></div>
+<div class="r"><span class="c" style="border: 2px solid #0E5E52; background: #DCEDE8"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0E5E52" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Результат / привычка · день отмечен</span></div>
+</div>
+<div class="card" style="padding: 0; overflow: hidden">
+<div class="r" style="border-top: 0"><span class="c" style="background: #FBEBDD; color: #8A3D08"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span><span>Не получилось <span style="color: #8A3D08; font-size: 13px">· причина</span></span></div>
+<div class="r"><span class="c" style="border: 2px dashed #A3ABA6"></span><span style="color: #4F5A54">Передумал · причина</span></div>
+<div class="r"><span class="c" style="border: 2px solid #CFD6D2"></span><span style="color: #8A928D">Закрыто вместе с родителем (40% прозрачности)</span></div>
+<div class="r"><span class="c" style="background: #E6EDF8; color: #2452A0"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span style="color: #2452A0">Сделано · 23 — свёрнутая группа</span></div>
+</div>
+</div>
+</section>
+
+<section>
+<h2 class="h2">Жесты и потоки</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+<div class="card"><div class="cap" style="margin-bottom: 8px">Сегодня</div><p class="p">Тап по кружку — отметить. Тап по названию или «⋯» — шторка отметки: фото, заметка, на что работало, другой день, ещё раз. «+ На сегодня» — поиск по пунктам всех целей.</p></div>
+<div class="card"><div class="cap" style="margin-bottom: 8px">Цель</div><p class="p">Тап по кружку — отметить. Тап по строке — шторка пункта. «›» — зайти внутрь (хлебные крошки сверху вместо «‹ Цели»). «+ Добавить шаг» — ввод прямо в строке, Enter — следующий.</p></div>
+<div class="card"><div class="cap" style="margin-bottom: 8px">Закрытие</div><p class="p">«Сделано» — одной кнопкой в шторке. «Не получилось / Передумал» — отдельная шторка: причина обязательна, открытые дети показаны с «Оставить ↑». После — плашка с «Отменить».</p></div>
+</div>
+</section>
+
+<section>
+<h2 class="h2">Что убрать из текущей сборки</h2>
+<div class="card"><p class="p" style="white-space: pre-line">Пояснение «Нажмите, чтобы отметить подход…» на «Сегодня».
+Повторный тап, который добавляет ещё одну запись времени, — для шагов это снятие отметки, для привычек — ничего.
+Кнопки «Загрузить / Сохранить копию» на «Целях» — переезжают в шестерёнку «Данные».
+Постоянная форма «Название новой ноды / Тип новой ноды / Добавить внутрь» — заменяется строкой «+ Добавить шаг».
+Панель со всеми полями под деревом — заменяется шторкой пункта.
+Нижняя панель на телефоне — убрать совсем: экран один, данные — в меню «⋯».
+Экраны «Цели», «Вход в цель» и дерево на телефоне — убрать: на телефоне только лента целей сверху «Сегодня».
+Браузерный confirm() для «Засчитать?» — своя маленькая шторка.</p></div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":2650}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
