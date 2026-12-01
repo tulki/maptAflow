@@ -89,7 +89,7 @@ function books() {
 describe('exportMarkdown (TZ §4.4, sample of the concept)', () => {
   it('exports a whole goal for an AI', () => {
     const { w, g } = books();
-    expect(exportMarkdown(w.snapshot, g, { today: '2026-11-30' })).toBe(
+    expect(exportMarkdown(w.snapshot, g, { today: '2026-11-30' }).markdown).toBe(
       [
         '# Цель: Прочитать 100 книг',
         'Критерий: 100 книг дочитаны до конца',
@@ -126,9 +126,32 @@ describe('exportMarkdown (TZ §4.4, sample of the concept)', () => {
     );
   });
 
+  it('returns the short ID table for every nX in the text', () => {
+    const { w, g, war, pages } = books();
+    const { markdown, ids } = exportMarkdown(w.snapshot, g, { today: '2026-11-30' });
+    const titles = Object.fromEntries(
+      Object.entries(ids).map(([short, id]) => [short, w.snapshot.byId[id]?.title]),
+    );
+    expect(titles).toEqual({
+      n1: 'Прочитать 100 книг',
+      n2: 'Война и мир',
+      n3: 'Том 1',
+      n4: 'Том 2',
+      n5: '10 страниц в день',
+      n6: 'Улисс',
+      n7: 'Читать по утрам',
+    });
+    expect(ids.n2).toBe(war);
+    expect(ids.n5).toBe(pages);
+    const inText = new Set(markdown.match(/\bn\d+\b/g));
+    expect(new Set(Object.keys(ids))).toEqual(inText);
+    // A branch export numbers from the branch.
+    expect(exportMarkdown(w.snapshot, war, { today: '2026-11-30' }).ids.n1).toBe(war);
+  });
+
   it('exports a branch: breadcrumbs first, the branch is n1', () => {
     const { w, war } = books();
-    const text = exportMarkdown(w.snapshot, war, { today: '2026-11-30' });
+    const text = exportMarkdown(w.snapshot, war, { today: '2026-11-30' }).markdown;
     const lines = text.split('\n');
     expect(lines[0]).toBe('# Цель: Прочитать 100 книг → Война и мир');
     expect(text).toContain(
@@ -149,7 +172,7 @@ describe('exportMarkdown (TZ §4.4, sample of the concept)', () => {
     w.run((c) => cmd.setRepeat(c, some, 'FREQ=WEEKLY;BYDAY=MO,WE,SA,SU'));
     w.add(g, 'repeat', 'Растяжка');
     w.run((c) => cmd.close(c, g, 'failed', 'травма'));
-    const text = exportMarkdown(w.snapshot, g, { today: '2026-11-30' });
+    const text = exportMarkdown(w.snapshot, g, { today: '2026-11-30' }).markdown;
     expect(text).toContain('Прогресс: 0/1 · создана 2026-11-30 · не получилось');
     expect(text).toContain('Бег (повтор: каждый день; отмечено 1 день за последние 30)');
     expect(text).toContain('Зал (повтор: пн, ср, сб, вс; отмечено 0 дней за последние 30)');
@@ -183,7 +206,7 @@ describe('exportMarkdown (TZ §4.4, sample of the concept)', () => {
         },
       ],
     });
-    const text = exportMarkdown(s, 'x', { today: '2026-11-30' });
+    const text = exportMarkdown(s, 'x', { today: '2026-11-30' }).markdown;
     expect(text.split('\n')[0]).toBe('# Мысли');
     expect(text).toContain('- [ ] [n1] Мысли\n  - [ ] [n2] Ссылка (ссылка)');
   });

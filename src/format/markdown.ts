@@ -138,6 +138,16 @@ export interface ExportOptions {
   labels?: ExportLabels;
 }
 
+export interface MarkdownExport {
+  markdown: string;
+  /**
+   * Short ID → node UUID for every `nX` in the text, `n1` included (the goal,
+   * or the exported branch). Nodes without a short ID (folded done leading)
+   * are not in it.
+   */
+  ids: Record<string, Id>;
+}
+
 /** Documents longer than this are listed by title only. */
 const FULL_TEXT_LIMIT = 500;
 const WEEK: readonly Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
@@ -291,8 +301,15 @@ function documentLines(ctx: ExportContext, inScope: Set<Id>): string[] {
  * order, done leading of one parent folded into one line, failed and dropped
  * branches apart with their reasons, documents, and the `[new] под nX`
  * instruction. Hidden nodes are left out. A branch starts with breadcrumbs.
+ *
+ * Returns the text and the table of short IDs, so that an AI answer
+ * (`[new] под nX: …`) can be mapped back to nodes.
  */
-export function exportMarkdown(snapshot: Snapshot, nodeId: Id, options: ExportOptions): string {
+export function exportMarkdown(
+  snapshot: Snapshot,
+  nodeId: Id,
+  options: ExportOptions,
+): MarkdownExport {
   const labels = options.labels ?? EXPORT_LABELS_RU;
   const root = snapshot.byId[nodeId];
   if (!root) throw new Error(`No node ${nodeId}`);
@@ -345,5 +362,8 @@ export function exportMarkdown(snapshot: Snapshot, nodeId: Id, options: ExportOp
   if (docs.length > 0) out.push('', `## ${labels.documents}`, ...docs);
 
   out.push('', '---', ...labels.answer, '');
-  return out.join('\n');
+  return {
+    markdown: out.join('\n'),
+    ids: Object.fromEntries([...ctx.shortIds].map(([id, short]) => [short, id])),
+  };
 }
