@@ -1,13 +1,46 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 import solid from 'vite-plugin-solid';
 
 // GitHub Pages serves the app from https://<user>.github.io/maptAflow/
 const PAGES_BASE = '/maptAflow/';
 
-export default defineConfig(({ command }) => ({
-  base: command === 'build' ? PAGES_BASE : '/',
-  plugins: [solid()],
+export default defineConfig(({ command, isPreview }) => ({
+  base: command === 'build' || isPreview ? PAGES_BASE : '/',
+  plugins: [
+    solid(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      manifest: {
+        name: 'maptA',
+        short_name: 'maptA',
+        description: 'Цели деревьями и дни, потраченные на них. Данные — у вас.',
+        lang: 'ru',
+        start_url: '.',
+        scope: '.',
+        display: 'standalone',
+        background_color: '#f3f4f1',
+        theme_color: '#0e5e52',
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          {
+            src: 'icon-maskable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
+      },
+      workbox: {
+        // Everything the app needs works offline after the first load (TZ §9).
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        navigateFallback: 'index.html',
+      },
+    }),
+  ],
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
