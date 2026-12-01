@@ -13,7 +13,7 @@ export default defineConfig(({ command }) => ({
     include: ['src/**/*.test.ts'],
     coverage: {
       provider: 'v8',
-      include: ['src/core/**/*.ts'],
+      include: ['src/core/**/*.ts', 'src/format/**/*.ts'],
       exclude: ['src/**/*.test.ts', 'src/**/test-utils.ts', 'src/core/model.ts'],
       reporter: ['text-summary', 'text'],
       // TZ §9: core and format are covered for at least 90% of lines.
