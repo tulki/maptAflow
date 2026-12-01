@@ -6,6 +6,7 @@ import { goalOf } from '../../core/tree';
 import { withUndo } from '../actions';
 import { today, useApp } from '../context';
 import { scheduleDays } from '../describe';
+import { goalBadge } from '../goal/badge';
 import { branchDays } from '../goal/tree';
 import { stepTarget } from '../goal/newGoal';
 import { Docs } from '../panel/Docs';
@@ -45,13 +46,27 @@ export function ItemPanel(props: { id: Id }) {
           <div>
             <p class="cap">{n().type === 'goal' ? strings.panel.goal : strings.panel.item}</p>
             <TitleInput node={n()} />
-            <Show when={n().type !== 'link' && (n() as { status: string }).status !== 'active'}>
+            <Show
+              when={
+                n().type !== 'link' &&
+                n().type !== 'goal' &&
+                (n() as { status: string }).status !== 'active'
+              }
+            >
               <p class="item-panel__status">
                 {strings.panel.status(
                   strings.status[(n() as { status: 'done' | 'failed' | 'dropped' }).status],
                   (n() as { reason?: string }).reason,
                 )}
               </p>
+            </Show>
+            {/* A goal says what the map, the header and the sidebar say (ui/goal/badge.ts). */}
+            <Show when={n().type === 'goal' && goalBadge(app.store.snapshot(), n().id).text}>
+              {(text) => (
+                <p class="item-panel__status">
+                  {strings.panel.status(text(), (n() as { reason?: string }).reason)}
+                </p>
+              )}
             </Show>
           </div>
 
