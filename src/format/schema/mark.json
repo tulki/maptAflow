@@ -1,0 +1,30 @@
+{
+  "$id": "mark.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "maptA 0.1 — one mark (SPEC 7)",
+  "type": "object",
+  "required": ["id", "node", "date", "entries"],
+  "properties": {
+    "id": { "$ref": "common.json#/definitions/uuid" },
+    "node": { "$ref": "common.json#/definitions/uuid" },
+    "date": { "$ref": "common.json#/definitions/date" },
+    "toward": { "$ref": "common.json#/definitions/uuid" },
+    "entries": { "type": "array", "items": { "$ref": "#/definitions/entry" } },
+    "removed": { "type": "boolean" },
+    "ext": { "$ref": "common.json#/definitions/ext" }
+  },
+  "definitions": {
+    "entry": {
+      "type": "object",
+      "required": ["id", "at"],
+      "properties": {
+        "id": { "$ref": "common.json#/definitions/uuid" },
+        "at": { "$ref": "common.json#/definitions/timestamp" },
+        "title": { "type": "string" },
+        "note": { "type": "string" },
+        "removed": { "type": "boolean" },
+        "ext": { "$ref": "common.json#/definitions/ext" }
+      }
+    }
+  }
+}

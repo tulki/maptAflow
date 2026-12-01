@@ -1,0 +1,49 @@
+[
+  {
+    "id": "0193a5a0-0000-7000-8000-000000000001",
+    "parent": null,
+    "type": "goal",
+    "title": "",
+    "status": "active",
+    "order": "a0",
+    "target": 100,
+    "criterion": "100 books read to the end",
+    "why": "A library of my own, and remembering what I took from each book",
+    "created_at": "2026-03-12T20:00:00+05:00",
+    "updated_at": "2026-03-12T20:00:00+05:00"
+  },
+  {
+    "id": "0193a5a0-0000-7000-8000-000000000002",
+    "parent": "0193a5a0-0000-7000-8000-000000000001",
+    "type": "project",
+    "weight": 1,
+    "title": "War and Peace",
+    "status": "active",
+    "order": "a1",
+    "created_at": "2026-11-14T21:00:00+05:00",
+    "updated_at": "2026-11-14T21:00:00+05:00"
+  },
+  {
+    "id": "NOT-A-UUID",
+    "parent": "0193a5a0-0000-7000-8000-000000000001",
+    "type": "repeat",
+    "repeat": "FREQ=DAILY",
+    "title": "10 pages a day",
+    "status": "active",
+    "order": "a2",
+    "created_at": "2026-11-02T08:00:00+05:00",
+    "updated_at": "2026-11-02T08:00:00+05:00"
+  },
+  {
+    "id": "0193a5a0-0000-7000-8000-000000000009",
+    "parent": null,
+    "type": "goal",
+    "title": "Read 100 books",
+    "status": "active",
+    "order": "a0",
+    "criterion": "100 books read to the end",
+    "why": "A library of my own, and remembering what I took from each book",
+    "created_at": "2026-03-12T20:00:00+05:00",
+    "updated_at": "2026-03-12T20:00:00+05:00"
+  }
+]

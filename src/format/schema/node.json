@@ -1,0 +1,44 @@
+{
+  "$id": "node.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "maptA 0.1 — one node (SPEC 6)",
+  "description": "Field placement by type (SPEC 6.7, invariant 5) is an invariant, checked after reading, not a schema error.",
+  "type": "object",
+  "required": ["id", "parent", "type", "title", "order", "created_at", "updated_at"],
+  "properties": {
+    "id": { "$ref": "common.json#/definitions/uuid" },
+    "parent": { "oneOf": [{ "$ref": "common.json#/definitions/uuid" }, { "type": "null" }] },
+    "type": { "enum": ["goal", "note", "task", "repeat", "leading", "link"] },
+    "title": { "$ref": "common.json#/definitions/nonEmpty" },
+    "status": { "enum": ["active", "done", "failed", "dropped"] },
+    "reason": { "type": "string" },
+    "order": { "type": "string", "minLength": 1 },
+    "removed": { "type": "boolean" },
+    "weight": { "type": "integer", "minimum": 1 },
+    "repeat": { "type": "string" },
+    "due": { "$ref": "common.json#/definitions/date" },
+    "ref": { "$ref": "common.json#/definitions/uuid" },
+    "target": { "type": "integer", "minimum": 1 },
+    "criterion": { "type": "string" },
+    "why": { "type": "string" },
+    "notes": { "type": "string" },
+    "created_at": { "$ref": "common.json#/definitions/timestamp" },
+    "updated_at": { "$ref": "common.json#/definitions/timestamp" },
+    "closed_at": { "$ref": "common.json#/definitions/timestamp" },
+    "ext": { "$ref": "common.json#/definitions/ext" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "not": { "const": "link" } } } },
+      "then": { "required": ["status"] }
+    },
+    {
+      "if": { "properties": { "type": { "const": "goal" } } },
+      "then": { "required": ["target", "criterion"] }
+    },
+    {
+      "if": { "properties": { "type": { "const": "link" } } },
+      "then": { "required": ["ref"] }
+    }
+  ]
+}

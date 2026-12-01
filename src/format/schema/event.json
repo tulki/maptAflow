@@ -1,0 +1,82 @@
+{
+  "$id": "event.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "maptA 0.1 — one line of events.jsonl (SPEC 10)",
+  "description": "Payloads that are whole objects are checked against their schema; unknown types are allowed and skipped by readers.",
+  "type": "object",
+  "required": ["id", "at", "hlc", "device", "type", "target", "data"],
+  "properties": {
+    "id": { "$ref": "common.json#/definitions/uuid" },
+    "at": { "$ref": "common.json#/definitions/timestamp" },
+    "hlc": { "$ref": "common.json#/definitions/hlc" },
+    "device": { "type": "string", "minLength": 1 },
+    "type": { "type": "string", "minLength": 1 },
+    "target": { "type": "string", "minLength": 1 },
+    "data": { "type": "object" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "const": "node.created" } } },
+      "then": { "properties": { "data": { "$ref": "node.json" } } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "node.moved" } } },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": ["to", "order"],
+            "properties": { "order": { "type": "string", "minLength": 1 } }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "node.status" } } },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": ["from", "to"],
+            "properties": {
+              "from": { "enum": ["active", "done", "failed", "dropped"] },
+              "to": { "enum": ["active", "done", "failed", "dropped"] }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "mark.planned" } } },
+      "then": { "properties": { "data": { "$ref": "mark.json" } } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "mark.entry.added" } } },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": ["mark", "entry"],
+            "properties": { "entry": { "$ref": "mark.json#/definitions/entry" } }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "attachment.added" } } },
+      "then": { "properties": { "data": { "$ref": "attachment.json" } } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "day.updated" } } },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": ["date", "hash"],
+            "properties": { "date": { "$ref": "common.json#/definitions/date" } }
+          }
+        }
+      }
+    }
+  ]
+}

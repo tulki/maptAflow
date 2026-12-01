@@ -404,7 +404,7 @@ A **reader-conformant** implementation reads any valid 0.1 file, ignores and pre
 
 A **writer-conformant** implementation also keeps the invariants (6.7) for its own actions, writes an event for every change at the moment it happens, never creates events during replay, and never physically deletes data.
 
-The repository provides `schema/` (JSON Schema), `fixtures/valid/`, `fixtures/invalid/` and a reference reader and writer in TypeScript.
+The repository provides JSON Schemas in `src/format/schema/`, test files in `src/format/fixtures/valid/` and `src/format/fixtures/invalid/` (each invalid case has an `expected.json`), and a reference reader and writer in TypeScript (`src/format/mapta.ts`).
 
 ---
 
