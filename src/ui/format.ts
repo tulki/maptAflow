@@ -36,3 +36,32 @@ export function timeOf(at: Timestamp): string {
 export function dateOfTimestamp(at: Timestamp): string {
   return shortDate(localDateOf(at));
 }
+
+/** `вторник, 1 декабря` (the screen shows it in capitals). */
+export function weekdayDate(date: LocalDate): string {
+  const [year, month, day] = parts(date);
+  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  return `${strings.dates.weekday(weekday)}, ${strings.dates.long(month, day)}`;
+}
+
+/** `1 декабря`. */
+export function dayMonth(date: LocalDate): string {
+  const [, month, day] = parts(date);
+  return strings.dates.long(month, day);
+}
+
+/** `9:40`: local time of the timestamp without a leading zero. */
+export function shortTime(at: Timestamp): string {
+  return strings.dates.time(String(Number(at.slice(11, 13))), at.slice(14, 16));
+}
+
+export type PartOfDay = 'night' | 'morning' | 'day' | 'evening';
+
+/** Night before 5, morning before 12, day before 17, evening before 23. */
+export function partOfDay(at: Timestamp): PartOfDay {
+  const hour = Number(at.slice(11, 13));
+  if (hour < 5 || hour >= 23) return 'night';
+  if (hour < 12) return 'morning';
+  if (hour < 17) return 'day';
+  return 'evening';
+}

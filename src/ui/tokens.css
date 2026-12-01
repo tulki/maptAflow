@@ -1,61 +1,126 @@
 /*
- * Design tokens (TZ §8). Every colour, font, radius and spacing of the app
- * lives here; components use only these variables. Restyling = editing this file.
- * No red anywhere.
+ * Design tokens (docs/design/v2/README.md §6). Every colour, font, radius,
+ * spacing and duration of the app lives here; components use only these
+ * variables. Restyling = editing this file. No red anywhere.
  */
 :root {
-  /* Colours */
-  --color-bg: #f3f4f1;
-  --color-surface: #ffffff;
-  --color-surface-muted: #e9ebe6;
-  --color-text: #17201c;
-  --color-text-muted: #4f5a54;
-  --color-border: #c9cec7;
-  --color-accent: #0e5e52;
-  --color-accent-text: #ffffff;
-  --color-accent-soft: #dcebe7;
-  --color-done: #1f4e94;
-  --color-done-bg: #e4ecf8;
-  --color-failed: #8a3d08;
-  --color-failed-bg: #fbebdd;
-  --color-dropped: #5b6660;
-  --color-dropped-bg: #eef0ed;
-  --color-focus: #0e5e52;
-  --color-overlay: rgb(23 32 28 / 40%);
+  /* Colours (README §6) */
+  --bg: #f5f6f3;
+  --surface: #ffffff;
+  --ink: #121815;
+  --ink-2: #4f5a54;
+  --line: #e2e5e0;
+  --accent: #0e5e52;
+  --accent-soft: #dcede8;
+  --done: #2452a0;
+  --done-soft: #e6edf8;
+  --signal: #8a3d08;
+  --signal-soft: #fbebdd;
+  --scrim: #5e6662;
+
+  /* Supporting shades taken from the v2 mockups */
+  --on-accent: #ffffff;
+  --accent-hover: #0a463d;
+  --line-soft: #eceeea;
+  --control: #a3aba6;
+  --control-2: #c9cfcb;
+  --chip-line: #d5dbd7;
+  --dashed: #b9c2bd;
+  --segment: #e8ebe6;
+  --placeholder: #d9ded9;
+  --toast-bg: var(--ink);
+  --toast-ink: var(--bg);
+  --toast-action: #8fd3c4;
+  --shadow-toast: 0 8px 24px rgb(18 24 21 / 18%);
+  --shadow-accent: 0 8px 20px rgb(14 94 82 / 28%);
+  --shadow-menu: 0 8px 24px rgb(18 24 21 / 14%);
 
   /* Fonts */
   --font-heading: 'Manrope Variable', 'Manrope', system-ui, sans-serif;
   --font-text: 'Inter Variable', 'Inter', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-  --font-size-s: 0.875rem;
-  --font-size-m: 1rem;
-  --font-size-l: 1.25rem;
-  --font-size-xl: 1.75rem;
-  --font-weight-normal: 400;
-  --font-weight-strong: 650;
+  --fs-display: 34px;
+  --fs-sheet: 26px;
+  --fs-title: 22px;
+  --fs-lead: 17px;
+  --fs-item: 16px;
+  --fs-body: 15px;
+  --fs-small: 14px;
+  --fs-caption: 13px;
+  --fs-cap: 12px;
+  --fw-heading: 800;
+  --fw-strong: 600;
+  --fw-item: 500;
+  --tracking-cap: 0.06em;
+  --tracking-display: -0.02em;
   --line-height: 1.45;
 
   /* Radii */
   --radius-s: 6px;
   --radius-m: 10px;
-  --radius-l: 16px;
+  --radius-field: 12px;
+  --radius-input: 14px;
+  --radius-card: 16px;
+  --radius-sheet: 24px;
+  --radius-button: 28px;
   --radius-pill: 999px;
 
-  /* Spacing */
+  /* Spacing: 4px grid, 20px screen gutter */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 24px;
   --space-6: 32px;
+  --gutter: 20px;
+  --gap-section: 18px;
+  --gap-tight: 10px;
+  --gap-row: 6px;
   --indent: 20px;
 
   /* Sizes */
   --touch: 44px;
+  --row: 60px;
+  --check: 28px;
+  --button-h: 56px;
+  --button-h-sheet: 54px;
+  --goal-card: 136px;
   --content-width: 720px;
   --sidebar-width: 280px;
+  --sheet-width: 480px;
   --border-width: 1px;
-  --border-dashed: 1px dashed var(--color-dropped);
   --closed-opacity: 0.4;
+
+  /* Motion */
+  --sheet-ms: 240ms;
+  --check-ms: 150ms;
+  --toast-ms: 200ms;
+
+  /* Names used by the screens that stage B will redo; mapped onto v2 tokens. */
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--segment);
+  --color-text: var(--ink);
+  --color-text-muted: var(--ink-2);
+  --color-border: var(--control-2);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-done: var(--done);
+  --color-done-bg: var(--done-soft);
+  --color-failed: var(--signal);
+  --color-failed-bg: var(--signal-soft);
+  --color-dropped: var(--ink-2);
+  --color-dropped-bg: var(--segment);
+  --color-focus: var(--accent);
+  --color-overlay: color-mix(in srgb, var(--scrim) 90%, transparent);
+  --font-size-s: 0.875rem;
+  --font-size-m: 1rem;
+  --font-size-l: 1.25rem;
+  --font-size-xl: 1.75rem;
+  --font-weight-normal: 400;
+  --font-weight-strong: 650;
+  --radius-l: var(--radius-card);
+  --border-dashed: 1px dashed var(--color-dropped);
   --shadow: 0 2px 10px rgb(23 32 28 / 12%);
 }

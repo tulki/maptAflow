@@ -87,8 +87,8 @@ export const strings = {
   types: {
     goal: 'Цель',
     task: 'Шаг',
-    leading: 'Ведущая',
-    repeat: 'Повторяемая',
+    leading: 'Результат',
+    repeat: 'Привычка',
     note: 'Папка',
     link: 'Ссылка',
   } satisfies Record<NodeType, string>,
@@ -97,7 +97,7 @@ export const strings = {
     active: 'открыто',
     done: 'сделано',
     failed: 'не получилось',
-    dropped: 'гипотеза закрыта',
+    dropped: 'передумал',
     closedWithAncestor: 'закрыто вместе с веткой',
     removed: 'скрыто',
   },
@@ -125,8 +125,6 @@ export const strings = {
   goals: {
     title: 'Цели',
     newGoal: 'Новая цель',
-    loadCopy: 'Загрузить копию',
-    saveCopy: 'Сохранить копию',
     empty: 'Целей пока нет. Начните с одной — той, о которой думаете чаще всего.',
     lastMark: (when: string) => `последний раз: ${when}`,
     noMarks: 'отметок пока нет',
@@ -163,31 +161,6 @@ export const strings = {
     lastReopen: (date: string, node: string) => `Открыто снова — ${date}, «${node}».`,
   },
 
-  todo: {
-    title: 'Сегодня',
-    empty: 'На сегодня ничего не запланировано',
-    choose: 'Выбрать шаги',
-    addToday: '+ На сегодня',
-    searchLabel: 'Найти ноду',
-    searchPlaceholder: 'Название шага, повторяемой, папки…',
-    nothingFound: 'Ничего не нашлось.',
-    alreadyToday: 'уже на сегодня',
-    dueWas: (date: string) => `Срок был ${date}`,
-    moveDue: 'Сдвинуть',
-    clearDue: 'Убрать срок',
-    newDue: 'Новый срок',
-    entries: (times: string[]) => times.join(' · '),
-    menu: (title: string) => `Действия: ${title}`,
-    note: 'Заметка',
-    notePrompt: 'Заметка к последнему подходу',
-    toward: 'На что работало',
-    towardNone: '— ни на что —',
-    otherDay: 'Отметить другой день',
-    otherDayLabel: 'День',
-    openNode: 'Открыть ноду',
-    tapHint: 'Нажмите, чтобы отметить подход. Долгое нажатие — меню.',
-  },
-
   node: {
     in: (parent: string) => `в «${parent}»`,
     rename: 'Название',
@@ -208,9 +181,14 @@ export const strings = {
     restore: 'Восстановить',
     statusDone: 'Сделано',
     statusFailed: 'Не получилось',
-    statusDropped: 'Гипотеза',
+    statusDropped: 'Передумал',
     statusClose: 'Закрыть',
     countConfirm: 'Эта нода уже сделана. Засчитать её в цель?',
+    countTitle: 'Засчитать?',
+    countText: (title: string, weight: number) =>
+      `«${title}» уже сделан. Если сделать его результатом, к счётчику цели прибавится +${weight}.`,
+    countYes: 'Засчитать',
+    countNo: 'Не засчитывать',
     allInsideDone: 'Внутри не осталось открытых шагов — закрыть?',
     criterion: 'Критерий',
     target: 'Счётчик до',
@@ -256,24 +234,6 @@ export const strings = {
     markFrom: (from: string) => `Работа через «${from}»`,
   },
 
-  closeDialog: {
-    title: (node: string) => `Закрыть «${node}»`,
-    status: 'Как закрыть',
-    labels: { done: 'Сделано', failed: 'Не получилось', dropped: 'Гипотеза' } satisfies Record<
-      ClosedStatus,
-      string
-    >,
-    closeLabel: 'Закрыть',
-    reason: 'Почему',
-    reasonHint: 'Хватит одного слова.',
-    leadingWarning: (n: number) =>
-      `Внутри ${n} ${plural(n, 'открытая ведущая', 'открытые ведущие', 'открытых ведущих')} — ${plural(n, 'она не засчитается', 'они не засчитаются', 'они не засчитаются')}.`,
-    goalNotReached: (points: number, target: number) =>
-      `Счётчик ${points}/${target}: «Сделано» станет доступно, когда счётчик дойдёт до цели. Можно изменить цель.`,
-    footer: 'Причина останется в истории. Это не обнуление — это след поиска.',
-    submit: 'Закрыть',
-  },
-
   notices: {
     label: 'Уведомления',
     dismiss: 'Скрыть уведомление',
@@ -284,7 +244,7 @@ export const strings = {
     hide: 'Свернуть',
     moveUp: 'Поднять выше',
     leadingNotCounted: (n: number) =>
-      `Внутри ${n} ${plural(n, 'открытая ведущая', 'открытые ведущие', 'открытых ведущих')} — ${plural(n, 'она не засчитается', 'они не засчитаются', 'они не засчитаются')}.`,
+      `Внутри ${n} ${plural(n, 'открытый результат', 'открытых результата', 'открытых результатов')} — ${plural(n, 'он не засчитается', 'они не засчитаются', 'они не засчитаются')}.`,
     saveFailed: 'Не получилось записать в браузер. Данные пока в памяти этой вкладки.',
     retry: 'Повторить',
     merged: (added: number, conflicts: number) =>
@@ -323,6 +283,109 @@ export const strings = {
     orbitDays: (n: number) => `${n} дней`,
     showEntry: 'Показывать «Вход в цель»',
     events: (n: number) => `Событий в журнале: ${n}`,
+  },
+
+  /** «Сегодня» v2 (docs/design/v2 §4). */
+  today: {
+    title: 'Сегодня',
+    goalsLabel: 'Цели',
+    onTheWay: 'в пути',
+    counter: (points: number, target: number) => `${points}/${target}`,
+    progressLabel: (title: string, points: number, target: number) =>
+      `${title}: ${points} из ${target}`,
+    empty: 'На сегодня пока пусто.',
+    noGoals: 'Целей пока нет.',
+    newGoal: 'Новая цель',
+    add: 'Добавить на сегодня',
+    menu: 'Меню: данные, карта',
+    menuData: 'Данные и копии',
+    menuMap: 'Открыть карту (удобнее на компьютере)',
+    menuMapSoon: 'скоро',
+    mark: (title: string) => `Отметить «${title}»`,
+    unmark: (title: string) => `Снять отметку «${title}»`,
+    markedToday: (title: string) => `«${title}»: день отмечен`,
+    details: (title: string) => `Отметка: «${title}»`,
+    doneAt: (time: string) => `Сделано в ${time}`,
+    atTime: (time: string) => `в ${time}`,
+    toward: (title: string) => `→ ${title}`,
+    dueToday: 'срок сегодня',
+    dueWas: (date: string) => `срок был ${date}`,
+    back: 'Сегодня',
+  },
+
+  /** Plashki (docs/design/v2 §2, rule 5). */
+  toast: {
+    undo: 'Отменить',
+    done: (title: string) => `Готово: ${title}`,
+    planned: (title: string) => `На сегодня: ${title}`,
+    created: (title: string) => `Добавлено: ${title}`,
+    markedDay: (date: string) => `Отмечено: ${date}`,
+    closed: (title: string) => `Закрыто: ${title}`,
+  },
+
+  addSheet: {
+    title: 'Добавить на сегодня',
+    search: 'Найти или создать',
+    found: 'Уже есть в целях',
+    next: 'Дальше в целях',
+    nothing: 'Ничего не нашлось.',
+    plan: 'На сегодня',
+    planned: 'уже на сегодня',
+    planLabel: (title: string) => `На сегодня: «${title}»`,
+    create: 'Или создать новый шаг',
+    newTitle: (title: string) => `«${title}»`,
+    toGoal: 'В цель',
+    createHint:
+      'Шаг ляжет в корень цели и сразу на сегодня. Разложить по веткам можно потом, на компьютере.',
+    submit: 'Создать и добавить',
+  },
+
+  markSheet: {
+    date: (date: string) => `Сегодня, ${date}`,
+    partOfDay: { night: 'Ночью', morning: 'Утром', day: 'Днём', evening: 'Вечером' },
+    entry: (part: string, time: string) => `${part}, ${time}`,
+    notMarked: 'Ещё не отмечено',
+    note: 'Заметка',
+    photo: 'Фото',
+    photoSoon: 'Фото можно будет добавить в следующей версии.',
+    toward: 'На что работало',
+    towardNone: 'ни на что',
+    towardTitle: 'На что работало',
+    otherDay: 'Отметить другой день',
+    otherDayLabel: 'День',
+    otherDaySubmit: 'Отметить',
+    clearDue: (date: string) => `Убрать срок (был ${date})`,
+    closeItem: 'Закрыть пункт…',
+    again: 'Ещё раз сегодня',
+    done: 'Готово',
+    back: 'Назад',
+  },
+
+  closeSheet: {
+    leadingWarning: (n: number) =>
+      `Внутри ${n} ${plural(n, 'открытый результат', 'открытых результата', 'открытых результатов')} — ${plural(n, 'он не засчитается', 'они не засчитаются', 'они не засчитаются')}.`,
+    title: (node: string) => `Закрыть «${node}»`,
+    status: 'Чем закончилось',
+    labels: { done: 'Сделано', failed: 'Не получилось', dropped: 'Передумал' } satisfies Record<
+      ClosedStatus,
+      string
+    >,
+    closeLabel: 'Закрыть',
+    letGo: 'Отпустить',
+    reason: 'Почему?',
+    reasonHint:
+      'Хватит одного слова. Причина останется в истории — это не обнуление, а след поиска.',
+    openInside: (n: number) => `Внутри ещё открыто · ${n}`,
+    closesAlong: 'закроется вместе',
+    keep: 'Оставить ↑',
+    kept: 'Останется ↑',
+    keepLabel: (title: string) => `Оставить «${title}» открытым, поднять выше`,
+    cancel: 'Отмена',
+    submit: 'Закрыть',
+  },
+
+  sheet: {
+    close: 'Закрыть шторку',
   },
 
   /** Messages of rule refusals come from core; this is only for unexpected ones. */

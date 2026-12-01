@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>maptA v2 — Добавить на сегодня</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Manrope:wght@700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#0E5E52}a:hover{color:#0A463D}
+.cap{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#4F5A54}
+.res{display:flex;align-items:center;gap:12px;min-height:56px;border-top:1px solid #ECEEEA;padding:6px 0;width:100%;background:none;border-left:0;border-right:0;border-bottom:0;font:inherit;text-align:left;cursor:pointer;color:#121815}
+.gch{font:inherit;font-size:13px;font-weight:600;padding:8px 12px;min-height:36px;border-radius:999px;border:1px solid #D5DBD7;background:#FFFFFF;color:#121815;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #5E6662; font-family: Inter, sans-serif; color: #121815; position: relative; overflow: hidden">
+<div role="dialog" aria-labelledby="ad-t" style="position: absolute; left: 0; right: 0; bottom: 0; height: 720px; background: #F5F6F3; border-radius: 24px 24px 0 0; padding: 10px 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<div aria-hidden="true" style="width: 40px; height: 5px; border-radius: 3px; background: #C9CFCB; align-self: center"></div>
+<h2 id="ad-t" style="font-family: Manrope, sans-serif; font-weight: 800; font-size: 26px; letter-spacing: -0.01em; margin: 0">Добавить на сегодня</h2>
+
+<div style="display: flex; align-items: center; gap: 10px; background: #FFFFFF; border: 1.5px solid #0E5E52; border-radius: 14px; padding: 0 14px; min-height: 52px">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4F5A54" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+<input aria-label="Найти или создать" value="кроссовки" style="flex: 1; font: inherit; font-size: 16px; border: 0; background: none; color: #121815; outline: none">
+</div>
+
+<div>
+<div class="cap" style="margin-bottom: 4px">Уже есть в целях</div>
+<div style="background: #FFFFFF; border-radius: 16px; padding: 0 14px">
+<button class="res" style="border-top: 0">
+<span style="width: 24px; height: 24px; flex: 0 0 24px; border-radius: 50%; border: 2px solid #A3ABA6; box-sizing: border-box"></span>
+<span style="flex: 1"><span style="display: block; font-size: 15px; font-weight: 500">Подобрать кроссовки по стопе</span><span style="display: block; font-size: 12px; color: #4F5A54; margin-top: 2px">Первый марафон › Подготовка</span></span>
+<span style="font-size: 13px; font-weight: 600; color: #0E5E52">На сегодня</span>
+</button>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+<div class="cap">Или создать новый шаг</div>
+<div style="font-size: 17px; font-weight: 600">«Купить кроссовки»</div>
+<div>
+<div style="font-size: 13px; color: #4F5A54; margin-bottom: 8px">В цель</div>
+<div role="radiogroup" aria-label="В цель" style="display: flex; flex-wrap: wrap; gap: 8px">
+<button class="gch" role="radio" aria-checked="true" style="background: #0E5E52; border-color: #0E5E52; color: #FFFFFF">Первый марафон</button>
+<button class="gch" role="radio" aria-checked="false">100 книг</button>
+<button class="gch" role="radio" aria-checked="false">Университет</button>
+</div>
+</div>
+<p style="margin: 0; font-size: 13px; color: #4F5A54; line-height: 1.45">Шаг ляжет в корень цели и сразу на сегодня. Разложить по веткам можно потом, на компьютере.</p>
+</div>
+
+<a href="Main.dc.html" style="margin-top: auto; display: flex; align-items: center; justify-content: center; min-height: 56px; border-radius: 28px; background: #0E5E52; color: #FFFFFF; text-decoration: none; font-weight: 600; font-size: 16px">Создать и добавить</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

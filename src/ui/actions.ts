@@ -1,0 +1,42 @@
+/** Run commands from a screen and offer "Отменить" on a plashka. */
+import type { App } from '../app';
+import type { AppCommandResult } from '../app/commands';
+import type { MaptaEvent } from '../core/model';
+import { strings } from './strings';
+import { pushToast } from './toasts';
+import { runUndo, undoSteps } from './undo';
+
+type Step = (earlier: MaptaEvent[]) => Promise<AppCommandResult>;
+
+/**
+ * Run the commands in order. On success shows `text` with "Отменить", which
+ * takes back everything they did; on a refusal shows the rule's words.
+ */
+export async function withUndo(app: App, text: string, steps: Step[]): Promise<AppCommandResult> {
+  const before = app.store.snapshot();
+  const events: MaptaEvent[] = [];
+  for (const step of steps) {
+    const result = await step(events);
+    if (!result.ok) {
+      if (events.length > 0) await runUndo(app.commands, undoSteps(before, events));
+      pushToast({ text: result.error.message });
+      return result;
+    }
+    events.push(...result.events);
+  }
+  if (events.length > 0) {
+    pushToast({
+      text,
+      action: {
+        label: strings.toast.undo,
+        run: () => runUndo(app.commands, undoSteps(before, events)),
+      },
+    });
+  }
+  return { ok: true, events };
+}
+
+/** A tick that is felt (README §6): `navigator.vibrate(10)` where available. */
+export function buzz(): void {
+  if (typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate(10);
+}

@@ -1,8 +1,7 @@
-import { createSignal, For, Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 import type { GoalNode } from '../../core/model';
-import { Button, LinkButton } from '../components/Button';
+import { LinkButton } from '../components/Button';
 import { useApp, today } from '../context';
-import { pickAndLoadCopy, saveCopy } from '../copyActions';
 import { lastMarkDate } from '../describe';
 import { relativeDate } from '../format';
 import { hrefOf } from '../router';
@@ -12,7 +11,6 @@ import { strings } from '../strings';
 /** Start / Goals (TZ §7.1). */
 export function GoalsScreen() {
   const app = useApp();
-  const [error, setError] = createSignal<string>();
   const open = () => app.store.goals().filter((g) => g.status === 'active');
   const passed = () => app.store.goals().filter((g) => g.status !== 'active');
 
@@ -23,16 +21,7 @@ export function GoalsScreen() {
         <LinkButton variant="primary" href={hrefOf({ name: 'newGoal' })}>
           {strings.goals.newGoal}
         </LinkButton>
-        <Button onClick={() => void pickAndLoadCopy(app).then(setError)}>
-          {strings.goals.loadCopy}
-        </Button>
-        <Button onClick={() => void saveCopy(app)}>{strings.goals.saveCopy}</Button>
       </div>
-      <Show when={error()}>
-        <p class="field__error" role="alert">
-          {error()}
-        </p>
-      </Show>
 
       <Show when={open().length > 0} fallback={<p class="hint">{strings.goals.empty}</p>}>
         <ul class="tiles">
