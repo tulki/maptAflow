@@ -160,6 +160,9 @@ export function TreeList(props: { goalId: Id; selected: Id; onSelect: (id: Id) =
   );
 }
 
+/** Own status for the row's colour; a link has none. */
+const statusOf = (node: Node) => (node.type === 'link' ? 'active' : node.status);
+
 const depthStyle = (depth: number) => ({ '--depth': String(depth) });
 
 function AddInput(props: {
@@ -215,7 +218,8 @@ function NodeRowV2(props: {
       classList={{
         'tree-row--selected': props.selected,
         'tree-row--dim': isDimmed(app.store.snapshot(), props.id, props.goalId),
-        'tree-row--muted': icon() === 'done' || icon() === 'dropped',
+        [`tree-row--${node().type}`]: true,
+        [`tree-row--${statusOf(node())}`]: true,
       }}
       style={depthStyle(props.depth)}
     >
