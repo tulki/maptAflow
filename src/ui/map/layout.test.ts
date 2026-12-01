@@ -31,7 +31,7 @@ describe('map layout', () => {
     const tom2 = l.byKey.get(t.tom2)!;
     const ch = l.byKey.get(t.ch)!;
     expect(war.x).toBe(SIZE.goalW + SIZE.colGap);
-    expect(tom2.x).toBe(war.x + SIZE.nodeW + SIZE.colGap);
+    expect(tom2.x).toBe(war.x + SIZE.resultW + SIZE.colGap);
     expect(ch.x).toBeGreaterThan(tom2.x);
     expect(l.byKey.has(t.hidden)).toBe(false);
     expect(war.parent).toBe(t.goal);

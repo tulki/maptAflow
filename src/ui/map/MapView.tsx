@@ -38,13 +38,11 @@ import {
 import { spaceAction, step, type Arrow } from './keys';
 import { hitTest, isInside, layoutTree, type MapItem, type Rect } from './layout';
 import { dotAt, orbitDots, orbitFor, photoIndex, towardIndex, type OrbitDay } from './orbit';
-import { MapScene, readPalette, type Palette, type SceneModel } from './scene';
+import { MapScene, type SceneModel } from './scene';
+import { layoutSizes, readTheme } from './theme';
 
-const ZOOM_MS = 300;
 const DRAG_START = 6;
 const DOUBLE_MS = 320;
-/** Step of the dotted grid behind the map, world px. */
-const GRID = 20;
 
 interface Tip {
   left: number;
@@ -72,7 +70,11 @@ export function MapView(props: {
   let mini!: HTMLCanvasElement;
   let input: HTMLInputElement | undefined;
   let scene: MapScene | undefined;
-  let palette: Palette | undefined;
+  // Colours, sizes and durations of tokens.css (read once; the page's styles are loaded).
+  const theme = readTheme();
+  const palette = theme.palette;
+  const metrics = theme.metrics;
+  const sizes = layoutSizes(metrics);
   let cam: Camera = { x: 0, y: 0, scale: 1 };
   let frame = 0;
 
@@ -99,6 +101,7 @@ export function MapView(props: {
       addUnder,
       inputUnder: adding()?.parent,
       next: next(),
+      sizes,
     });
   });
 
@@ -138,7 +141,7 @@ export function MapView(props: {
     cam = next;
     scene?.setCamera(next);
     // The dotted grid moves and scales with the map.
-    const cell = GRID * next.scale;
+    const cell = metrics.grid * next.scale;
     host.style.backgroundSize = `${cell}px ${cell}px`;
     host.style.backgroundPosition = `${next.x}px ${next.y}px`;
     setCamTick(camTick() + 1);
@@ -146,7 +149,7 @@ export function MapView(props: {
     drawMini();
   }
 
-  function animateTo(target: Camera, ms = ZOOM_MS) {
+  function animateTo(target: Camera, ms = metrics.zoomMs) {
     cancelAnimationFrame(frame);
     const from = cam;
     const start = performance.now();
@@ -168,7 +171,7 @@ export function MapView(props: {
 
   function zoomBy(factor: number) {
     const v = view();
-    animateTo(zoomAt(cam, v.w / 2, v.h / 2, factor), 160);
+    animateTo(zoomAt(cam, v.w / 2, v.h / 2, factor), metrics.zoomStepMs);
   }
 
   function enter(key: string) {
@@ -198,7 +201,7 @@ export function MapView(props: {
       v.h,
       48,
     );
-    if (target.x !== cam.x || target.y !== cam.y) animateTo(target, 200);
+    if (target.x !== cam.x || target.y !== cam.y) animateTo(target, metrics.panMs);
   }
 
   // ------------------------------------------------------------------ set up
@@ -207,8 +210,7 @@ export function MapView(props: {
     let alive = true;
     void (async () => {
       await document.fonts?.ready;
-      palette = readPalette();
-      const created = await MapScene.create(host, palette);
+      const created = await MapScene.create(host, theme);
       if (!alive) {
         created.destroy();
         return;
@@ -718,7 +720,7 @@ export function MapView(props: {
     const k = Math.min((W - 12) / Math.max(b.w, 1), (H - 12) / Math.max(b.h + 40, 1));
     const ox = (W - b.w * k) / 2 - b.x * k;
     const oy = (H - (b.h + 40) * k) / 2 - (b.y - 40) * k;
-    const p = palette as Palette;
+    const p = palette;
     for (const it of l.items) {
       ctx.fillStyle = hex(
         it.kind === 'goal' ? p.ink : it.kind === 'done' ? p.doneSoft : p.control2,
@@ -738,7 +740,7 @@ export function MapView(props: {
       requestAnimationFrame(() => {
         miniFrame = 0;
         miniLast = performance.now();
-        if (!mini || !palette || !host) return;
+        if (!mini || !host) return;
         const ctx = mini.getContext('2d');
         if (!ctx) return;
         const dpr = globalThis.devicePixelRatio || 1;
@@ -756,7 +758,7 @@ export function MapView(props: {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         const v = viewRect(cam, host.clientWidth, host.clientHeight);
         ctx.strokeStyle = hex(palette.accent);
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = metrics.lineStrong;
         ctx.strokeRect(
           miniMap.ox + v.x * miniMap.k,
           miniMap.oy + v.y * miniMap.k,
@@ -961,7 +963,7 @@ export function MapView(props: {
             aria-label={strings.map.zoomResetLabel}
             onClick={() => {
               const v = view();
-              animateTo(zoomAt(cam, v.w / 2, v.h / 2, 1 / cam.scale), 200);
+              animateTo(zoomAt(cam, v.w / 2, v.h / 2, 1 / cam.scale), metrics.panMs);
             }}
           >
             {strings.map.zoomReset(Math.round((camTick(), cam.scale) * 100))}
