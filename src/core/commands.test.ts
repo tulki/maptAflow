@@ -297,3 +297,52 @@ describe('commands', () => {
     });
   });
 });
+
+describe('closePreview', () => {
+  it('reports what close would bring along, without changing anything', async () => {
+    const { closePreview } = await import('./state');
+    const w = new World();
+    const g = w.goal('Книги', 10);
+    const folder = w.add(g, 'note', 'Серия');
+    const task = w.add(folder, 'task', 'Купить');
+    const habit = w.add(folder, 'repeat', 'Читать');
+    const result = w.add(folder, 'leading', 'Том 1');
+    const done = w.add(folder, 'task', 'Уже сделано');
+    w.run((c) => cmd.close(c, done, 'done'));
+
+    const before = w.snapshot;
+    const preview = closePreview(w.snapshot, folder);
+    expect(preview).toEqual({
+      open: [habit, task, result],
+      canMoveUp: true,
+      openLeading: [result],
+    });
+    expect(w.snapshot).toBe(before);
+    expect(w.node(folder).status).toBe('active');
+
+    // close() reports exactly the preview as its consequences.
+    const { consequences } = w.run((c) => cmd.close(c, folder, 'done'));
+    expect(consequences).toEqual([
+      { kind: 'closedAlong', node: folder, open: preview.open, canMoveUp: preview.canMoveUp },
+      { kind: 'leadingNotCounted', node: folder, leading: preview.openLeading },
+    ]);
+  });
+
+  it('offers no "Move up" for the goal and nothing for an unknown or empty node', async () => {
+    const { closePreview } = await import('./state');
+    const w = new World();
+    const g = w.goal();
+    const step = w.add(g, 'task', 'Шаг');
+    expect(closePreview(w.snapshot, g)).toEqual({
+      open: [step],
+      canMoveUp: false,
+      openLeading: [],
+    });
+    expect(closePreview(w.snapshot, step)).toEqual({ open: [], canMoveUp: true, openLeading: [] });
+    expect(closePreview(w.snapshot, 'nope')).toEqual({
+      open: [],
+      canMoveUp: false,
+      openLeading: [],
+    });
+  });
+});

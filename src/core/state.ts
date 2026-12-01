@@ -78,6 +78,27 @@ export function openLeadingInside(snapshot: Snapshot, id: Id): Node[] {
   return openSubtree(snapshot, id).filter((n) => n.type === 'leading');
 }
 
+/** What closing the node would bring along, without closing it (C2, C3). */
+export interface ClosePreview {
+  /** Open descendants that would be closed with it, `repeat` first. */
+  open: Id[];
+  /** "Поднять выше" moves them to the node's parent: not offered for a goal (no parent). */
+  canMoveUp: boolean;
+  /** Open `leading` inside that would not count. */
+  openLeading: Id[];
+}
+
+/** The consequences `close` reports, computed for the current state. An unknown ID gives nothing. */
+export function closePreview(snapshot: Snapshot, id: Id): ClosePreview {
+  const node = snapshot.byId[id];
+  if (!node) return { open: [], canMoveUp: false, openLeading: [] };
+  return {
+    open: openDescendants(snapshot, id).map((n) => n.id),
+    canMoveUp: node.parent !== null,
+    openLeading: openLeadingInside(snapshot, id).map((n) => n.id),
+  };
+}
+
 /**
  * Hint "Внутри не осталось открытых шагов — закрыть?" (model C5): no visible
  * `task` or `leading` inside is still open, and at least one of them is done.

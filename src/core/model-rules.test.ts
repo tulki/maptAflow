@@ -314,9 +314,36 @@ describe('C — closing', () => {
     });
     w.run((c) => cmd.move(c, r, top));
     expect(effectiveState(w.snapshot, r)).toBe('active');
-    // Not offered for direct children of a goal.
+  });
+
+  it('C2: open descendants of a closed direct child of the goal can move up into the goal', () => {
+    const w = new World();
+    const g = w.goal();
+    const top = w.add(g, 'note', 'Чтение');
+    const r = w.add(top, 'repeat', '10 страниц');
     w.run((c) => cmd.close(c, top, 'dropped', 'другое'));
-    expect(w.consequences[0]).toMatchObject({ kind: 'closedAlong', canMoveUp: false });
+    expect(w.consequences).toContainEqual({
+      kind: 'closedAlong',
+      node: top,
+      open: [r],
+      canMoveUp: true,
+    });
+    w.run((c) => cmd.move(c, r, g));
+    expect(w.node(r).parent).toBe(g);
+    expect(effectiveState(w.snapshot, r)).toBe('active');
+  });
+
+  it('C2: closing the goal itself offers no "Move up"', () => {
+    const w = new World();
+    const g = w.goal('Марафон', 1);
+    const t = w.add(g, 'task', 'Записаться');
+    w.run((c) => cmd.close(c, g, 'dropped', 'отпускаю'));
+    expect(w.consequences).toContainEqual({
+      kind: 'closedAlong',
+      node: g,
+      open: [t],
+      canMoveUp: false,
+    });
   });
 
   it('C3: open leading inside do not block closing, with a warning', () => {
@@ -823,5 +850,47 @@ describe('Closed along through a closed branch', () => {
     w.add(inner, 'repeat', 'Внутри закрытой');
     w.run((c) => cmd.close(c, inner, 'dropped', 'старое'));
     expect(openDescendants(w.snapshot, folder)).toEqual([]);
+  });
+});
+
+describe('wording of messages (docs/design/v2 §3)', () => {
+  it('speaks of пункты, результаты and привычки', () => {
+    const w = new World();
+    const g = w.goal();
+    const result = w.add(g, 'leading', 'Турнир');
+    const habit = w.add(g, 'repeat', 'Бег');
+    const step = w.add(result, 'task', 'Матч');
+    const message = (r: { ok: boolean; error?: { message: string } }) => r.error?.message;
+    expect(message(w.attempt((c) => cmd.rename(c, 'nope', 'x')))).toBe('Пункт не найден.');
+    expect(
+      message(w.attempt((c) => cmd.createNode(c, { parent: habit, type: 'task', title: 'x' }))),
+    ).toBe('Внутрь привычки «Бег» ничего не добавить.');
+    expect(message(w.attempt((c) => cmd.setType(c, step, 'leading')))).toBe(
+      'Внутри результата «Турнир» шаги засчитываются вместе с ним.',
+    );
+    expect(message(w.attempt((c) => cmd.markDone(c, g)))).toBe(
+      'Цель не отмечается — отмечайте шаги и привычки внутри неё.',
+    );
+    expect(message(w.attempt((c) => cmd.setWeight(c, step, 2)))).toBe(
+      'Вес бывает только у типа «результат».',
+    );
+    expect(message(w.attempt((c) => cmd.reopen(c, step)))).toBe('Пункт «Матч» и так открыт.');
+    const all = [
+      ...rules.validate(
+        snapshotFrom({
+          nodes: [
+            raw({ id: 'x', parent: 'y' }),
+            raw({ id: 'y', parent: 'x' }),
+            raw({ id: 'r', type: 'repeat' }),
+            raw({ id: 'c', parent: 'r' }),
+          ],
+        }),
+      ),
+    ].map((v) => v.message);
+    expect(all).toEqual([
+      'Пункты ссылаются друг на друга по кругу.',
+      'Внутри привычки «r» есть пункты.',
+    ]);
+    for (const text of all) expect(text).not.toMatch(/ведущ|повторя|нод[аеыуо]|гипотез/i);
   });
 });

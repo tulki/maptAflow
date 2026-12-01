@@ -36,7 +36,7 @@ import {
 } from './model';
 import { applyAll } from './reduce';
 import * as rules from './rules';
-import { openDescendants, openLeadingInside } from './state';
+import { closePreview } from './state';
 import { isLocalDate, localDateAt, timestampAt } from './time';
 import { ancestors, children } from './tree';
 
@@ -59,7 +59,10 @@ export type Consequence =
    * ("Снова открыты: …") for all of them.
    */
   | { kind: 'reopened'; nodes: Id[] }
-  /** After closing: open descendants now closed with it (C2). `canMoveUp` is false for direct children of a goal. */
+  /**
+   * After closing: open descendants now closed with it (C2). "Поднять выше" moves them
+   * to the parent of the closed node, so `canMoveUp` is false only for a goal (no parent).
+   */
   | { kind: 'closedAlong'; node: Id; open: Id[]; canMoveUp: boolean }
   /** Closed with open `leading` inside; they will not count (C3). */
   | { kind: 'leadingNotCounted'; node: Id; leading: Id[] };
@@ -135,9 +138,9 @@ function refuse(result: RuleResult): CommandResult | null {
   return result.ok ? null : { ok: false, error: result.error };
 }
 
-const notFound = (what: string): CommandResult => ({
+const notFound = (message: string): CommandResult => ({
   ok: false,
-  error: { code: 'notFound', message: `${what} не найдена.` },
+  error: { code: 'notFound', message },
 });
 
 /** Order key after the last child of `parent` (`null` = roots), ignoring `except`. */
@@ -304,7 +307,7 @@ export function rename(ctx: CommandContext, id: Id, title: string): CommandResul
 /** Empty string clears the notes. */
 export function editNotes(ctx: CommandContext, id: Id, notes: string): CommandResult {
   const node = ctx.snapshot.byId[id];
-  if (!node) return notFound('Нода');
+  if (!node) return notFound('Пункт не найден.');
   const batch = new Batch(ctx);
   const value = notes.trim() === '' ? null : notes;
   const changes = diff(node as NodeFields, { notes: value });
@@ -419,8 +422,8 @@ export function close(
   if (refused) return refused;
   const node = ctx.snapshot.byId[id] as Exclude<Node, { type: 'link' }>;
   const batch = new Batch(ctx);
-  const open = openDescendants(ctx.snapshot, id).map((n) => n.id);
-  const leading = openLeadingInside(ctx.snapshot, id).map((n) => n.id);
+  // Consequences are computed before the status changes, as the person saw the tree.
+  const { open, canMoveUp, openLeading } = closePreview(ctx.snapshot, id);
 
   const data: EventOf<'node.status'>['data'] = { from: node.status, to: status };
   const why = reason === undefined ? null : cleanText(reason);
@@ -430,16 +433,10 @@ export function close(
     addEntry(batch, id, batch.today, {});
   }
 
-  if (open.length > 0) {
-    const parent = node.parent === null ? undefined : ctx.snapshot.byId[node.parent];
-    batch.consequences.push({
-      kind: 'closedAlong',
-      node: id,
-      open,
-      canMoveUp: parent !== undefined && parent.type !== 'goal',
-    });
+  if (open.length > 0) batch.consequences.push({ kind: 'closedAlong', node: id, open, canMoveUp });
+  if (openLeading.length > 0) {
+    batch.consequences.push({ kind: 'leadingNotCounted', node: id, leading: openLeading });
   }
-  if (leading.length > 0) batch.consequences.push({ kind: 'leadingNotCounted', node: id, leading });
   return batch.result();
 }
 
@@ -544,7 +541,7 @@ export function editEntry(
   changes: { title?: string; note?: string },
 ): CommandResult {
   const found = findEntry(ctx.snapshot, markId, entryId);
-  if (!found) return notFound('Запись');
+  if (!found) return notFound('Запись не найдена.');
   const [, entry] = found;
   const batch = new Batch(ctx);
   const updates: Record<string, [unknown, unknown]> = {};
@@ -581,7 +578,7 @@ function markFlag(
   type: 'mark.removed' | 'mark.restored',
 ): CommandResult {
   const mark = ctx.snapshot.marks[markId];
-  if (!mark) return notFound('Отметка');
+  if (!mark) return notFound('Отметка не найдена.');
   const batch = new Batch(ctx);
   if (!!mark.removed !== (type === 'mark.removed')) batch.emit(type, markId, {});
   return batch.result();
@@ -602,7 +599,7 @@ function entryFlag(
   type: 'mark.entry.removed' | 'mark.entry.restored',
 ): CommandResult {
   const found = findEntry(ctx.snapshot, markId, entryId);
-  if (!found) return notFound('Запись');
+  if (!found) return notFound('Запись не найдена.');
   const batch = new Batch(ctx);
   if (!!found[1].removed !== (type === 'mark.entry.removed')) {
     batch.emit(type, markId, { entry: entryId });
@@ -632,7 +629,7 @@ export function attachPhoto(
   entryId: Id,
   file: { media_type: string; size: number; sha256: string; extension: string },
 ): CommandResult {
-  if (!findEntry(ctx.snapshot, markId, entryId)) return notFound('Запись');
+  if (!findEntry(ctx.snapshot, markId, entryId)) return notFound('Запись не найдена.');
   const batch = new Batch(ctx);
   const id = batch.id();
   const attachment: Attachment = {
@@ -650,7 +647,7 @@ export function attachPhoto(
 
 export function removeAttachment(ctx: CommandContext, attachmentId: Id): CommandResult {
   const attachment = ctx.snapshot.attachments[attachmentId];
-  if (!attachment) return notFound('Вложение');
+  if (!attachment) return notFound('Вложение не найдено.');
   const batch = new Batch(ctx);
   if (!attachment.removed) batch.emit('attachment.removed', attachmentId, {});
   return batch.result();
@@ -662,7 +659,7 @@ export function createDoc(
   nodeId: Id,
   input: { kind: DocKind; title?: string; body: string },
 ): CommandResult {
-  if (!ctx.snapshot.byId[nodeId]) return notFound('Нода');
+  if (!ctx.snapshot.byId[nodeId]) return notFound('Пункт не найден.');
   const batch = new Batch(ctx);
   const hash = textHash(input.body);
   const doc: Doc = { id: batch.id(), node: nodeId, kind: input.kind, created_at: batch.at, hash };
@@ -679,7 +676,7 @@ export function editDoc(
   changes: { title?: string; body?: string },
 ): CommandResult {
   const doc = ctx.snapshot.docs[docId];
-  if (!doc) return notFound('Заметка');
+  if (!doc) return notFound('Документ не найден.');
   const batch = new Batch(ctx);
   let next: Doc = { ...doc };
   if (changes.title !== undefined) {
