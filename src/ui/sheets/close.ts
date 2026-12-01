@@ -2,12 +2,10 @@
  * The closing sheet (docs/design/v2 §4): which outcomes are offered and what
  * is still open inside. Pure; tested in Node.
  */
-import type { ClosedStatus, Id, NodeType, Snapshot } from '../../core/model';
-import { close as closeCommand } from '../../core/commands';
-import { initialClock } from '../../core/hlc';
+import type { ClosedStatus, Id, Node, NodeType, Snapshot } from '../../core/model';
 import { hasLeading, progress } from '../../core/progress';
 import { allowedStatuses } from '../../core/rules';
-import { openDescendants, openLeadingInside } from '../../core/state';
+import { closePreview } from '../../core/state';
 import { ancestors } from '../../core/tree';
 import { strings } from '../strings';
 
@@ -54,38 +52,18 @@ export interface OpenInside {
   canKeep: boolean;
 }
 
-/**
- * Whether open items inside may be lifted ("Оставить ↑"): the `canMoveUp`
- * flag core gives with the "closed along" consequence. Read by running
- * `close` on the snapshot without keeping its events.
- */
-export function canMoveUp(snapshot: Snapshot, id: Id): boolean {
-  const result = closeCommand(
-    { snapshot, clock: initialClock(''), now: 0, offsetMinutes: 0 },
-    id,
-    'dropped',
-    '-',
-  );
-  if (!result.ok) return false;
-  const along = result.consequences.find((c) => c.kind === 'closedAlong');
-  return along?.kind === 'closedAlong' && along.canMoveUp;
-}
-
-/** Open descendants that would close along (C2), with core's `canMoveUp`. */
+/** Open descendants that would close along (C2), with core's `canMoveUp` (`closePreview`). */
 export function openInside(snapshot: Snapshot, id: Id): OpenInside[] {
-  if (!snapshot.byId[id]) return [];
-  const canKeep = canMoveUp(snapshot, id);
-  return openDescendants(snapshot, id).map((n) => ({
-    id: n.id,
-    title: n.title,
-    type: n.type,
-    canKeep,
-  }));
+  const { open, canMoveUp } = closePreview(snapshot, id);
+  return open.map((childId) => {
+    const n = snapshot.byId[childId] as Node;
+    return { id: n.id, title: n.title, type: n.type, canKeep: canMoveUp };
+  });
 }
 
 /** Open results inside that will not count (C3); a kept item takes its branch with it. */
 export function leadingLost(snapshot: Snapshot, id: Id, kept: ReadonlySet<Id>): number {
-  return openLeadingInside(snapshot, id).filter(
-    (n) => !kept.has(n.id) && !ancestors(snapshot, n.id).some((a) => kept.has(a.id)),
+  return closePreview(snapshot, id).openLeading.filter(
+    (leading) => !kept.has(leading) && !ancestors(snapshot, leading).some((a) => kept.has(a.id)),
   ).length;
 }
