@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as cmd from '../../core/commands';
 import { World } from '../../core/test-utils';
-import { curve, dimmed, hitTest, isInside, layoutTree, SIZE, type MapItem } from './layout';
+import { curve, hitTest, isInside, layoutTree, SIZE, type MapItem } from './layout';
 
 function books() {
   const w = new World();
@@ -113,12 +113,9 @@ describe('map layout', () => {
     expect(isInside(l, t.pages, t.war)).toBe(false);
   });
 
-  it('gives nothing for an unknown root and dims what closed along', () => {
+  it('gives nothing for an unknown root', () => {
     const t = books();
     expect(layoutTree(t.w.snapshot, 'nope').items).toEqual([]);
-    t.w.run((c) => cmd.close(c, t.tom2, 'dropped', 'не надо'));
-    expect(dimmed(t.w.snapshot, t.ch)).toBe(true);
-    expect(dimmed(t.w.snapshot, t.tom2)).toBe(false);
   });
 
   it('lays out 500 nodes quickly', () => {

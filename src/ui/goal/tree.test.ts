@@ -82,14 +82,49 @@ describe('row look', () => {
     expect(rowIcon(s, 'nope')).toBe('folder');
   });
 
-  it('dims what closed along with an ancestor', () => {
+  it('dims what closed along with an ancestor below the root of the view', () => {
     const w = new World();
     const goal = w.goal();
     const folder = w.add(goal, 'note', 'Папка');
     const inner = w.add(folder, 'task', 'Внутри');
+    const deeper = w.add(inner, 'task', 'Глубже');
     w.run((c) => cmd.close(c, folder, 'dropped', 'не надо'));
+    // Viewing the goal: the folder is below it, so what closed with it is muted.
+    expect(isDimmed(w.snapshot, inner, goal)).toBe(true);
+    expect(isDimmed(w.snapshot, deeper, goal)).toBe(true);
     expect(isDimmed(w.snapshot, inner)).toBe(true);
-    expect(isDimmed(w.snapshot, folder)).toBe(false);
+    // The folder shows its own status, not muting.
+    expect(isDimmed(w.snapshot, folder, goal)).toBe(false);
+    // Entered the closed folder: it is the root of the view, its tree is drawn as usual.
+    expect(isDimmed(w.snapshot, inner, folder)).toBe(false);
+    expect(isDimmed(w.snapshot, deeper, folder)).toBe(false);
+    // Entered a branch inside it: the closed folder is above the root.
+    expect(isDimmed(w.snapshot, deeper, inner)).toBe(false);
+  });
+
+  it('draws the tree of a closed goal as usual', () => {
+    const w = new World();
+    const goal = w.goal();
+    const folder = w.add(goal, 'note', 'Папка');
+    const inner = w.add(folder, 'task', 'Внутри');
+    w.run((c) => cmd.close(c, goal, 'done'));
+    expect(isDimmed(w.snapshot, folder, goal)).toBe(false);
+    expect(isDimmed(w.snapshot, inner, goal)).toBe(false);
+    expect(isDimmed(w.snapshot, inner)).toBe(false);
+    // A closed branch inside a closed goal still mutes what is below it.
+    w.run((c) => cmd.reopen(c, goal));
+    w.run((c) => cmd.close(c, folder, 'done'));
+    w.run((c) => cmd.close(c, goal, 'done'));
+    expect(isDimmed(w.snapshot, inner, goal)).toBe(true);
+    expect(isDimmed(w.snapshot, inner, folder)).toBe(false);
+  });
+
+  it('does not dim what is open or hidden', () => {
+    const w = new World();
+    const goal = w.goal();
+    const step = w.add(goal, 'task', 'Шаг');
+    expect(isDimmed(w.snapshot, step, goal)).toBe(false);
+    expect(isDimmed(w.snapshot, 'nope', goal)).toBe(false);
   });
 
   it('writes the line on the right', () => {

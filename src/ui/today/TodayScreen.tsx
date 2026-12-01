@@ -12,7 +12,8 @@ import { CloseSheet } from '../sheets/CloseSheet';
 import { strings } from '../strings';
 import { runUndo } from '../undo';
 import { AddSheet } from './AddSheet';
-import { checkState, goalBadge, rowCaption, tapAction, untickSteps } from './logic';
+import { checkState, rowCaption, tapAction, untickSteps } from './logic';
+import { goalBadge, type GoalBadge } from '../goal/badge';
 import { MarkSheet } from './MarkSheet';
 
 type SheetState =
@@ -183,34 +184,34 @@ function HeaderMenu(props: { firstGoal?: Id }) {
 /** A card of the goal strip: name and counter. Only to look at. */
 function GoalCard(props: { goal: GoalNode }) {
   const app = useApp();
-  const badge = () => goalBadge(props.goal.target, app.store.progress(props.goal.id));
+  const badge = () =>
+    goalBadge(app.store.snapshot(), props.goal.id, app.store.progress(props.goal.id));
+  const counter = () => {
+    const b = badge();
+    return b.kind === 'counter' ? b : undefined;
+  };
   return (
     <li class="goal-card">
       <p class="goal-card__title">{props.goal.title}</p>
       <Switch>
-        <Match when={badge().kind === 'counter' && (badge() as { ratio: number })}>
+        <Match when={counter()}>
           {(b) => (
             <div class="goal-card__counter">
               <span class="bar" aria-hidden="true">
                 <span class="bar__fill" style={{ width: `${Math.round(b().ratio * 100)}%` }} />
               </span>
               <span
-                aria-label={strings.today.progressLabel(
-                  props.goal.title,
-                  app.store.progress(props.goal.id),
-                  props.goal.target,
-                )}
+                aria-label={strings.today.progressLabel(props.goal.title, b().points, b().target)}
               >
-                {strings.today.counter(app.store.progress(props.goal.id), props.goal.target)}
+                {b().text}
               </span>
             </div>
           )}
         </Match>
-        <Match when={badge().kind === 'binary'}>
-          <p class="goal-card__binary">
-            <span class="dot" aria-hidden="true" />
-            {strings.today.onTheWay}
-          </p>
+        <Match
+          when={badge().kind === 'closed' && (badge() as Extract<GoalBadge, { kind: 'closed' }>)}
+        >
+          {(b) => <p class="goal-card__status">{b().text}</p>}
         </Match>
       </Switch>
     </li>

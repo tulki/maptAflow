@@ -17,7 +17,9 @@ import type { Id, LocalDate, Node, Snapshot } from '../../core/model';
 import { strings } from '../strings';
 import type { Camera } from './camera';
 import { dashes, roundedRectPoints } from './dash';
-import { curve, dimmed, isInside, type MapItem, type MapLayout } from './layout';
+import type { GoalBadge } from '../goal/badge';
+import { isDimmed } from '../goal/tree';
+import { curve, isInside, type MapItem, type MapLayout } from './layout';
 import { DOT, orbitDots, type OrbitDay } from './orbit';
 
 extensions.add(CullerPlugin);
@@ -86,8 +88,8 @@ export interface SceneModel {
   orbits: Map<string, OrbitDay[]>;
   /** "1 из 3 внутри" by item key. */
   captions: Map<string, string>;
-  /** Points of the goal for its counter. */
-  progress: number;
+  /** What the goal card writes under its title (ui/goal/badge.ts). */
+  badge: GoalBadge;
 }
 
 export interface Overlay {
@@ -285,10 +287,12 @@ export class MapScene {
     const contentChanged = state !== this.contentState;
     this.contentState = state;
     const { layout, snapshot } = model;
+    // The root of the view: the branch entered, or the goal (the first item).
+    const viewRoot = layout.byKey.get(overlay.focus ?? '')?.id ?? layout.items[0]?.id;
     for (const [key, c] of this.byKey) {
       const item = layout.byKey.get(key) as MapItem;
       const outside = overlay.focus !== undefined && !isInside(layout, key, overlay.focus);
-      const dim = item.id !== undefined && dimmed(snapshot, item.id);
+      const dim = item.id !== undefined && isDimmed(snapshot, item.id, viewRoot);
       const label = this.labelByKey.get(key);
       const alpha = (outside ? 0.15 : 1) * (dim ? 0.4 : 1) * (overlay.drag?.key === key ? 0.85 : 1);
       const dx = overlay.drag?.key === key ? overlay.drag.dx : 0;
@@ -454,7 +458,7 @@ export class MapScene {
     const cy = y + h / 2;
 
     if (item.kind === 'goal') {
-      const node = model.snapshot.byId[item.id as Id] as Node & { target?: number };
+      const node = model.snapshot.byId[item.id as Id] as Node;
       g.roundRect(x, y, w, h, 14).fill(p.ink);
       const title = this.text(
         this.fit(node.title, 15, '700', w - 32),
@@ -465,22 +469,19 @@ export class MapScene {
       );
       title.position.set(x + 16, y + 14);
       l.addChild(title);
-      const target = node.target ?? 1;
-      const points = model.progress;
-      if (target > 1) {
-        const barW = w - 32 - 48;
+      const badge = model.badge;
+      if (badge.kind === 'counter') {
+        const barW = w - 32 - 72;
         g.roundRect(x + 16, y + 50, barW, 4, 2).fill({ color: p.surface, alpha: 0.2 });
-        g.roundRect(x + 16, y + 50, Math.max(4, barW * Math.min(1, points / target)), 4, 2).fill(
-          p.goalBar,
-        );
-        const count = this.text(`${points}/${target}`, 12, p.surface, '600');
+        g.roundRect(x + 16, y + 50, Math.max(4, barW * badge.ratio), 4, 2).fill(p.goalBar);
+        const count = this.text(badge.text, 12, p.surface, '600');
         count.anchor.set(1, 0.5);
         count.position.set(x + w - 16, y + 52);
         l.addChild(count);
-      } else {
-        const onWay = this.text(strings.goal.onTheWay, 12, p.goalBar, '500');
-        onWay.position.set(x + 16, y + 44);
-        l.addChild(onWay);
+      } else if (badge.kind === 'closed') {
+        const status = this.text(this.fit(badge.text, 12, '500', w - 32), 12, p.goalBar, '500');
+        status.position.set(x + 16, y + 44);
+        l.addChild(status);
       }
       return { shape: c, label: l };
     }
@@ -565,7 +566,8 @@ export class MapScene {
     const weight = node.type === 'leading' && status === 'active' ? `+${node.weight ?? 1}` : '';
     const right = weight ? 34 : 12;
     const bold = node.type === 'leading' || node.type === 'note' ? '600' : '500';
-    const left = node.type === 'note' ? 14 : 34;
+    // An open folder has no icon; a closed one shows its status icon before the title.
+    const left = node.type === 'note' && status === 'active' ? 14 : 34;
     const title = this.text(this.fit(node.title, 14, bold, w - left - right), 14, titleColor, bold);
     title.anchor.set(0, 0.5);
     title.position.set(x + left, cy);

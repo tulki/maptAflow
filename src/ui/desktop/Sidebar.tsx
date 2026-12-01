@@ -3,7 +3,7 @@ import type { GoalNode, Id } from '../../core/model';
 import { useApp } from '../context';
 import { hrefOf, route } from '../router';
 import { strings } from '../strings';
-import { goalBadge } from '../today/logic';
+import { goalBadge } from '../goal/badge';
 
 /**
  * Left column (docs/design/v2 §5): "maptA", goals (the open one is a white
@@ -59,8 +59,12 @@ export function Sidebar(props: { currentGoal?: Id; onNewGoal: () => void }) {
 
 function GoalLink(props: { goal: GoalNode; current: boolean }) {
   const app = useApp();
-  const points = () => app.store.progress(props.goal.id);
-  const badge = () => goalBadge(props.goal.target, points());
+  const badge = () =>
+    goalBadge(app.store.snapshot(), props.goal.id, app.store.progress(props.goal.id));
+  const counter = () => {
+    const b = badge();
+    return b.kind === 'counter' ? b : undefined;
+  };
   return (
     <li>
       <a
@@ -71,22 +75,18 @@ function GoalLink(props: { goal: GoalNode; current: boolean }) {
       >
         <span class="goal-link__title">{props.goal.title}</span>
         <Switch>
-          <Match when={badge().kind === 'binary'}>
-            <span class="goal-link__meta">{strings.sidebar.onTheWay}</span>
-          </Match>
-          <Match when={props.current && badge().kind === 'counter'}>
-            <span class="goal-link__counter">
-              <span class="bar" aria-hidden="true">
-                <span
-                  class="bar__fill"
-                  style={{ width: `${Math.round((badge() as { ratio: number }).ratio * 100)}%` }}
-                />
+          <Match when={props.current && counter()}>
+            {(b) => (
+              <span class="goal-link__counter">
+                <span class="bar" aria-hidden="true">
+                  <span class="bar__fill" style={{ width: `${Math.round(b().ratio * 100)}%` }} />
+                </span>
+                {b().text}
               </span>
-              {strings.sidebar.counter(points(), props.goal.target)}
-            </span>
+            )}
           </Match>
-          <Match when={badge().kind === 'counter'}>
-            <span class="goal-link__meta">{strings.sidebar.of(points(), props.goal.target)}</span>
+          <Match when={badge().text}>
+            {(text) => <span class="goal-link__meta">{text()}</span>}
           </Match>
         </Switch>
       </a>

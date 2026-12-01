@@ -1,10 +1,11 @@
-import { For, Match, Show, Switch, createSignal, lazy } from 'solid-js';
+import { For, Show, createSignal, lazy } from 'solid-js';
 import type { GoalNode, Id } from '../../core/model';
 import { nextStep } from '../../core/todo';
 import { today, useApp } from '../context';
 import { navigate } from '../router';
 import { strings } from '../strings';
-import { goalBadge } from '../today/logic';
+import { goalBadge } from '../goal/badge';
+import { pushToast } from '../toasts';
 /** The map and PixiJS load only when a map is opened. */
 const MapView = lazy(() => import('../map/MapView').then((m) => ({ default: m.MapView })));
 import { TreeList } from './TreeList';
@@ -47,8 +48,10 @@ function Tabs() {
  */
 export function GoalView(props: { goal: GoalNode; selected: Id }) {
   const app = useApp();
-  const points = () => app.store.progress(props.goal.id);
-  const badge = () => goalBadge(props.goal.target, points());
+  const counter = () => {
+    const b = goalBadge(app.store.snapshot(), props.goal.id, app.store.progress(props.goal.id));
+    return b.kind === 'counter' ? b : undefined;
+  };
   const next = () => nextStep(app.store.snapshot(), props.goal.id, today());
   const subtitle = () =>
     strings.goal.subtitle(props.goal.why?.split('\n')[0], props.goal.criterion);
@@ -69,28 +72,22 @@ export function GoalView(props: { goal: GoalNode; selected: Id }) {
           <Tabs />
         </header>
 
+        <ClosedGoal goal={props.goal} />
+
         <div class="goal-view__progress">
-          <Switch>
-            <Match when={badge().kind === 'counter' && (badge() as { ratio: number })}>
-              {(b) => (
-                <>
-                  <span class="goal-view__count">
-                    {strings.goal.counter(points())}
-                    <span class="goal-view__of">{strings.goal.of(props.goal.target)}</span>
-                  </span>
-                  <span class="bar bar--wide" aria-hidden="true">
-                    <span class="bar__fill" style={{ width: `${Math.round(b().ratio * 100)}%` }} />
-                  </span>
-                </>
-              )}
-            </Match>
-            <Match when={badge().kind === 'binary'}>
-              <span class="goal-view__binary">
-                <span class="dot" aria-hidden="true" />
-                {strings.goal.onTheWay}
-              </span>
-            </Match>
-          </Switch>
+          <Show when={counter()}>
+            {(b) => (
+              <>
+                <span class="goal-view__count">
+                  {strings.goal.counter(b().points)}
+                  <span class="goal-view__of">{strings.goal.of(b().target)}</span>
+                </span>
+                <span class="bar bar--wide" aria-hidden="true">
+                  <span class="bar__fill" style={{ width: `${Math.round(b().ratio * 100)}%` }} />
+                </span>
+              </>
+            )}
+          </Show>
           <Show when={next()} fallback={<span class="goal-view__next">{strings.goal.noNext}</span>}>
             {(id) => (
               <span class="goal-view__next">
@@ -129,18 +126,25 @@ export function GoalView(props: { goal: GoalNode; selected: Id }) {
 /** «Карта»: a slim bar over a canvas filling the column (docs/design/v2 screens/desktop-map.png). */
 function MapLayoutView(props: { goal: GoalNode; selected: Id }) {
   const app = useApp();
-  const points = () => app.store.progress(props.goal.id);
+  const counter = () => {
+    const b = goalBadge(app.store.snapshot(), props.goal.id, app.store.progress(props.goal.id));
+    return b.kind === 'counter' ? b : undefined;
+  };
+  let crumbs!: HTMLDivElement;
   return (
     <main class="goal-view goal-view--map">
       <header class="map-bar">
         <h1 class="visually-hidden">{props.goal.title}</h1>
-        <span class="map-bar__count">
-          <Show when={props.goal.target > 1} fallback={strings.goal.onTheWay}>
-            {strings.sidebar.counter(points(), props.goal.target)}
-          </Show>
-        </span>
+        {/* The map puts its breadcrumbs here. */}
+        <div ref={crumbs} class="map-bar__crumbs" />
+        <Show when={counter()}>{(b) => <span class="map-bar__count">{b().text}</span>}</Show>
         <Tabs />
       </header>
+      <Show when={props.goal.status !== 'active'}>
+        <div class="map-bar__closed">
+          <ClosedGoal goal={props.goal} />
+        </div>
+      </Show>
       <section
         id="goal-view-panel"
         class="map-bar__panel"
@@ -148,11 +152,39 @@ function MapLayoutView(props: { goal: GoalNode; selected: Id }) {
         aria-labelledby="tab-map"
       >
         <MapView
+          crumbsHost={crumbs}
           goalId={props.goal.id}
           selected={props.selected}
           onSelect={(id) => navigate({ name: 'node', id }, { replace: true })}
         />
       </section>
     </main>
+  );
+}
+
+/**
+ * A closed goal (docs/design/v2.1): its tree is drawn as usual; above it a quiet
+ * plaque "Пройдено · 1 декабря" with "Открыть снова".
+ */
+function ClosedGoal(props: { goal: GoalNode }) {
+  const app = useApp();
+  const badge = () => goalBadge(app.store.snapshot(), props.goal.id);
+  const reopen = () => {
+    const { id, title } = props.goal;
+    void app.commands.reopen(id).then((r) => {
+      pushToast({ text: r.ok ? strings.toast.reopened(title) : r.error.message });
+    });
+  };
+  return (
+    <Show when={badge().kind === 'closed' && badge()}>
+      {(b) => (
+        <p class="goal-closed" role="status">
+          <span>{b().text}</span>
+          <button type="button" class="goal-closed__reopen" onClick={reopen}>
+            {strings.goal.reopen}
+          </button>
+        </p>
+      )}
+    </Show>
   );
 }

@@ -89,15 +89,6 @@ export function rowCaption(snapshot: Snapshot, item: TodoItem, date: LocalDate):
   return { text: strings.types[node.type] };
 }
 
-/** A goal card of the strip: a counter, or "в пути" for a binary goal. */
-export type GoalBadge =
-  { kind: 'binary' } | { kind: 'counter'; points: number; target: number; ratio: number };
-
-export function goalBadge(target: number, points: number): GoalBadge {
-  if (target <= 1) return { kind: 'binary' };
-  return { kind: 'counter', points, target, ratio: Math.max(0, Math.min(1, points / target)) };
-}
-
 /** Nodes of the same tree the work can serve: never the goal (T9), not itself, not hidden. */
 export function towardOptions(snapshot: Snapshot, nodeId: Id): Node[] {
   const goal = goalOf(snapshot, nodeId);

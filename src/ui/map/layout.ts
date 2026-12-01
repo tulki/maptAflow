@@ -5,7 +5,6 @@
  * Pure; tested in Node. World units are CSS pixels at 100%.
  */
 import type { Id, Node, Snapshot } from '../../core/model';
-import { effectiveState } from '../../core/state';
 import { children } from '../../core/tree';
 
 export const SIZE = {
@@ -308,9 +307,4 @@ export function isInside(layout: MapLayout, key: string, ancestorKey: string): b
     current = layout.byKey.get(current)?.parent;
   }
   return false;
-}
-
-/** Closed together with an ancestor: drawn at 40%. */
-export function dimmed(snapshot: Snapshot, id: Id): boolean {
-  return effectiveState(snapshot, id) === 'closedWithAncestor';
 }

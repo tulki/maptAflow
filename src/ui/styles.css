@@ -537,7 +537,7 @@ body {
 }
 
 .goal-card__counter,
-.goal-card__binary {
+.goal-card__status {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -549,8 +549,7 @@ body {
   font-weight: var(--fw-strong);
 }
 
-.goal-card__binary {
-  gap: var(--gap-row);
+.goal-card__status {
   color: var(--ink-2);
 }
 
@@ -565,13 +564,6 @@ body {
 .bar__fill {
   display: block;
   height: 100%;
-  background: var(--accent);
-}
-
-.dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 3px;
   background: var(--accent);
 }
 
@@ -1242,6 +1234,28 @@ body {
 }
 
 /* =============================================================== desktop */
+
+/*
+ * Plashki on the computer stay in the middle column: left of the map's corner
+ * (minimap and zoom) and of the item panel. The key hints of the map step aside
+ * while one is shown.
+ */
+@media (min-width: 768px) {
+  .desktop .toasts {
+    left: calc(var(--sidebar-width) + var(--space-5));
+    right: calc(var(--space-5) + var(--map-corner));
+    bottom: var(--space-5);
+    margin: 0;
+  }
+
+  .desktop--panel .toasts {
+    right: calc(var(--panel-max) + var(--space-5) + var(--map-corner));
+  }
+
+  .desktop:has(.toast) .map__keys {
+    visibility: hidden;
+  }
+}
 /* docs/design/v2 §5: goals · goal · item. */
 
 .desktop {
@@ -1468,12 +1482,35 @@ body {
   border-radius: 3px;
 }
 
-.goal-view__binary {
-  display: inline-flex;
+/* A closed goal: a quiet plaque with its status and "Открыть снова". */
+.goal-closed {
+  display: flex;
   align-items: center;
-  gap: var(--gap-row);
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--radius-field);
+  background: var(--segment);
   font-size: var(--fs-small);
-  color: var(--ink-2);
+  font-weight: var(--fw-strong);
+  color: var(--ink);
+}
+
+.goal-closed__reopen {
+  min-height: var(--touch);
+  margin-left: auto;
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid var(--chip-line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font: inherit;
+  font-weight: var(--fw-strong);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.goal-closed__reopen:hover {
+  border-color: var(--accent);
 }
 
 .goal-view__next {
@@ -1668,9 +1705,14 @@ body {
 }
 
 .item-panel__title {
+  display: block;
   width: 100%;
   margin-top: var(--space-1);
   padding: 0;
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
   border: 0;
   border-bottom: 2px solid transparent;
   background: none;
@@ -2007,18 +2049,33 @@ body {
 .map-bar {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   gap: var(--space-4);
   min-height: 76px;
-  padding: var(--space-4) var(--space-6) var(--space-4) calc(var(--space-6) + 360px);
+  padding: var(--space-4) var(--space-6);
   border-bottom: var(--border-width) solid var(--line);
 }
 
+/* Holds the map's breadcrumbs (MapView portals them here). */
+.map-bar__crumbs {
+  flex: 1;
+  min-width: 0;
+}
+
 .map-bar__count {
-  margin-right: auto;
+  flex: none;
   font-size: var(--fs-caption);
   font-weight: var(--fw-strong);
+  font-variant-numeric: tabular-nums;
   color: var(--accent);
+  white-space: nowrap;
+}
+
+.map-bar .tabs {
+  flex: none;
+}
+
+.map-bar__closed {
+  padding: var(--space-3) var(--space-6) 0;
 }
 
 .map-bar__panel {
@@ -2059,31 +2116,23 @@ body {
 }
 
 .map__crumbs {
-  position: absolute;
-  top: calc(-76px + var(--space-4));
-  left: var(--space-6);
-  z-index: 2;
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
   min-height: var(--touch);
-  max-width: 360px;
-  overflow: hidden;
   white-space: nowrap;
   font-size: var(--fs-body);
   color: var(--ink-2);
 }
 
-.map-bar__panel .map {
-  overflow: visible;
-  clip-path: inset(-76px 0 0 0);
-}
-
-.map-bar__panel .map > canvas {
-  clip-path: inset(0);
+.map__crumbs > span {
+  flex: none;
 }
 
 .map__crumb {
+  flex: 0 3 auto;
+  min-width: 0;
   min-height: var(--touch);
   padding: 0;
   border: 0;
@@ -2093,18 +2142,18 @@ body {
   cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The place you are in keeps more room than the way to it. */
+.map__crumb[aria-current='location'] {
+  flex-shrink: 1;
+  font-weight: var(--fw-strong);
+  color: var(--ink);
 }
 
 .map__crumb:hover {
   color: var(--accent);
-}
-
-.map__crumb[aria-current='location'],
-.map__crumb--here {
-  display: inline-flex;
-  align-items: center;
-  font-weight: var(--fw-strong);
-  color: var(--ink);
 }
 
 .map__input {
@@ -2157,12 +2206,12 @@ body {
 .map__keys {
   position: absolute;
   left: var(--space-5);
-  bottom: var(--space-4);
+  bottom: var(--space-5);
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
-  max-width: calc(100% - 260px);
+  max-width: calc(100% - var(--map-corner) - 2 * var(--space-5));
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2186,8 +2235,8 @@ body {
 
 .map__corner {
   position: absolute;
-  right: var(--space-4);
-  bottom: var(--space-4);
+  right: var(--space-5);
+  bottom: var(--space-5);
   z-index: 2;
   display: flex;
   flex-direction: column;
@@ -2196,8 +2245,8 @@ body {
 }
 
 .map__mini {
-  width: 152px;
-  height: 96px;
+  width: var(--minimap-w);
+  height: var(--minimap-h);
   border: var(--border-width) solid var(--line);
   border-radius: var(--radius-field);
   background: var(--surface);
@@ -2286,9 +2335,11 @@ body {
 }
 
 .map--touch .map__crumbs {
+  position: absolute;
   top: var(--space-2);
   left: var(--space-4);
-  max-width: calc(100% - 32px);
+  right: var(--space-4);
+  z-index: 2;
   font-size: var(--fs-caption);
 }
 

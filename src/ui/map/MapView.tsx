@@ -9,6 +9,7 @@ import {
   Show,
   untrack,
 } from 'solid-js';
+import { Portal } from 'solid-js/web';
 import type { Id, MaptaEvent, Node } from '../../core/model';
 import { canMove } from '../../core/rules';
 import { nextStep } from '../../core/todo';
@@ -18,6 +19,7 @@ import { today, useApp } from '../context';
 import { titleOf } from '../describe';
 import { shortDate } from '../format';
 import { added, indent, outdent, type AddState } from '../goal/inlineAdd';
+import { goalBadge } from '../goal/badge';
 import { canHoldSteps } from '../goal/tree';
 import { strings } from '../strings';
 import { pushToast } from '../toasts';
@@ -61,6 +63,8 @@ export function MapView(props: {
   /** Phone: a tap opens the item sheet. */
   onOpen?: (id: Id) => void;
   touch?: boolean;
+  /** Where the breadcrumbs go (the bar above the map); inside the map when absent. */
+  crumbsHost?: HTMLElement;
 }) {
   const app = useApp();
   const date = today();
@@ -122,7 +126,7 @@ export function MapView(props: {
       next: next(),
       orbits,
       captions,
-      progress: app.store.progress(props.goalId),
+      badge: goalBadge(s, props.goalId, app.store.progress(props.goalId)),
     };
   });
 
@@ -740,6 +744,8 @@ export function MapView(props: {
         const dpr = globalThis.devicePixelRatio || 1;
         const W = mini.clientWidth;
         const H = mini.clientHeight;
+        // Hidden (the phone has no minimap): nothing to draw.
+        if (W === 0 || H === 0) return;
         if (mini.width !== W * dpr) {
           mini.width = W * dpr;
           mini.height = H * dpr;
@@ -792,6 +798,33 @@ export function MapView(props: {
 
   const goalTitle = () => titleOf(app.store.snapshot(), props.goalId);
 
+  /** The goal's title, then the branches entered; long names end in "…" (full in the tooltip). */
+  const crumbNav = () => (
+    <nav class="map__ui map__crumbs" aria-label={strings.map.crumbs}>
+      <For each={crumbs()}>
+        {(item, i) => (
+          <>
+            <Show when={i() > 0}>
+              <span aria-hidden="true">›</span>
+            </Show>
+            <button
+              type="button"
+              class="map__crumb"
+              aria-current={i() === crumbs().length - 1 ? 'location' : undefined}
+              title={titleOf(app.store.snapshot(), item.id)}
+              onClick={() => {
+                setFocus(item.key);
+                animateTo(fitTo(item.key));
+              }}
+            >
+              {titleOf(app.store.snapshot(), item.id)}
+            </button>
+          </>
+        )}
+      </For>
+    </nav>
+  );
+
   return (
     <div
       ref={host}
@@ -827,32 +860,12 @@ export function MapView(props: {
         <p class="map__loading">{strings.map.loading}</p>
       </Show>
 
-      <nav class="map__ui map__crumbs" aria-label={strings.map.crumbs}>
-        <For each={crumbs()}>
-          {(item, i) => (
-            <>
-              <Show when={i() > 0}>
-                <span aria-hidden="true">›</span>
-              </Show>
-              <button
-                type="button"
-                class="map__crumb"
-                aria-current={i() === crumbs().length - 1 ? 'location' : undefined}
-                onClick={() => {
-                  setFocus(item.key);
-                  animateTo(fitTo(item.key));
-                }}
-              >
-                {titleOf(app.store.snapshot(), item.id)}
-              </button>
-            </>
-          )}
-        </For>
-        <Show when={focus() === props.goalId}>
-          <span aria-hidden="true">›</span>
-          <b class="map__crumb map__crumb--here">{strings.map.wholeGoal}</b>
-        </Show>
-      </nav>
+      <Show
+        when={!props.crumbsHost}
+        fallback={<Portal mount={props.crumbsHost}>{crumbNav()}</Portal>}
+      >
+        {crumbNav()}
+      </Show>
 
       <Show when={inputBox()}>
         {(box) => (

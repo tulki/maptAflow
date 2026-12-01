@@ -102,6 +102,10 @@
   --sheet-width: 480px;
   --border-width: 1px;
   --closed-opacity: 0.4;
+  --minimap-w: 152px;
+  --minimap-h: 96px;
+  /* Width kept free on the map's right for the minimap and zoom (zoom bar is the wider). */
+  --map-corner: 232px;
 
   /* Motion */
   --sheet-ms: 240ms;
