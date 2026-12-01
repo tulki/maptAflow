@@ -432,7 +432,7 @@ export const strings = {
       { key: 'Tab', label: 'внутрь' },
       { key: 'Пробел', label: 'отметить' },
       { key: '↑↓←→', label: 'ходить' },
-      { key: '2×клик', label: 'войти' },
+      { key: '2×клик / Shift+Enter', label: 'войти' },
       { key: 'Esc', label: 'назад' },
     ],
     tipDate: (weekday: string, date: string) => `${weekday}, ${date}`,
