@@ -131,12 +131,12 @@
   --fs-node-root: var(--fs-3);
   --fs-node-result: var(--fs-3);
   --fs-node-step: var(--fs-2);
-  --fs-node-folder: var(--fs-1);
+  --fs-node-folder: var(--fs-2);
   --fs-node-meta: var(--fs-1);
   --fw-node-root: var(--fw-item);
   --fw-node-result: var(--fw-item);
   --fw-node-step: var(--fw-regular);
-  --fw-node-folder: var(--fw-strong);
+  --fw-node-folder: var(--fw-item);
 
   /* ---------------------------------------------------------- lines */
   --hairline: 1px;
@@ -222,6 +222,8 @@
   --tip-max: 260px;
   /* The panel's title at rest: lines before "…". */
   --title-lines: 3;
+  /* A goal's title in the sidebar: lines before "…". */
+  --sidebar-title-lines: 2;
   --toast-max: 440px;
   --toast-bottom-phone: 112px;
   --minimap-w: 152px;

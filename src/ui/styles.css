@@ -1361,6 +1361,11 @@ body {
  * while one is shown.
  */
 @media (min-width: 768px) {
+  /* On a computer a sheet is a window in the middle: the grip belongs to the phone. */
+  .sheet__grip {
+    display: none;
+  }
+
   .desktop .toasts {
     left: calc(var(--sidebar-width) + var(--space-5));
     right: calc(var(--space-5) + var(--map-corner));
@@ -1455,8 +1460,13 @@ body {
   background: var(--accent);
 }
 
+/* Two lines at most, then "…"; the full title is in the tooltip. */
 .goal-link__title {
-  display: block;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--sidebar-title-lines);
+  line-clamp: var(--sidebar-title-lines);
   font-family: var(--font-count);
   font-size: var(--fs-3);
   font-weight: var(--fw-item);
@@ -1712,7 +1722,7 @@ body {
 }
 
 /* Hierarchy by type: results noticeable, steps small, folders a group heading. */
-/* Results in Literata, steps and habits in Golos, folders a caps label (README v3). */
+/* Results in Literata, steps and habits in Golos, folders in Golos medium, secondary ink (README v3). */
 .tree-row--leading .tree-row__title {
   font-family: var(--font-count);
   font-size: var(--fs-node-result);
@@ -1729,8 +1739,6 @@ body {
 .tree-row--note .tree-row__title {
   font-size: var(--fs-node-folder);
   font-weight: var(--fw-node-folder);
-  letter-spacing: var(--tracking-cap);
-  text-transform: uppercase;
   color: var(--ink-2);
 }
 
@@ -2456,6 +2464,10 @@ body {
   background: var(--surface);
   cursor: pointer;
   touch-action: none;
+}
+
+.map__mini--hidden {
+  display: none;
 }
 
 .map__zoom {

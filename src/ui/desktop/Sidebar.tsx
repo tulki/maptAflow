@@ -73,7 +73,9 @@ function GoalLink(props: { goal: GoalNode; current: boolean }) {
         href={hrefOf({ name: 'node', id: props.goal.id })}
         aria-current={props.current ? 'page' : undefined}
       >
-        <span class="goal-link__title">{props.goal.title}</span>
+        <span class="goal-link__title" title={props.goal.title}>
+          {props.goal.title}
+        </span>
         <Switch>
           <Match when={props.current && counter()}>
             {(b) => (

@@ -187,7 +187,6 @@ export const strings = {
     result: (weight: number) => `Результат +${weight}`,
     ofInside: (done: number, total: number) => `${done} из ${total}`,
     everyDay: 'каждый день',
-    week: (days: number) => `${days} из 7 дней`,
     steps: (n: number) => `${n} ${plural(n, 'шаг', 'шага', 'шагов')}`,
     due: (date: string) => `срок ${date}`,
     failed: (reason: string) => `не получилось: «${reason}»`,

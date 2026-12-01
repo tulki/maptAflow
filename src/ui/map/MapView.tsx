@@ -25,6 +25,7 @@ import { strings } from '../strings';
 import { pushToast } from '../toasts';
 import {
   between,
+  shows,
   opening,
   ensureVisible,
   fit,
@@ -68,6 +69,8 @@ export function MapView(props: {
   const date = today();
   let host!: HTMLDivElement;
   let mini!: HTMLCanvasElement;
+  let corner: HTMLDivElement | undefined;
+  let keysWrap: HTMLDivElement | undefined;
   let input: HTMLInputElement | undefined;
   let scene: MapScene | undefined;
   // Colours, sizes and durations of tokens.css (read once; the page's styles are loaded).
@@ -75,6 +78,8 @@ export function MapView(props: {
   const palette = theme.palette;
   const metrics = theme.metrics;
   const sizes = layoutSizes(metrics);
+  /** Height of the minimap with its gap: kept free even while it is hidden. */
+  const minimapRoom = metrics.minimapH + metrics.space2;
   let cam: Camera = { x: 0, y: 0, scale: 1 };
   let frame = 0;
 
@@ -90,6 +95,7 @@ export function MapView(props: {
   const [drag, setDrag] = createSignal<{ key: string; dx: number; dy: number }>();
   const [drop, setDrop] = createSignal<{ key: string; ok: boolean }>();
   const [keysOpen, setKeysOpen] = createSignal(false);
+  const [treeShown, setTreeShown] = createSignal(false);
 
   const next = createMemo(() => nextStep(app.store.snapshot(), props.goalId, date));
   const layout = createMemo(() => {
@@ -137,6 +143,8 @@ export function MapView(props: {
     host.style.backgroundPosition = `${next.x}px ${next.y}px`;
     setCamTick(camTick() + 1);
     setTip(undefined);
+    // The minimap is only worth its corner when part of the tree is off screen.
+    setTreeShown(shows(next, padded(layout().bounds), host.clientWidth, host.clientHeight));
     drawMini();
   }
 
@@ -153,9 +161,23 @@ export function MapView(props: {
   }
 
   const focusBox = (key: string): Rect => layout().subtree.get(key) ?? layout().bounds;
+  /**
+   * Height kept free at the bottom when fitting: the corner (minimap and zoom)
+   * and the key hints sit there. The minimap counts even when hidden, so that
+   * fitting never depends on whether it is shown.
+   */
+  const bottomReserve = (): number => {
+    const top = host.getBoundingClientRect().top + host.clientHeight;
+    let reserve = 0;
+    for (const el of [corner, keysWrap]) {
+      if (el) reserve = Math.max(reserve, top - el.getBoundingClientRect().top);
+    }
+    if (mini && mini.offsetHeight === 0 && !props.touch) reserve += minimapRoom;
+    return reserve;
+  };
   const fitTo = (key: string) => {
     const v = view();
-    return fit(padded(focusBox(key)), v.w, v.h, props.touch ? 24 : 56);
+    return fit(padded(focusBox(key)), v.w, v.h, props.touch ? 24 : 56, 1, bottomReserve());
   };
   /** Room above for orbits and labels of the top row. */
   const padded = (r: Rect): Rect => ({ x: r.x, y: r.y - 40, w: r.w, h: r.h + 40 });
@@ -230,8 +252,9 @@ export function MapView(props: {
               v.h,
               props.touch ? 24 : 56,
               props.touch ? metrics.openScalePhone : metrics.openScale,
+              bottomReserve(),
             )
-          : fit(padded(l.bounds), v.w, v.h),
+          : fit(padded(l.bounds), v.w, v.h, 56, 1, bottomReserve()),
       );
       setReady(true);
     })();
@@ -809,30 +832,33 @@ export function MapView(props: {
   const goalTitle = () => titleOf(app.store.snapshot(), props.goalId);
 
   /** The goal's title, then the branches entered; long names end in "…" (full in the tooltip). */
+  // The goal's own title is at the root of the map: the way shows only inside a branch.
   const crumbNav = () => (
-    <nav class="map__ui map__crumbs" aria-label={strings.map.crumbs}>
-      <For each={crumbs()}>
-        {(item, i) => (
-          <>
-            <Show when={i() > 0}>
-              <span aria-hidden="true">›</span>
-            </Show>
-            <button
-              type="button"
-              class="map__crumb"
-              aria-current={i() === crumbs().length - 1 ? 'location' : undefined}
-              title={titleOf(app.store.snapshot(), item.id)}
-              onClick={() => {
-                setFocus(item.key);
-                animateTo(fitTo(item.key));
-              }}
-            >
-              {titleOf(app.store.snapshot(), item.id)}
-            </button>
-          </>
-        )}
-      </For>
-    </nav>
+    <Show when={crumbs().length > 1}>
+      <nav class="map__ui map__crumbs" aria-label={strings.map.crumbs}>
+        <For each={crumbs()}>
+          {(item, i) => (
+            <>
+              <Show when={i() > 0}>
+                <span aria-hidden="true">›</span>
+              </Show>
+              <button
+                type="button"
+                class="map__crumb"
+                aria-current={i() === crumbs().length - 1 ? 'location' : undefined}
+                title={titleOf(app.store.snapshot(), item.id)}
+                onClick={() => {
+                  setFocus(item.key);
+                  animateTo(fitTo(item.key));
+                }}
+              >
+                {titleOf(app.store.snapshot(), item.id)}
+              </button>
+            </>
+          )}
+        </For>
+      </nav>
+    </Show>
   );
 
   return (
@@ -941,7 +967,7 @@ export function MapView(props: {
 
       <Show when={!props.touch}>
         {/* Key hints folded into a button in the corner; "?" opens them too. */}
-        <div class="map__ui map__keys-wrap">
+        <div ref={keysWrap} class="map__ui map__keys-wrap">
           <Show when={keysOpen()}>
             <ul id="map-keys" class="map__keys" aria-label={strings.map.keys}>
               <For each={strings.map.keyList}>
@@ -965,10 +991,11 @@ export function MapView(props: {
         </div>
       </Show>
 
-      <div class="map__ui map__corner">
+      <div ref={corner} class="map__ui map__corner">
         <canvas
           ref={mini}
           class="map__mini"
+          classList={{ 'map__mini--hidden': treeShown() }}
           role="img"
           aria-label={strings.map.minimap}
           onPointerDown={onMini}

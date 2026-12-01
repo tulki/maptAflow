@@ -19,7 +19,7 @@ export type GlyphShape = 'circle' | 'diamond' | 'square' | 'none';
  */
 export type GlyphState = 'open' | 'next' | 'done' | 'failed' | 'dropped';
 
-/** What counts toward the goal is set in Literata; the process in Golos; folders are a caps label. */
+/** What counts toward the goal is set in Literata; the process in Golos; folders in Golos medium, secondary ink. */
 export type Face = 'count' | 'text' | 'folder';
 
 export interface Glyph {

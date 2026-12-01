@@ -4,7 +4,6 @@ import { World } from '../../core/test-utils';
 import {
   branchDays,
   canHoldSteps,
-  daysThisWeek,
   flattenTree,
   isDimmed,
   rowIcon,
@@ -140,19 +139,19 @@ describe('row look', () => {
       tone: 'signal',
     });
     expect(rowMeta(s, t.morning, t.w.today)).toEqual({ text: 'передумал: «не высыпаюсь»' });
-    expect(rowMeta(s, t.pages, t.w.today)).toEqual({ text: '0 из 7 дней' });
+    expect(rowMeta(s, t.pages, t.w.today)).toBeUndefined();
     expect(rowMeta(s, t.goal, t.w.today)).toBeUndefined();
     t.w.run((c) => cmd.setRepeat(c, t.pages, 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR'));
     t.w.run((c) => cmd.markDone(c, t.pages, {}));
-    expect(rowMeta(t.w.snapshot, t.pages, t.w.today)).toEqual({ text: 'пн–пт · 1 из 7 дней' });
+    expect(rowMeta(t.w.snapshot, t.pages, t.w.today)).toEqual({ text: 'пн–пт' });
     t.w.run((c) => cmd.setDue(c, t.ch, '2026-12-05'));
     expect(rowMeta(t.w.snapshot, t.ch, t.w.today)).toEqual({ text: 'срок 5 дек' });
   });
 
   it('writes schedules short', () => {
     expect(scheduleShort(['MO', 'TU', 'WE', 'TH', 'FR'])).toBe('пн–пт');
-    expect(scheduleShort(['MO', 'WE', 'FR'])).toBe('пн ср пт');
-    expect(scheduleShort(['MO', 'TU', 'TH', 'FR', 'SA'])).toBe('пн вт чт–сб');
+    expect(scheduleShort(['MO', 'WE', 'FR'])).toBe('пн · ср · пт');
+    expect(scheduleShort(['MO', 'TU', 'TH', 'FR', 'SA'])).toBe('пн · вт · чт–сб');
     expect(scheduleShort(['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'])).toBe('каждый день');
   });
 
@@ -166,7 +165,6 @@ describe('row look', () => {
     w.now -= 10 * 86_400_000;
     w.run((c) => cmd.markDone(c, t.pages, {}));
     w.now += 13 * 86_400_000;
-    expect(daysThisWeek(w.snapshot, t.pages, w.today)).toBe(2);
     expect(branchDays(w.snapshot, t.pages)).toBe(3);
     // Closing "Том 1" as done marked today, "Главы" three days ago.
     expect(branchDays(w.snapshot, t.war)).toBe(2);

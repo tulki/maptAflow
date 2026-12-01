@@ -1,7 +1,7 @@
 /**
  * Map layout (docs/design/v2 §5 «Карта», 1): the goal on the left, children
  * in columns by depth, siblings stacked, each parent centred on its
- * children. Space above results and habits is kept for the orbit of days.
+ * children. Space above habits is kept for the orbit of days.
  * Pure; tested in Node. World units are CSS pixels at 100%.
  */
 import type { Id, Node, Snapshot } from '../../core/model';
@@ -23,7 +23,7 @@ export interface LayoutSizes {
   colGap: number;
   /** Space between stacked rows. */
   rowGap: number;
-  /** Kept above results and habits for the 7 dots of the orbit. */
+  /** Kept above habits for the 7 dots of the orbit. */
   orbit: number;
   /** Kept above the next step for the "дальше" label. */
   label: number;
@@ -73,7 +73,7 @@ export interface MapItem extends Rect {
   /** Key of the item it hangs from; none for the root. */
   parent?: string;
   depth: number;
-  /** Results and habits: draw the orbit of days above. */
+  /** Habits: draw the orbit of days above. */
   orbit: boolean;
   /** Result with steps inside: a caption below. */
   caption: boolean;
@@ -182,8 +182,8 @@ export function layoutTree(snapshot: Snapshot, rootId: Id, options: LayoutOption
     seen.add(node.id);
     const isRoot = depth === 0;
     const kind: MapItemKind = isRoot && node.type === 'goal' ? 'goal' : 'node';
-    // Open results and habits carry the orbit; closed ones have their path in history.
-    const orbit = (node.type === 'leading' || node.type === 'repeat') && node.status === 'active';
+    // Open habits carry the orbit of days; results show their steps instead.
+    const orbit = node.type === 'repeat' && node.status === 'active';
     const caption = node.type === 'leading' && hasStepsInside(snapshot, node.id);
     const draft: Draft = {
       key: node.id,

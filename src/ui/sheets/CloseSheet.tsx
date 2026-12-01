@@ -78,7 +78,11 @@ export function CloseSheet(props: {
   };
 
   return (
-    <Sheet labelledBy="close-title" onClose={() => (done ? props.onDone() : props.onCancel())}>
+    <Sheet
+      labelledBy="close-title"
+      size="auto"
+      onClose={() => (done ? props.onDone() : props.onCancel())}
+    >
       {(close) => (
         <form
           class="sheet__form"

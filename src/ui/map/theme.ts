@@ -78,6 +78,8 @@ const NUMBERS = {
   lhSnug: '--lh-snug',
   trackingCounter: '--tracking-counter',
   grid: '--grid',
+  minimapH: '--minimap-h',
+  space2: '--space-2',
   zoomMs: '--zoom-ms',
   zoomStepMs: '--zoom-step-ms',
   panMs: '--pan-ms',
@@ -91,8 +93,6 @@ export interface MapTheme {
   palette: Palette;
   metrics: Metrics;
   fonts: { count: string; text: string; mono: string };
-  /** Letter spacing of capitals, in em. */
-  trackingCap: number;
 }
 
 export function themeFrom(read: TokenReader): MapTheme {
@@ -112,7 +112,6 @@ export function themeFrom(read: TokenReader): MapTheme {
       text: resolve(read, '--font-text'),
       mono: resolve(read, '--font-mono'),
     },
-    trackingCap: Number.parseFloat(resolve(read, '--tracking-cap')) || 0,
   };
 }
 

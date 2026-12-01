@@ -653,21 +653,18 @@ export class MapScene {
     const size = face === 'count' ? m.fsResult : face === 'folder' ? m.fsFolder : m.fsStep;
     const weight = face === 'count' ? m.fwResult : face === 'folder' ? m.fwFolder : m.fwStep;
     const family = face === 'count' ? fonts.count : fonts.text;
-    const spacing = face === 'folder' ? this.theme.trackingCap * size : 0;
     let colour = p.ink;
     if (face === 'folder') colour = p.ink2;
     if (status === 'done') colour = p.ink2;
     if (status === 'dropped' || muted) colour = p.ink3;
 
-    const shown = face === 'folder' ? node.title.toLocaleUpperCase() : node.title;
     const title = this.text(
-      this.fit(shown, size, weight, max, family, spacing),
+      this.fit(node.title, size, weight, max, family),
       size,
       colour,
       weight,
       family,
     );
-    title.style.letterSpacing = spacing;
     const titleH = size * m.lhSnug;
     const metaH = meta ? m.metaGap + m.fsMeta * m.lhSnug : 0;
     const top = cy - (titleH + metaH) / 2;
