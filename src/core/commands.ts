@@ -138,9 +138,9 @@ function refuse(result: RuleResult): CommandResult | null {
   return result.ok ? null : { ok: false, error: result.error };
 }
 
-const notFound = (what: string): CommandResult => ({
+const notFound = (message: string): CommandResult => ({
   ok: false,
-  error: { code: 'notFound', message: `${what} не найдена.` },
+  error: { code: 'notFound', message },
 });
 
 /** Order key after the last child of `parent` (`null` = roots), ignoring `except`. */
@@ -307,7 +307,7 @@ export function rename(ctx: CommandContext, id: Id, title: string): CommandResul
 /** Empty string clears the notes. */
 export function editNotes(ctx: CommandContext, id: Id, notes: string): CommandResult {
   const node = ctx.snapshot.byId[id];
-  if (!node) return notFound('Нода');
+  if (!node) return notFound('Пункт не найден.');
   const batch = new Batch(ctx);
   const value = notes.trim() === '' ? null : notes;
   const changes = diff(node as NodeFields, { notes: value });
@@ -546,7 +546,7 @@ export function editEntry(
   changes: { title?: string; note?: string },
 ): CommandResult {
   const found = findEntry(ctx.snapshot, markId, entryId);
-  if (!found) return notFound('Запись');
+  if (!found) return notFound('Запись не найдена.');
   const [, entry] = found;
   const batch = new Batch(ctx);
   const updates: Record<string, [unknown, unknown]> = {};
@@ -583,7 +583,7 @@ function markFlag(
   type: 'mark.removed' | 'mark.restored',
 ): CommandResult {
   const mark = ctx.snapshot.marks[markId];
-  if (!mark) return notFound('Отметка');
+  if (!mark) return notFound('Отметка не найдена.');
   const batch = new Batch(ctx);
   if (!!mark.removed !== (type === 'mark.removed')) batch.emit(type, markId, {});
   return batch.result();
@@ -604,7 +604,7 @@ function entryFlag(
   type: 'mark.entry.removed' | 'mark.entry.restored',
 ): CommandResult {
   const found = findEntry(ctx.snapshot, markId, entryId);
-  if (!found) return notFound('Запись');
+  if (!found) return notFound('Запись не найдена.');
   const batch = new Batch(ctx);
   if (!!found[1].removed !== (type === 'mark.entry.removed')) {
     batch.emit(type, markId, { entry: entryId });
@@ -634,7 +634,7 @@ export function attachPhoto(
   entryId: Id,
   file: { media_type: string; size: number; sha256: string; extension: string },
 ): CommandResult {
-  if (!findEntry(ctx.snapshot, markId, entryId)) return notFound('Запись');
+  if (!findEntry(ctx.snapshot, markId, entryId)) return notFound('Запись не найдена.');
   const batch = new Batch(ctx);
   const id = batch.id();
   const attachment: Attachment = {
@@ -652,7 +652,7 @@ export function attachPhoto(
 
 export function removeAttachment(ctx: CommandContext, attachmentId: Id): CommandResult {
   const attachment = ctx.snapshot.attachments[attachmentId];
-  if (!attachment) return notFound('Вложение');
+  if (!attachment) return notFound('Вложение не найдено.');
   const batch = new Batch(ctx);
   if (!attachment.removed) batch.emit('attachment.removed', attachmentId, {});
   return batch.result();
@@ -664,7 +664,7 @@ export function createDoc(
   nodeId: Id,
   input: { kind: DocKind; title?: string; body: string },
 ): CommandResult {
-  if (!ctx.snapshot.byId[nodeId]) return notFound('Нода');
+  if (!ctx.snapshot.byId[nodeId]) return notFound('Пункт не найден.');
   const batch = new Batch(ctx);
   const hash = textHash(input.body);
   const doc: Doc = { id: batch.id(), node: nodeId, kind: input.kind, created_at: batch.at, hash };
@@ -681,7 +681,7 @@ export function editDoc(
   changes: { title?: string; body?: string },
 ): CommandResult {
   const doc = ctx.snapshot.docs[docId];
-  if (!doc) return notFound('Заметка');
+  if (!doc) return notFound('Документ не найден.');
   const batch = new Batch(ctx);
   let next: Doc = { ...doc };
   if (changes.title !== undefined) {

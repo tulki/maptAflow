@@ -33,14 +33,14 @@ const TYPE_NAMES: Record<NodeType, string> = {
   goal: 'цель',
   note: 'папка',
   task: 'шаг',
-  repeat: 'повторяемое',
-  leading: 'ведущая',
+  repeat: 'привычка',
+  leading: 'результат',
   link: 'ссылка',
 };
 
 const quote = (title: string) => `«${title}»`;
 
-const notFound = () => fail('notFound', 'Нода не найдена.');
+const notFound = () => fail('notFound', 'Пункт не найден.');
 
 /** Which types may carry a type-specific field (SPEC 6.7, invariant 5). */
 const FIELD_TYPES: Record<TypeSpecificField, NodeType> = {
@@ -82,7 +82,7 @@ function liveNode(snapshot: Snapshot, id: Id): Node | RuleResult {
   const node = snapshot.byId[id];
   if (!node) return notFound();
   if (isHidden(snapshot, id)) {
-    return fail('removed', `${quote(node.title)} скрыта. Сначала восстановите её.`);
+    return fail('removed', `Пункт ${quote(node.title)} скрыт. Сначала восстановите его.`);
   }
   return node;
 }
@@ -120,14 +120,14 @@ export function canCreateNode(
   const p = liveNode(snapshot, parent);
   if (isResult(p)) return p;
   if (p.type === 'repeat') {
-    return fail('parentIsRepeat', `Внутрь повторяемого ${quote(p.title)} ничего не добавить.`);
+    return fail('parentIsRepeat', `Внутрь привычки ${quote(p.title)} ничего не добавить.`);
   }
   if (type === 'leading') {
     const above = leadingAtOrAbove(snapshot, parent);
     if (above) {
       return fail(
         'leadingInsideLeading',
-        `Внутри ведущей ${quote(above.title)} шаги засчитываются вместе с ней.`,
+        `Внутри результата ${quote(above.title)} шаги засчитываются вместе с ним.`,
       );
     }
   }
@@ -159,22 +159,22 @@ export function canMove(snapshot: Snapshot, id: Id, newParent: Id): RuleResult {
   const node = snapshot.byId[id];
   if (!node) return notFound();
   if (node.type === 'goal') {
-    return fail('goalCannotMove', 'Цель — корень дерева, её нельзя перенести под другую ноду.');
+    return fail('goalCannotMove', 'Цель — корень дерева, её нельзя перенести под другой пункт.');
   }
   const p = liveNode(snapshot, newParent);
   if (isResult(p)) return p;
   if (newParent === id || ancestors(snapshot, newParent).some((a) => a.id === id)) {
-    return fail('cycle', `Нельзя перенести ${quote(node.title)} внутрь неё самой.`);
+    return fail('cycle', `Нельзя перенести пункт ${quote(node.title)} внутрь самого себя.`);
   }
   if (p.type === 'repeat') {
-    return fail('parentIsRepeat', `Внутрь повторяемого ${quote(p.title)} ничего не добавить.`);
+    return fail('parentIsRepeat', `Внутрь привычки ${quote(p.title)} ничего не добавить.`);
   }
   const moved = [node, ...descendants(snapshot, id)];
   const above = leadingAtOrAbove(snapshot, newParent);
   if (above && moved.some((n) => n.type === 'leading')) {
     return fail(
       'leadingInsideLeading',
-      `Внутри ведущей ${quote(above.title)} не может быть других ведущих.`,
+      `Внутри результата ${quote(above.title)} не может быть других результатов.`,
     );
   }
   if (linksMeet(snapshot, moved, goalOf(snapshot, newParent)?.id)) {
@@ -195,20 +195,20 @@ export function canSetType(snapshot: Snapshot, id: Id, type: NodeType): RuleResu
   }
   if (type === node.type) return OK;
   if (type === 'repeat' && children(snapshot, id).length > 0) {
-    return fail('repeatWithChildren', 'Повторяемое — всегда лист, а внутри этой ноды что-то есть.');
+    return fail('repeatWithChildren', 'Привычка — всегда лист, а внутри этого пункта что-то есть.');
   }
   if (type === 'leading') {
     const above = ancestors(snapshot, id).find((a) => a.type === 'leading');
     if (above) {
       return fail(
         'leadingInsideLeading',
-        `Внутри ведущей ${quote(above.title)} шаги засчитываются вместе с ней.`,
+        `Внутри результата ${quote(above.title)} шаги засчитываются вместе с ним.`,
       );
     }
     if (descendants(snapshot, id).some((d) => d.type === 'leading')) {
       return fail(
         'leadingContainsLeading',
-        'Внутри уже есть ведущие — они и засчитываются. Ведущая внутри ведущей не считается.',
+        'Внутри уже есть результаты — они и засчитываются. Результат внутри результата не считается.',
       );
     }
   }
@@ -295,7 +295,7 @@ export function canClose(
     return fail('statusNotAllowed', `Так закрыть нельзя: ${TYPE_NAMES[node.type]}.`);
   }
   if (node.status !== 'active') {
-    return fail('notActive', `${quote(node.title)} уже закрыта. Сначала откройте её снова.`);
+    return fail('notActive', `Пункт ${quote(node.title)} уже закрыт. Сначала откройте его снова.`);
   }
   if ((status === 'failed' || status === 'dropped') && isBlank(reason)) {
     return fail('reasonRequired', 'Напишите почему — хватит одного слова.');
@@ -318,20 +318,20 @@ export function canReopen(snapshot: Snapshot, id: Id): RuleResult {
   if (isResult(node)) return node;
   if (node.type === 'link') return fail('statusNotAllowed', 'У ссылки нет своего статуса.');
   return node.status === 'active'
-    ? fail('alreadyActive', `${quote(node.title)} и так открыта.`)
+    ? fail('alreadyActive', `Пункт ${quote(node.title)} и так открыт.`)
     : OK;
 }
 
 export function canRemove(snapshot: Snapshot, id: Id): RuleResult {
   const node = snapshot.byId[id];
   if (!node) return notFound();
-  return node.removed ? fail('removed', `${quote(node.title)} уже скрыта.`) : OK;
+  return node.removed ? fail('removed', `Пункт ${quote(node.title)} уже скрыт.`) : OK;
 }
 
 export function canRestore(snapshot: Snapshot, id: Id): RuleResult {
   const node = snapshot.byId[id];
   if (!node) return notFound();
-  return node.removed ? OK : fail('notRemoved', `${quote(node.title)} не скрыта.`);
+  return node.removed ? OK : fail('notRemoved', `Пункт ${quote(node.title)} не скрыт.`);
 }
 
 /** Any node except `goal`, in any status, any date (T1, T6). */
@@ -339,7 +339,7 @@ export function canMark(snapshot: Snapshot, nodeId: Id, date: LocalDate): RuleRe
   const node = liveNode(snapshot, nodeId);
   if (isResult(node)) return node;
   if (node.type === 'goal') {
-    return fail('markOnGoal', 'Цель не отмечается — отмечайте шаги и повторяемые внутри неё.');
+    return fail('markOnGoal', 'Цель не отмечается — отмечайте шаги и привычки внутри неё.');
   }
   return isLocalDate(date) ? OK : fail('badDate', 'Неверная дата.');
 }
@@ -402,7 +402,7 @@ export function validate(snapshot: Snapshot): Violation[] {
     violations.push({ code, ids, message });
 
   for (const cycle of findCycles(snapshot)) {
-    add('tree', cycle, 'Ноды ссылаются друг на друга по кругу.');
+    add('tree', cycle, 'Пункты ссылаются друг на друга по кругу.');
   }
 
   for (const node of Object.values(snapshot.byId)) {
@@ -419,7 +419,7 @@ export function validate(snapshot: Snapshot): Violation[] {
       }
     }
     if (node.type === 'repeat' && children(snapshot, node.id).length > 0) {
-      add('repeatLeaf', [node.id], `Внутри повторяемого ${title} есть ноды.`);
+      add('repeatLeaf', [node.id], `Внутри привычки ${title} есть пункты.`);
     }
     if ((fields.status === 'failed' || fields.status === 'dropped') && isBlank(fields.reason)) {
       add('reason', [node.id], `У ${title} нет причины закрытия.`);
@@ -430,7 +430,7 @@ export function validate(snapshot: Snapshot): Violation[] {
       }
     }
     if (node.type === 'leading' && ancestors(snapshot, node.id).some((a) => a.type === 'leading')) {
-      add('leadingInLeading', [node.id], `Ведущая ${title} внутри другой ведущей.`);
+      add('leadingInLeading', [node.id], `Результат ${title} внутри другого результата.`);
     }
     if (node.type === 'link') {
       const goal = goalOf(snapshot, node.id);
@@ -450,7 +450,7 @@ export function validate(snapshot: Snapshot): Violation[] {
     if (onGoal) add('markOnGoal', [mark.id], 'Отметка стоит на цели.');
   }
   for (const ids of byPair.values()) {
-    if (ids.length > 1) add('oneMarkPerDay', ids, 'Две отметки на одну ноду в один день.');
+    if (ids.length > 1) add('oneMarkPerDay', ids, 'Две отметки на один пункт в один день.');
   }
 
   return violations;
