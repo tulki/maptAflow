@@ -3,6 +3,8 @@
  * is still open inside. Pure; tested in Node.
  */
 import type { ClosedStatus, Id, NodeType, Snapshot } from '../../core/model';
+import { close as closeCommand } from '../../core/commands';
+import { initialClock } from '../../core/hlc';
 import { hasLeading, progress } from '../../core/progress';
 import { allowedStatuses } from '../../core/rules';
 import { openDescendants, openLeadingInside } from '../../core/state';
@@ -52,12 +54,27 @@ export interface OpenInside {
   canKeep: boolean;
 }
 
-/** Open descendants that would close along (C2); none can be kept under a goal's direct child. */
+/**
+ * Whether open items inside may be lifted ("Оставить ↑"): the `canMoveUp`
+ * flag core gives with the "closed along" consequence. Read by running
+ * `close` on the snapshot without keeping its events.
+ */
+export function canMoveUp(snapshot: Snapshot, id: Id): boolean {
+  const result = closeCommand(
+    { snapshot, clock: initialClock(''), now: 0, offsetMinutes: 0 },
+    id,
+    'dropped',
+    '-',
+  );
+  if (!result.ok) return false;
+  const along = result.consequences.find((c) => c.kind === 'closedAlong');
+  return along?.kind === 'closedAlong' && along.canMoveUp;
+}
+
+/** Open descendants that would close along (C2), with core's `canMoveUp`. */
 export function openInside(snapshot: Snapshot, id: Id): OpenInside[] {
-  const node = snapshot.byId[id];
-  if (!node) return [];
-  const parent = node.parent === null ? undefined : snapshot.byId[node.parent];
-  const canKeep = parent !== undefined && parent.type !== 'goal';
+  if (!snapshot.byId[id]) return [];
+  const canKeep = canMoveUp(snapshot, id);
   return openDescendants(snapshot, id).map((n) => ({
     id: n.id,
     title: n.title,
