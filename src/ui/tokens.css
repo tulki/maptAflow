@@ -195,8 +195,6 @@
   --bar-height: 76px;
   --bar-h: 4px;
   --bar-wide-max: 420px;
-  --goal-card: 136px;
-  --goal-card-title: calc(2 * var(--lh-snug) * var(--fs-2));
   --content-width: 720px;
   --sidebar-width: 280px;
   --sidebar-min: 220px;
@@ -214,10 +212,16 @@
   --handle-h: 5px;
   --dash-w: 22px;
   --photo: 76px;
+  /* The day's photo in a row of «Сегодня» (drawn from M6 on). */
+  --photo-thumb-w: 56px;
+  --photo-thumb-h: 40px;
   --menu-min: 260px;
+  --menu-max-h: 480px;
   --timeline-date: 4.5em;
   --stepper-value: 64px;
   --tip-max: 260px;
+  /* The panel's title at rest: lines before "…". */
+  --title-lines: 3;
   --toast-max: 440px;
   --toast-bottom-phone: 112px;
   --minimap-w: 152px;
@@ -294,6 +298,5 @@
   --font-weight-normal: 400;
   --font-weight-strong: 650;
   --radius-l: var(--radius-card);
-  --border-dashed: var(--border-width) dashed var(--color-dropped);
   --shadow: none;
 }

@@ -15,7 +15,11 @@ const MapView = lazy(() => import('./MapView').then((m) => ({ default: m.MapView
  */
 export function PhoneMap(props: { id: Id }) {
   const app = useApp();
-  const goals = () => app.store.goals().filter((g) => g.status === 'active');
+  // Open goals first, then the passed ones: every goal is reachable from the phone's menu.
+  const goals = () => [
+    ...app.store.goals().filter((g) => g.status === 'active'),
+    ...app.store.goals().filter((g) => g.status !== 'active'),
+  ];
   const goal = () => goalOf(app.store.snapshot(), props.id) ?? undefined;
   const [sheet, setSheet] = createSignal<Id>();
   const select = (id: Id) => navigate({ name: 'map', id }, { replace: true });

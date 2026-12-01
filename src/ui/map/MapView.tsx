@@ -89,6 +89,7 @@ export function MapView(props: {
   const [tip, setTip] = createSignal<Tip>();
   const [drag, setDrag] = createSignal<{ key: string; dx: number; dy: number }>();
   const [drop, setDrop] = createSignal<{ key: string; ok: boolean }>();
+  const [keysOpen, setKeysOpen] = createSignal(false);
 
   const next = createMemo(() => nextStep(app.store.snapshot(), props.goalId, date));
   const layout = createMemo(() => {
@@ -675,7 +676,16 @@ export function MapView(props: {
         }
         return;
       }
+      case '?':
+        e.preventDefault();
+        setKeysOpen(!keysOpen());
+        return;
       case 'Escape':
+        if (keysOpen()) {
+          e.preventDefault();
+          setKeysOpen(false);
+          return;
+        }
         if (back()) e.preventDefault();
         return;
       case 'Delete':
@@ -833,7 +843,7 @@ export function MapView(props: {
       tabindex="0"
       role="application"
       aria-label={strings.map.label(goalTitle())}
-      aria-describedby="map-keys"
+      aria-describedby="map-keys-hint"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -892,6 +902,9 @@ export function MapView(props: {
           />
         )}
       </Show>
+      <span id="map-keys-hint" class="visually-hidden">
+        {strings.map.keysHint}
+      </span>
       <span id="map-input-hint" class="visually-hidden">
         {strings.list.inputHint}
       </span>
@@ -927,15 +940,29 @@ export function MapView(props: {
       </Show>
 
       <Show when={!props.touch}>
-        <ul id="map-keys" class="map__ui map__keys" aria-label={strings.map.keys}>
-          <For each={strings.map.keyList}>
-            {(k) => (
-              <li>
-                <kbd>{k.key}</kbd> {k.label}
-              </li>
-            )}
-          </For>
-        </ul>
+        {/* Key hints folded into a button in the corner; "?" opens them too. */}
+        <div class="map__ui map__keys-wrap">
+          <Show when={keysOpen()}>
+            <ul id="map-keys" class="map__keys" aria-label={strings.map.keys}>
+              <For each={strings.map.keyList}>
+                {(k) => (
+                  <li>
+                    <kbd>{k.key}</kbd> {k.label}
+                  </li>
+                )}
+              </For>
+            </ul>
+          </Show>
+          <button
+            type="button"
+            class="map__keys-toggle"
+            aria-expanded={keysOpen()}
+            aria-controls="map-keys"
+            onClick={() => setKeysOpen(!keysOpen())}
+          >
+            <kbd>?</kbd> {strings.map.keys}
+          </button>
+        </div>
       </Show>
 
       <div class="map__ui map__corner">

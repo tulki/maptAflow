@@ -200,6 +200,7 @@ export const strings = {
     goal: 'Цель',
     label: (title: string) => `Пункт «${title}»`,
     title: 'Название',
+    rename: (title: string) => `Название: ${title}. Изменить`,
     kind: 'Что это',
     counts: 'Засчитывается в цель',
     lessWeight: 'Меньше',
@@ -316,16 +317,15 @@ export const strings = {
   /** «Сегодня» v2 (docs/design/v2 §4). */
   today: {
     title: 'Сегодня',
-    goalsLabel: 'Цели',
     progressLabel: (title: string, points: number, target: number) =>
       `${title}: ${points} из ${target}`,
     empty: 'На сегодня ничего — и это нормально.',
     noGoals: 'Целей пока нет.',
     newGoal: 'Новая цель',
     add: 'Добавить на сегодня',
-    menu: 'Меню: данные, карта',
+    menu: 'Меню: цели, данные',
     menuData: 'Данные и копии',
-    menuMap: 'Открыть карту (удобнее на компьютере)',
+    menuGoals: 'Карты целей',
     mark: (title: string) => `Отметить «${title}»`,
     unmark: (title: string) => `Снять отметку «${title}»`,
     markedToday: (title: string) => `«${title}»: день отмечен`,
@@ -447,6 +447,7 @@ export const strings = {
     fit: 'Вписать',
     minimap: 'Мини-карта',
     keys: 'Клавиши',
+    keysHint: 'Вопросительный знак — список клавиш.',
     keyList: [
       { key: 'Enter', label: 'сосед' },
       { key: 'Tab', label: 'внутрь' },
@@ -454,6 +455,7 @@ export const strings = {
       { key: '↑↓←→', label: 'ходить' },
       { key: '2×клик / Shift+Enter', label: 'войти' },
       { key: 'Esc', label: 'назад' },
+      { key: '?', label: 'клавиши' },
     ],
     tipDate: (weekday: string, date: string) => `${weekday}, ${date}`,
     tipEmpty: 'Отметок нет',

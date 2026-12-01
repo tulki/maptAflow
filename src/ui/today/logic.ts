@@ -109,3 +109,26 @@ export function liveMark(snapshot: Snapshot, nodeId: Id, date: LocalDate) {
   const mark = snapshot.marks[markId(nodeId, date)];
   return mark && !mark.removed ? mark : undefined;
 }
+
+/**
+ * The first photo of the day's mark of a row, if any (attachment ID). The row
+ * keeps a 56×40 place for it; drawing the picture comes with M6.
+ */
+export function photoOf(snapshot: Snapshot, item: TodoItem): Id | undefined {
+  const mark = item.mark;
+  if (!mark) return undefined;
+  const entries = new Set(item.entries.map((e) => e.id));
+  for (const attachment of Object.values(snapshot.attachments)) {
+    const owner = attachment.owner;
+    if (
+      !attachment.removed &&
+      attachment.media_type.startsWith('image/') &&
+      'mark' in owner &&
+      owner.mark === mark &&
+      entries.has(owner.entry)
+    ) {
+      return attachment.id;
+    }
+  }
+  return undefined;
+}

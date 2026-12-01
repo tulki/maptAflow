@@ -13,7 +13,7 @@ import { CloseSheet } from '../sheets/CloseSheet';
 import { strings } from '../strings';
 import { runUndo } from '../undo';
 import { AddSheet } from './AddSheet';
-import { checkState, rowCaption, tapAction, untickSteps } from './logic';
+import { checkState, photoOf, rowCaption, tapAction, untickSteps } from './logic';
 import { goalBadge, type GoalBadge } from '../goal/badge';
 import { MarkSheet } from './MarkSheet';
 
@@ -38,14 +38,8 @@ export function TodayScreen() {
             {dayMonth(date)}
           </h1>
         </div>
-        <HeaderMenu firstGoal={activeGoals()[0]?.id} />
+        <HeaderMenu />
       </header>
-
-      <Show when={activeGoals().length > 0}>
-        <ul class="goal-strip" aria-label={strings.today.goalsLabel}>
-          <For each={activeGoals()}>{(goal) => <GoalCard goal={goal} />}</For>
-        </ul>
-      </Show>
 
       <Show
         when={activeGoals().length > 0}
@@ -130,15 +124,22 @@ export function TodayScreen() {
   );
 }
 
-/** "⋯" in the header: data and copies; the map (stage C). */
-function HeaderMenu(props: { firstGoal?: Id }) {
-  const [open, setOpen] = createSignal(false);
+/**
+ * "⋯" in the header: data and copies, and every goal — the open ones first,
+ * then the passed — each opening its map. With the strip gone, this is how a
+ * goal with nothing for today is reached from the phone.
+ */
+function HeaderMenu() {
+  const app = useApp();
+  const open = () => app.store.goals().filter((g) => g.status === 'active');
+  const passed = () => app.store.goals().filter((g) => g.status !== 'active');
+  const [shown, setShown] = createSignal(false);
   let root!: HTMLDivElement;
   const onDocument = (e: PointerEvent) => {
-    if (!root.contains(e.target as globalThis.Node)) setOpen(false);
+    if (!root.contains(e.target as globalThis.Node)) setShown(false);
   };
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') setOpen(false);
+    if (e.key === 'Escape') setShown(false);
   };
   document.addEventListener('pointerdown', onDocument);
   document.addEventListener('keydown', onKey);
@@ -146,6 +147,21 @@ function HeaderMenu(props: { firstGoal?: Id }) {
     document.removeEventListener('pointerdown', onDocument);
     document.removeEventListener('keydown', onKey);
   });
+  const go = (route: Parameters<typeof navigate>[0]) => {
+    setShown(false);
+    navigate(route);
+  };
+  const goalItem = (goal: GoalNode) => (
+    <button
+      type="button"
+      role="menuitem"
+      class="menu__item menu__item--goal"
+      onClick={() => go({ name: 'map', id: goal.id })}
+    >
+      <span class="menu__goal">{goal.title}</span>
+      <GoalMeta goal={goal.id} />
+    </button>
+  );
   return (
     <div class="menu" ref={root}>
       <button
@@ -153,35 +169,32 @@ function HeaderMenu(props: { firstGoal?: Id }) {
         class="round-button"
         aria-label={strings.today.menu}
         aria-haspopup="menu"
-        aria-expanded={open()}
-        onClick={() => setOpen(!open())}
+        aria-expanded={shown()}
+        onClick={() => setShown(!shown())}
       >
         <DotsIcon />
       </button>
-      <Show when={open()}>
-        <div class="menu__list" role="menu">
+      <Show when={shown()}>
+        <div class="menu__list" role="menu" aria-label={strings.today.menu}>
+          <Show when={open().length > 0}>
+            <p class="menu__label" role="presentation">
+              {strings.today.menuGoals}
+            </p>
+            <For each={open()}>{goalItem}</For>
+          </Show>
+          <Show when={passed().length > 0}>
+            <p class="menu__label" role="presentation">
+              {strings.sidebar.passed(passed().length)}
+            </p>
+            <For each={passed()}>{goalItem}</For>
+          </Show>
           <button
             type="button"
             role="menuitem"
             class="menu__item"
-            onClick={() => {
-              setOpen(false);
-              navigate({ name: 'data' });
-            }}
+            onClick={() => go({ name: 'data' })}
           >
             {strings.today.menuData}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            class="menu__item"
-            disabled={!props.firstGoal}
-            onClick={() => {
-              setOpen(false);
-              if (props.firstGoal) navigate({ name: 'map', id: props.firstGoal });
-            }}
-          >
-            {strings.today.menuMap}
           </button>
         </div>
       </Show>
@@ -189,40 +202,15 @@ function HeaderMenu(props: { firstGoal?: Id }) {
   );
 }
 
-/** A card of the goal strip: name and counter. Only to look at. */
-function GoalCard(props: { goal: GoalNode }) {
+/** The mono line of a goal in the menu: its counter or its status. */
+function GoalMeta(props: { goal: Id }) {
   const app = useApp();
-  const badge = () =>
-    goalBadge(app.store.snapshot(), props.goal.id, app.store.progress(props.goal.id));
-  const counter = () => {
-    const b = badge();
-    return b.kind === 'counter' ? b : undefined;
-  };
+  const text = () =>
+    goalBadge(app.store.snapshot(), props.goal, app.store.progress(props.goal)).text;
   return (
-    <li class="goal-card">
-      <p class="goal-card__title">{props.goal.title}</p>
-      <Switch>
-        <Match when={counter()}>
-          {(b) => (
-            <div class="goal-card__counter">
-              <span class="bar" aria-hidden="true">
-                <span class="bar__fill" style={{ width: `${Math.round(b().ratio * 100)}%` }} />
-              </span>
-              <span
-                aria-label={strings.today.progressLabel(props.goal.title, b().points, b().target)}
-              >
-                {b().text}
-              </span>
-            </div>
-          )}
-        </Match>
-        <Match
-          when={badge().kind === 'closed' && (badge() as Extract<GoalBadge, { kind: 'closed' }>)}
-        >
-          {(b) => <p class="goal-card__status">{b().text}</p>}
-        </Match>
-      </Switch>
-    </li>
+    <Show when={text()}>
+      <span class="menu__note">{text()}</span>
+    </Show>
   );
 }
 
@@ -302,6 +290,10 @@ function TodayRow(props: { item: TodoItem; date: string; next: boolean; onOpen: 
         </Show>
         <Show when={caption().text}>
           <span class="today-row__caption">{caption().text}</span>
+        </Show>
+        {/* The day's photo, 56×40: the place is kept; M6 draws the picture from the blob. */}
+        <Show when={photoOf(app.store.snapshot(), props.item)}>
+          {(id) => <span class="today-row__photo" data-attachment={id()} aria-hidden="true" />}
         </Show>
       </button>
       <button
