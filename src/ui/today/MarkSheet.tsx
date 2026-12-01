@@ -162,15 +162,17 @@ export function MarkSheet(props: {
                   </div>
 
                   <div class="card card--list">
-                    <button type="button" class="list-row" onClick={() => setView('toward')}>
-                      {strings.markSheet.toward}
-                      <span class="list-row__value list-row__value--accent">
-                        {mark()?.toward
-                          ? titleOf(app.store.snapshot(), mark()?.toward)
-                          : strings.markSheet.towardNone}{' '}
-                        ›
-                      </span>
-                    </button>
+                    <Show when={n().type === 'repeat'}>
+                      <button type="button" class="list-row" onClick={() => setView('toward')}>
+                        {strings.markSheet.toward}
+                        <span class="list-row__value list-row__value--accent">
+                          {mark()?.toward
+                            ? titleOf(app.store.snapshot(), mark()?.toward)
+                            : strings.markSheet.towardNone}{' '}
+                          ›
+                        </span>
+                      </button>
+                    </Show>
                     <button type="button" class="list-row" onClick={() => setView('otherDay')}>
                       {strings.markSheet.otherDay}
                       <span class="list-row__value">›</span>

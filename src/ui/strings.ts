@@ -371,7 +371,7 @@ export const strings = {
     photo: 'Фото',
     photoSoon: 'Фото можно будет добавить в следующей версии.',
     toward: 'На что работало',
-    towardNone: 'ни на что',
+    towardNone: 'не выбрано',
     towardTitle: 'На что работало',
     otherDay: 'Отметить другой день',
     otherDayLabel: 'День',
