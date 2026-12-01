@@ -1,0 +1,7 @@
+{
+  "$id": "marks.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "maptA 0.1 — marks.json",
+  "type": "array",
+  "items": { "$ref": "mark.json" }
+}

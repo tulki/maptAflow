@@ -1,0 +1,19 @@
+{
+  "$id": "manifest.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "maptA 0.1 — manifest.json (SPEC 5)",
+  "type": "object",
+  "required": ["format", "version"],
+  "properties": {
+    "format": { "const": "mapta" },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+$" },
+    "title": { "type": "string" },
+    "created_at": { "$ref": "common.json#/definitions/timestamp" },
+    "generator": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": { "name": { "type": "string" }, "version": { "type": "string" } }
+    },
+    "ext": { "$ref": "common.json#/definitions/ext" }
+  }
+}

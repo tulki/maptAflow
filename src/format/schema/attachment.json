@@ -1,0 +1,36 @@
+{
+  "$id": "attachment.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "maptA 0.1 — one attachment (SPEC 8.2)",
+  "type": "object",
+  "required": ["id", "owner", "file", "media_type", "size", "sha256", "created_at"],
+  "properties": {
+    "id": { "$ref": "common.json#/definitions/uuid" },
+    "owner": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["node"],
+          "properties": { "node": { "$ref": "common.json#/definitions/uuid" } },
+          "not": { "required": ["mark"] }
+        },
+        {
+          "type": "object",
+          "required": ["mark", "entry"],
+          "properties": {
+            "mark": { "$ref": "common.json#/definitions/uuid" },
+            "entry": { "$ref": "common.json#/definitions/uuid" }
+          },
+          "not": { "required": ["node"] }
+        }
+      ]
+    },
+    "file": { "type": "string", "pattern": "^attachments/[^/]+$" },
+    "media_type": { "type": "string", "pattern": "^[a-z]+/[-+.\\w]+$" },
+    "size": { "type": "integer", "minimum": 0 },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "created_at": { "$ref": "common.json#/definitions/timestamp" },
+    "removed": { "type": "boolean" },
+    "ext": { "$ref": "common.json#/definitions/ext" }
+  }
+}
