@@ -7,102 +7,134 @@
  * The palette and the font families are the v2 values and are not final.
  */
 :root {
-  /* ------------------------------------------------------------ colours */
-  --bg: #f5f6f3;
-  --surface: #ffffff;
-  --ink: #121815;
-  --ink-2: #4f5a54;
-  --line: #e2e5e0;
-  --accent: #0e5e52;
-  --accent-soft: #dcede8;
-  --done: #2452a0;
-  --done-soft: #e6edf8;
-  --signal: #8a3d08;
-  --signal-soft: #fbebdd;
-  --scrim: #5e6662;
+  /* ------------------------------------------------------------ colours (v3) */
+  /* Paper and ink. */
+  --paper: #f9f6f0;
+  --paper-tinted: #f3efe6;
+  --paper-pill: #f2eee6;
+  --ink: #181715;
+  --ink-2: #5c5852;
+  /* #78736A of the mockups fails AA on paper (4.4:1); darkened to pass on both papers. */
+  --ink-3: #6e6960;
+  --line: rgb(24 23 21 / 9%);
+  --line-2: rgb(24 23 21 / 16%);
+  /* Accent and "done": book indigo. No red, no green. */
+  --accent: #254496;
+  --accent-wash: #eef2fa;
+  --accent-border: rgb(37 68 150 / 28%);
+  /* "Не получилось": warm sienna; text uses a darker shade for AA on tinted paper. */
+  --signal: #a85a26;
+  --signal-ink: #9a5222;
+  --signal-soft: rgb(168 90 38 / 10%);
 
-  /* Supporting shades taken from the v2 mockups */
-  --on-accent: #ffffff;
-  --accent-hover: #0a463d;
-  --accent-faint: #f0f6f4;
-  --stepper-bg: #f0f2ef;
-  --line-soft: #eceeea;
-  --control: #a3aba6;
-  --control-2: #c9cfcb;
-  --chip-line: #d5dbd7;
-  --dashed: #b9c2bd;
-  --segment: #e8ebe6;
-  --placeholder: #d9ded9;
+  /* v2 names, mapped onto v3 */
+  --bg: var(--paper);
+  --surface: var(--paper);
+  --accent-soft: var(--accent-wash);
+  --done: var(--accent);
+  --done-soft: var(--accent-wash);
+  --scrim: #5e5a53;
+  --on-accent: var(--paper);
+  --accent-hover: #1b336f;
+  --accent-faint: var(--accent-wash);
+  --stepper-bg: rgb(24 23 21 / 5%);
+  --line-soft: var(--line);
+  --control: var(--ink-2);
+  --control-2: var(--line-2);
+  --chip-line: var(--line-2);
+  --dashed: #d0c9bc;
+  --segment: rgb(24 23 21 / 5%);
+  --placeholder: #e5e0d6;
   --toast-bg: var(--ink);
-  --toast-ink: var(--bg);
-  --toast-action: #8fd3c4;
-  --grid-dot: var(--line);
+  --toast-ink: var(--paper);
+  --toast-action: #b9c7ec;
+  --grid-dot: rgb(24 23 21 / 7.5%);
 
-  /* Roles of the tree (map and list): one hue per meaning, never opacity. */
-  --goal-stripe: var(--accent);
-  --goal-line: var(--accent);
-  --result-line: var(--control-2);
-  --step-line: var(--line);
-  --edge: var(--control-2);
-  --edge-done: var(--done);
-  --status-done: var(--done);
-  --status-failed: var(--signal);
-  --status-failed-bg: var(--signal-soft);
-  --status-dropped: var(--ink-2);
-  /* Closed together with an ancestor below the root of the view. */
-  --muted-ink: var(--ink-2);
-  --muted-line: var(--line-soft);
-  --muted-fill: var(--bg);
+  /* The map draws with opaque colours (PixiJS): the same tones, flattened on paper. */
+  --map-paper: #f9f6f0;
+  --map-ink: #181715;
+  --map-ink-2: #5c5852;
+  --map-ink-3: #6e6960;
+  --map-accent: #254496;
+  --map-accent-wash: #eef2fa;
+  --map-accent-border: #b5c1de;
+  --map-signal: #a85a26;
+  --map-signal-ink: #9a5222;
+  --map-signal-soft: #f1e6dc;
+  --map-curve: #cfc9be;
+  --map-curve-failed: #d6b49e;
+  --map-dashed: #d0c9bc;
+  --map-pill: #f2eee6;
+  --map-pill-line: #d9d5ce;
+  --map-stack-1: #d5cfc4;
+  --map-stack-2: #b8b2a7;
+  --map-stack-3: #8f8b84;
 
   /* ------------------------------------------------------------ shadows */
-  --shadow-toast: 0 8px 24px rgb(18 24 21 / 18%);
-  --shadow-accent: 0 8px 20px rgb(14 94 82 / 28%);
-  --shadow-menu: 0 8px 24px rgb(18 24 21 / 14%);
-  --shadow-card: 0 1px 3px rgb(18 24 21 / 8%);
+  /* No shadows on paper; only what floats above it (plashki, menus) keeps a soft one. */
+  --shadow-toast: 0 8px 24px rgb(24 23 21 / 18%);
+  --shadow-accent: none;
+  --shadow-menu: 0 8px 24px rgb(24 23 21 / 14%);
+  --shadow-card: none;
   --ring-soft: 0 0 0 3px var(--accent-soft);
   --ring-soft-wide: 0 0 0 4px var(--accent-soft);
   --ring-inset: inset 0 0 0 var(--line-focus) var(--accent);
 
   /* -------------------------------------------------------------- fonts */
-  --font-heading: 'Manrope Variable', 'Manrope', system-ui, sans-serif;
-  --font-text: 'Inter Variable', 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-  --fs-display: 34px;
-  --fs-goal: 32px;
-  --fs-sheet: 26px;
-  --fs-panel-title: 24px;
-  --fs-title: 22px;
-  --fs-brand: 20px;
-  --fs-input: 18px;
-  --fs-lead: 17px;
-  --fs-item: 16px;
-  --fs-body: 15px;
-  --fs-small: 14px;
-  --fs-caption: 13px;
-  --fs-cap: 12px;
-  --fs-micro: 9px;
+  /* What counts toward the goal (goals, results): Literata. Process (steps,
+     habits, controls): Golos Text. Metadata, fractions, dates: IBM Plex Mono. */
+  --font-count: 'Literata Variable', Literata, Georgia, serif;
+  --font-text: 'Golos Text Variable', 'Golos Text', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-heading: var(--font-count);
+
+  /* Five sizes, no more. */
+  --fs-1: 12px;
+  --fs-2: 14px;
+  --fs-3: 17px;
+  --fs-4: 28px;
+  --fs-5: 56px;
+
+  /* Roles, mapped onto the five sizes. */
+  --fs-counter: var(--fs-5);
+  --fs-display: var(--fs-4);
+  --fs-goal: var(--fs-4);
+  --fs-sheet: var(--fs-4);
+  --fs-panel-title: var(--fs-4);
+  --fs-title: var(--fs-4);
+  --fs-brand: var(--fs-2);
+  --fs-input: var(--fs-3);
+  --fs-lead: var(--fs-3);
+  --fs-item: var(--fs-3);
+  --fs-body: var(--fs-2);
+  --fs-small: var(--fs-2);
+  --fs-caption: var(--fs-1);
+  --fs-cap: var(--fs-1);
+  --fs-micro: var(--fs-1);
   --fw-regular: 400;
   --fw-item: 500;
   --fw-strong: 600;
-  --fw-heading: 800;
+  --fw-heading: 500;
   --tracking-cap: 0.06em;
   --tracking-label: 0.04em;
-  --tracking-title: -0.01em;
-  --tracking-display: -0.02em;
-  --lh-tight: 1.15;
+  --tracking-title: -0.015em;
+  --tracking-display: -0.025em;
+  --tracking-counter: -0.03em;
+  --lh-counter: 0.94;
+  --lh-tight: 1.08;
   --lh-title: 1.2;
-  --lh-snug: 1.3;
+  --lh-snug: 1.32;
   --line-height: 1.45;
-  --lh-loose: 1.5;
+  --lh-loose: 1.52;
 
-  /* Hierarchy of the tree: goal big, results noticeable, steps small. */
-  --fs-node-goal: 21px;
-  --fs-node-result: 15px;
-  --fs-node-step: 13px;
-  --fs-node-folder: 12px;
-  --fs-node-meta: 11px;
-  --fw-node-goal: var(--fw-strong);
-  --fw-node-result: var(--fw-strong);
+  /* The tree (map and list): results in Literata, steps in Golos, meta in mono. */
+  --fs-node-root: var(--fs-3);
+  --fs-node-result: var(--fs-3);
+  --fs-node-step: var(--fs-2);
+  --fs-node-folder: var(--fs-1);
+  --fs-node-meta: var(--fs-1);
+  --fw-node-root: var(--fw-item);
+  --fw-node-result: var(--fw-item);
   --fw-node-step: var(--fw-regular);
   --fw-node-folder: var(--fw-strong);
 
@@ -153,6 +185,9 @@
   --field-h: 52px;
   --control-h: 36px;
   --check: 28px;
+  --glyph: 20px;
+  --glyph-line: 1.65px;
+  --glyph-mark: 1.35px;
   --check-small: 24px;
   --checkbox: 20px;
   --button-h: 56px;
@@ -161,7 +196,7 @@
   --bar-h: 4px;
   --bar-wide-max: 420px;
   --goal-card: 136px;
-  --goal-card-title: 34px;
+  --goal-card-title: calc(2 * var(--lh-snug) * var(--fs-2));
   --content-width: 720px;
   --sidebar-width: 280px;
   --sidebar-min: 220px;
@@ -192,26 +227,33 @@
   --grid: 20px;
 
   /* ------------------------------------------------- the map (PixiJS reads these) */
-  --map-goal-w: 248px;
-  --map-goal-h: 104px;
-  --map-goal-radius: 16px;
-  --map-goal-stripe: 6px;
-  --map-result-w: 212px;
-  --map-result-h: 46px;
-  --map-result-radius: 12px;
-  --map-step-w: 192px;
-  --map-step-h: 36px;
-  --map-step-radius: 10px;
+  /* No cards: a glyph, a title and a mono line on paper. Sizes are the slots of the layout. */
+  --map-root-w: 220px;
+  --map-root-h: 132px;
+  --map-result-w: 236px;
+  --map-result-h: 44px;
+  --map-step-w: 224px;
+  --map-step-h: 38px;
   --map-folder-h: 28px;
-  --map-col-gap: 56px;
-  --map-row-gap: 16px;
-  --map-orbit-room: 30px;
-  --map-label-room: 22px;
-  --map-caption-room: 16px;
-  --map-edge: 1.75px;
-  --map-icon: 14px;
-  --map-status-dot: 8px;
-  --map-pad-x: 14px;
+  --map-col-gap: 64px;
+  --map-row-gap: 18px;
+  --map-orbit-room: 34px;
+  --map-label-room: 0px;
+  --map-caption-room: 0px;
+  --map-glyph: 20px;
+  --map-glyph-gap: 10px;
+  --map-edge: 1.15px;
+  --map-edge-path: 1.35px;
+  --map-glyph-line: 1.65px;
+  --map-select-pad: 8px;
+  --map-select-radius: 10px;
+  --map-pill-h: 36px;
+  --map-meta-gap: 3px;
+  --map-reason-pad: 8px;
+  --map-orbit-dot: 3.5px;
+  /* The first view fits the whole tree while words stay this large or larger. */
+  --map-open-scale: 0.75;
+  --map-open-scale-phone: 0.7;
   --map-outside-alpha: 0.15;
   --map-drag-alpha: 0.85;
 
@@ -253,5 +295,5 @@
   --font-weight-strong: 650;
   --radius-l: var(--radius-card);
   --border-dashed: var(--border-width) dashed var(--color-dropped);
-  --shadow: 0 2px 10px rgb(23 32 28 / 12%);
+  --shadow: none;
 }

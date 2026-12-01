@@ -427,11 +427,20 @@ body {
   gap: var(--space-3);
 }
 
-.today__title {
-  margin: var(--gap-row) 0 0;
-  font-family: var(--font-heading);
+.today__weekday {
+  margin: 0;
+  font-family: var(--font-count);
+  font-style: italic;
+  font-size: var(--fs-2);
+  color: var(--ink-2);
+}
+
+.today__date {
+  margin: var(--space-1) 0 0;
+  font-family: var(--font-count);
   font-weight: var(--fw-heading);
   font-size: var(--fs-display);
+  line-height: var(--lh-tight);
   letter-spacing: var(--tracking-display);
 }
 
@@ -444,9 +453,13 @@ body {
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-3);
-  color: var(--ink-2);
-  font-size: var(--fs-body);
-  padding: var(--space-2) var(--space-1);
+  margin: 0;
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--line-2);
+  font-family: var(--font-count);
+  font-style: italic;
+  font-size: var(--fs-3);
+  color: var(--ink-3);
 }
 
 .today__footer {
@@ -524,15 +537,17 @@ body {
 .goal-card {
   flex: 0 0 var(--goal-card);
   padding: var(--space-3);
-  border-radius: var(--radius-input);
-  background: var(--surface);
+  border: var(--border-width) solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--paper-tinted);
 }
 
 .goal-card__title {
   height: var(--goal-card-title);
   overflow: hidden;
-  font-size: var(--fs-caption);
-  font-weight: var(--fw-strong);
+  font-family: var(--font-count);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-item);
   line-height: var(--lh-snug);
 }
 
@@ -542,11 +557,8 @@ body {
   align-items: center;
   gap: var(--space-2);
   margin-top: var(--space-2);
+  font-family: var(--font-mono);
   font-size: var(--fs-cap);
-}
-
-.goal-card__counter {
-  font-weight: var(--fw-strong);
 }
 
 .goal-card__status {
@@ -571,11 +583,43 @@ body {
 .today-group {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+}
+
+/* A goal: its title in Literata, the counter in mono on the right, a rule under it. */
+.today-group__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--gap-tight);
+  border-bottom: var(--border-width) solid var(--line-2);
 }
 
 .today-group__title {
-  padding: 0 var(--space-1);
+  font-family: var(--font-count);
+  font-size: var(--fs-3);
+  font-weight: var(--fw-item);
+  letter-spacing: var(--tracking-title);
+}
+
+.today-group__count {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-1);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.today-group__count strong {
+  font-size: var(--fs-2);
+  font-weight: var(--fw-item);
+  color: var(--ink);
+}
+
+.today-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .card {
@@ -587,13 +631,14 @@ body {
   overflow: hidden;
 }
 
+/* A thing to do: no frame, a hairline between rows. */
 .today-row {
   display: flex;
-  align-items: center;
-  gap: var(--gap-row);
+  align-items: flex-start;
+  gap: var(--space-1);
   min-height: var(--row);
-  padding: var(--gap-row) var(--gap-row) var(--gap-row) var(--space-2);
-  border-top: var(--border-width) solid var(--line-soft);
+  padding: var(--space-1) 0;
+  border-top: var(--border-width) solid var(--line);
 }
 
 .today-row:first-child {
@@ -618,14 +663,16 @@ body {
 }
 
 .today-row__title {
+  font-family: var(--font-text);
   font-size: var(--fs-item);
-  font-weight: var(--fw-item);
+  font-weight: var(--fw-regular);
   line-height: var(--lh-snug);
 }
 
-.today-row__caption svg {
-  margin-right: var(--gap-row);
-  vertical-align: -1px;
+/* What counts toward the goal is set in Literata. */
+.today-row--count .today-row__title {
+  font-family: var(--font-count);
+  font-weight: var(--fw-item);
 }
 
 .today-row--done .today-row__title {
@@ -634,12 +681,84 @@ body {
 
 .today-row__caption {
   display: block;
-  margin-top: var(--space-half);
+  margin-top: var(--space-1);
+  font-family: var(--font-mono);
   font-size: var(--fs-caption);
   color: var(--ink-2);
 }
 
-/* The circle: 28px inside a 44px target */
+.today-row__caption--next {
+  font-weight: var(--fw-item);
+  color: var(--accent);
+}
+
+/* ------------------------------------------------------------------ glyph */
+/* docs/design/v3: step — circle, result — diamond, habit — rounded square. */
+
+.glyph {
+  display: block;
+  width: var(--glyph);
+  height: var(--glyph);
+  flex: 0 0 var(--glyph);
+  overflow: visible;
+}
+
+.glyph__shape {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: var(--glyph-line);
+  transition:
+    fill var(--check-ms) ease-out,
+    stroke var(--check-ms) ease-out;
+}
+
+.glyph__mark {
+  stroke: currentColor;
+  stroke-width: var(--glyph-mark);
+  color: var(--ink);
+}
+
+.glyph__check {
+  stroke: var(--paper);
+  stroke-width: var(--glyph-line);
+}
+
+.glyph__dot {
+  fill: var(--accent);
+}
+
+.glyph--next .glyph__shape {
+  stroke: var(--accent);
+}
+
+.glyph--next .glyph__mark {
+  color: var(--accent);
+}
+
+.glyph--done .glyph__shape,
+.glyph--marked .glyph__shape {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.glyph--failed .glyph__shape {
+  fill: var(--signal-soft);
+  stroke: var(--signal);
+}
+
+.glyph--failed .glyph__mark {
+  color: var(--signal);
+}
+
+.glyph--dropped .glyph__shape {
+  stroke: var(--ink-3);
+}
+
+.glyph--dropped .glyph__mark {
+  color: var(--ink-3);
+}
+
+/* The glyph inside a 44px target */
 .check {
   display: inline-flex;
   align-items: center;
@@ -679,8 +798,13 @@ body {
   flex-basis: var(--check-small);
 }
 
-.check:active .check__circle {
+.check:active .check__circle,
+.check:active .glyph {
   transform: scale(var(--press-scale));
+}
+
+.check .glyph {
+  transition: transform var(--check-ms) ease-out;
 }
 
 .check--done .check__circle {
@@ -1287,57 +1411,71 @@ body {
   display: flex;
   flex-direction: column;
   gap: var(--gap-row);
-  padding: var(--space-5) var(--space-4);
+  padding: var(--space-5) 0;
   border-right: var(--border-width) solid var(--line);
+  background: var(--paper-tinted);
 }
 
 .sidebar-v2__brand {
-  padding: 0 var(--sidebar-pad) var(--space-4);
-  font-family: var(--font-heading);
-  font-weight: var(--fw-heading);
+  padding: 0 var(--gutter) var(--space-4);
+  font-family: var(--font-mono);
+  font-weight: var(--fw-item);
   font-size: var(--fs-brand);
 }
 
 .sidebar-v2__goals {
   display: flex;
   flex-direction: column;
-  gap: var(--gap-row);
   margin: 0;
   padding: 0;
   list-style: none;
+  border-top: var(--border-width) solid var(--line);
 }
 
+/* A goal: Literata on tinted paper, a hairline under it; the open one on the wash with an indigo bar. */
 .goal-link {
+  position: relative;
   display: block;
-  padding: var(--space-3) var(--sidebar-pad);
-  border-radius: var(--radius-field);
+  padding: var(--space-3) var(--gutter);
+  border-bottom: var(--border-width) solid var(--line);
   color: var(--ink);
   text-decoration: none;
 }
 
 .goal-link:hover {
-  background: var(--segment);
+  background: var(--line);
 }
 
 .goal-link--current,
 .goal-link--current:hover {
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
+  background: var(--accent-wash);
+}
+
+.goal-link--current::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--line-focus);
+  background: var(--accent);
 }
 
 .goal-link__title {
   display: block;
-  font-size: var(--fs-body);
+  font-family: var(--font-count);
+  font-size: var(--fs-3);
   font-weight: var(--fw-item);
+  line-height: var(--lh-title);
+  letter-spacing: var(--tracking-title);
 }
 
 .goal-link--current .goal-link__title {
-  font-weight: var(--fw-strong);
+  color: var(--accent);
 }
 
 .goal-link__meta {
   display: block;
   margin-top: var(--space-1);
+  font-family: var(--font-mono);
   font-size: var(--fs-cap);
   color: var(--ink-2);
 }
@@ -1347,8 +1485,10 @@ body {
   align-items: center;
   gap: var(--space-2);
   margin-top: var(--space-2);
+  font-family: var(--font-mono);
   font-size: var(--fs-cap);
-  font-weight: var(--fw-strong);
+  font-weight: var(--fw-item);
+  color: var(--accent);
 }
 
 .sidebar-v2__new,
@@ -1463,15 +1603,21 @@ body {
   flex-wrap: wrap;
 }
 
+/* The counter of a goal: a big number in Literata, "/ 100" in mono. */
 .goal-view__count {
-  font-family: var(--font-heading);
+  font-family: var(--font-count);
   font-weight: var(--fw-heading);
-  font-size: var(--fs-title);
-  color: var(--accent);
+  font-size: var(--fs-counter);
+  line-height: var(--lh-counter);
+  letter-spacing: var(--tracking-counter);
+  color: var(--ink);
 }
 
 .goal-view__of {
-  font-size: var(--fs-body);
+  margin-left: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2);
+  letter-spacing: 0;
   color: var(--ink-2);
 }
 
@@ -1543,7 +1689,13 @@ body {
   background: var(--surface);
 }
 
-/* Tree list */
+/* Tree list: rows on paper, hairlines between them, no card. */
+.tree {
+  border-top: var(--border-width) solid var(--line-2);
+  border-bottom: var(--border-width) solid var(--line);
+  border-radius: 0;
+}
+
 .tree-row {
   --depth: 0;
   display: flex;
@@ -1560,18 +1712,21 @@ body {
 }
 
 .tree-row--selected {
-  background: var(--accent-faint);
+  background: var(--accent-wash);
 }
 
 /* Hierarchy by type: results noticeable, steps small, folders a group heading. */
+/* Results in Literata, steps and habits in Golos, folders a caps label (README v3). */
 .tree-row--leading .tree-row__title {
+  font-family: var(--font-count);
   font-size: var(--fs-node-result);
   font-weight: var(--fw-node-result);
+  letter-spacing: var(--tracking-title);
 }
 
 .tree-row--task .tree-row__title,
 .tree-row--repeat .tree-row__title {
-  font-size: var(--fs-small);
+  font-size: var(--fs-node-step);
   font-weight: var(--fw-node-step);
 }
 
@@ -1583,29 +1738,28 @@ body {
   color: var(--ink-2);
 }
 
-/* Status by colour and icon, not by opacity. */
+/* Status by the glyph's colour; the title only steps back. */
 .tree-row--done .tree-row__title {
-  color: var(--status-done);
-}
-
-.tree-row--failed .tree-row__title {
-  color: var(--status-failed);
+  color: var(--ink-2);
 }
 
 .tree-row--dropped .tree-row__title {
-  color: var(--status-dropped);
+  color: var(--ink-3);
   text-decoration: line-through;
 }
 
 /* Closed together with an ancestor below the root of the view. */
 .tree-row--dim .tree-row__title,
 .tree-row--dim .tree-row__meta {
-  color: var(--muted-ink);
+  color: var(--ink-3);
 }
 
-.tree-row--dim .tree-icon {
-  border-color: var(--muted-line);
-  color: var(--muted-ink);
+.tree-row--dim .glyph__shape {
+  stroke: var(--ink-3);
+}
+
+.tree-row--dim .glyph--done .glyph__shape {
+  fill: var(--ink-3);
 }
 
 .tree-row__main {
@@ -1630,18 +1784,21 @@ body {
 }
 
 .tree-row--selected {
-  box-shadow: var(--ring-inset);
+  box-shadow: inset 0 0 0 var(--hairline) var(--accent-border);
 }
 
 .tree-row__meta {
   margin-left: auto;
+  font-family: var(--font-mono);
   font-size: var(--fs-cap);
   color: var(--ink-2);
   text-align: right;
 }
 
 .tree-row__meta--signal {
-  color: var(--signal);
+  padding-left: var(--space-2);
+  border-left: var(--line-strong) solid var(--signal);
+  color: var(--signal-ink);
 }
 
 .tree-row--add .tree-row__main {
@@ -1681,6 +1838,8 @@ body {
 
 .tree-icon--button {
   position: relative;
+  border: 0;
+  background: none;
   cursor: pointer;
 }
 
@@ -1691,40 +1850,10 @@ body {
   inset: calc((var(--touch) - var(--tree-icon)) / -2);
 }
 
-.tree-icon--open {
-  border: var(--line-focus) solid var(--control);
-  background: none;
-}
-
-.tree-icon--done {
-  border: var(--line-focus) solid var(--done);
-  background: var(--done);
-  color: var(--on-accent);
-}
-
 .tree-icon--done-soft {
-  background: var(--done-soft);
-  color: var(--done);
-}
-
-.tree-icon--failed {
-  background: var(--signal-soft);
-  color: var(--signal);
-}
-
-.tree-icon--dropped {
-  border: var(--line-focus) dashed var(--control);
-}
-
-.tree-icon--leading,
-.tree-icon--repeat {
-  color: var(--accent);
-}
-
-.tree-icon--leading svg,
-.tree-icon--repeat svg {
-  width: var(--tree-glyph);
-  height: var(--tree-glyph);
+  border-radius: 50%;
+  background: var(--paper-pill);
+  color: var(--ink-2);
 }
 
 /* Right column */
@@ -1738,7 +1867,7 @@ body {
   gap: var(--gap-section);
   padding: var(--panel-pad-y) var(--space-5);
   border-left: var(--border-width) solid var(--line);
-  background: var(--surface);
+  background: var(--paper-tinted);
 }
 
 .item-panel__title {

@@ -44,6 +44,12 @@ export function weekdayDate(date: LocalDate): string {
   return `${strings.dates.weekday(weekday)}, ${strings.dates.long(month, day)}`;
 }
 
+/** `вторник`. */
+export function weekdayName(date: LocalDate): string {
+  const [year, month, day] = parts(date);
+  return strings.dates.weekday(new Date(Date.UTC(year, month - 1, day)).getUTCDay());
+}
+
 /** `1 декабря`. */
 export function dayMonth(date: LocalDate): string {
   const [, month, day] = parts(date);

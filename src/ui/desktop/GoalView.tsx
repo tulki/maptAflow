@@ -125,11 +125,6 @@ export function GoalView(props: { goal: GoalNode; selected: Id }) {
 
 /** «Карта»: a slim bar over a canvas filling the column (docs/design/v2 screens/desktop-map.png). */
 function MapLayoutView(props: { goal: GoalNode; selected: Id }) {
-  const app = useApp();
-  const counter = () => {
-    const b = goalBadge(app.store.snapshot(), props.goal.id, app.store.progress(props.goal.id));
-    return b.kind === 'counter' ? b : undefined;
-  };
   let crumbs!: HTMLDivElement;
   return (
     <main class="goal-view goal-view--map">
@@ -137,7 +132,6 @@ function MapLayoutView(props: { goal: GoalNode; selected: Id }) {
         <h1 class="visually-hidden">{props.goal.title}</h1>
         {/* The map puts its breadcrumbs here. */}
         <div ref={crumbs} class="map-bar__crumbs" />
-        <Show when={counter()}>{(b) => <span class="map-bar__count">{b().text}</span>}</Show>
         <Tabs />
       </header>
       <Show when={props.goal.status !== 'active'}>

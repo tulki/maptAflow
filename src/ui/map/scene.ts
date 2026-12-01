@@ -1,5 +1,5 @@
 /**
- * Drawing the map with PixiJS (docs/design/v2 §5 «Карта»). Imperative and
+ * Drawing the map with PixiJS (docs/design/v2 §5 «Карта», v3 visual language). Imperative and
  * browser-only; every decision about where things go lives in the pure
  * modules (`layout`, `orbit`, `camera`). Colours come from `tokens.css`.
  */
@@ -18,6 +18,7 @@ import { strings } from '../strings';
 import type { Camera } from './camera';
 import { dashes, roundedRectPoints } from './dash';
 import type { GoalBadge } from '../goal/badge';
+import { dayName, faceOf, glyphOf, metaOf, type Glyph } from '../goal/look';
 import { isDimmed } from '../goal/tree';
 import { curve, isInside, type MapItem, type MapLayout } from './layout';
 import { DOT, orbitDots, type OrbitDay } from './orbit';
@@ -31,8 +32,6 @@ export interface SceneModel {
   today: LocalDate;
   next: Id | null;
   orbits: Map<string, OrbitDay[]>;
-  /** "1 из 3 внутри" by item key. */
-  captions: Map<string, string>;
   /** What the goal card writes under its title (ui/goal/badge.ts). */
   badge: GoalBadge;
 }
@@ -51,11 +50,14 @@ const CACHE_MAX_SIDE = 8192;
 const CACHE_MAX_AREA = 8_000_000;
 /** Below this zoom the words are not drawn: they would be smaller than 6px. */
 export const LABEL_MIN_SCALE = 0.45;
-/** The goal's title may take two lines on its card. */
-const GOAL_LINES = 2;
+/** The goal's title may take two lines under a counter, three when it stands alone. */
+const ROOT_LINES = 2;
+const ROOT_LINES_ALONE = 3;
 
-const STAR = 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z';
-const REPEAT = 'M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5';
+/** The arrows of a habit, in the 20px box of the mockups (docs/design/v3). */
+const REPEAT =
+  'M6.4 8.2C6.4 7.1 7.2 6.3 8.3 6.3H13.5M13.5 6.3L11.8 4.7M13.5 6.3L11.8 7.9' +
+  'M13.6 11.8C13.6 12.9 12.8 13.7 11.7 13.7H6.5M6.5 13.7L8.2 12.1M6.5 13.7L8.2 15.3';
 
 export class MapScene {
   readonly app: Application;
@@ -67,11 +69,12 @@ export class MapScene {
   private contentState = '';
   private camScale = 1;
   private readonly edges = new Graphics();
+  /** The wash of the selected branch, under the words (outside the cached picture). */
+  private readonly under = new Graphics();
   private readonly nodes = new Container();
   private readonly labels = new Container();
   /** The card being dragged, above every other card and word. */
   private readonly dragLayer = new Container();
-  private readonly overlay = new Graphics();
   private readonly byKey = new Map<string, Container>();
   private readonly labelByKey = new Map<string, Container>();
   private frame = 0;
@@ -92,7 +95,7 @@ export class MapScene {
     this.m = theme.metrics;
     this.app = app;
     this.content.addChild(this.edges, this.nodes, this.labels);
-    this.world.addChild(this.content, this.dragLayer, this.overlay);
+    this.world.addChild(this.under, this.content, this.dragLayer);
     app.stage.addChild(this.world);
     // Draw only when something changes: the map is still most of the time.
     app.ticker.stop();
@@ -277,55 +280,62 @@ export class MapScene {
       return;
     }
     this.drawEdges();
-
-    const g = this.overlay;
-    g.clear();
-    const ring = (key: string | undefined, color: number, soft: number, dashed = false) => {
-      const item = key ? layout.byKey.get(key) : undefined;
-      if (!item) return;
-      const drag = overlay.drag?.key === key ? overlay.drag : undefined;
-      const dx = drag?.dx ?? 0;
-      const dy = drag?.dy ?? 0;
-      const r = this.radius(item);
-      const f = this.m.lineFocus;
-      g.roundRect(
-        item.x - 2 * f + dx,
-        item.y - 2 * f + dy,
-        item.w + 4 * f,
-        item.h + 4 * f,
-        r + 2 * f,
-      ).stroke({ width: 3 * f, color: soft });
-      if (dashed) this.dashedRect(g, item.x + dx, item.y + dy, item.w, item.h, r, color, f);
-      else g.roundRect(item.x + dx, item.y + dy, item.w, item.h, r).stroke({ width: f, color });
-    };
-    if (overlay.hover && overlay.hover !== overlay.selected) {
-      const item = layout.byKey.get(overlay.hover);
-      if (item && (item.kind === 'node' || item.kind === 'done')) {
-        g.roundRect(item.x, item.y, item.w, item.h, this.radius(item)).stroke({
-          width: this.m.lineStrong,
-          color: this.palette.control,
-        });
-      }
-    }
-    if (overlay.drop) {
-      const p = this.palette;
-      ring(
-        overlay.drop.key,
-        overlay.drop.ok ? p.accent : p.signal,
-        overlay.drop.ok ? p.accentSoft : p.signalSoft,
-        !overlay.drop.ok,
-      );
-    }
-    ring(overlay.selected, this.palette.accent, this.palette.accentSoft);
+    this.drawSelection(overlay);
     this.requestRender();
   }
 
-  private radius(item: MapItem): number {
-    if (item.kind === 'goal') return this.m.goalRadius;
-    const node = item.id ? this.model?.snapshot.byId[item.id] : undefined;
-    if (node?.type === 'repeat') return item.h / 2;
-    if (node?.type === 'leading') return this.m.resultRadius;
-    return this.m.stepRadius;
+  /**
+   * Under the nodes: the selected branch on a wash with a thin accent frame
+   * (no ring), the hovered one with a hairline, a drop target in the accent or
+   * in sienna when the move is refused.
+   */
+  private drawSelection(overlay: Overlay): void {
+    const model = this.model;
+    if (!model) return;
+    const { layout } = model;
+    const p = this.palette;
+    const m = this.m;
+    const g = this.under;
+    g.clear();
+    const box = (key: string | undefined, fill: number | null, line: number, width: number) => {
+      const item = key ? layout.byKey.get(key) : undefined;
+      if (!item || (item.kind !== 'node' && item.kind !== 'done')) return;
+      const drag = overlay.drag?.key === key ? overlay.drag : undefined;
+      const pad = m.selectPad;
+      const top = item.orbit ? m.orbit - pad / 2 : 0;
+      const shape = g.roundRect(
+        item.x - pad + (drag?.dx ?? 0),
+        item.y - pad - top + (drag?.dy ?? 0),
+        item.w + 2 * pad,
+        item.h + 2 * pad + top,
+        m.selectRadius,
+      );
+      if (fill !== null) shape.fill(fill);
+      shape.stroke({ width, color: line });
+    };
+    if (overlay.hover && overlay.hover !== overlay.selected) {
+      box(overlay.hover, null, p.pillLine, m.hairline);
+    }
+    if (overlay.drop) {
+      box(
+        overlay.drop.key,
+        overlay.drop.ok ? p.accentWash : p.signalSoft,
+        overlay.drop.ok ? p.accent : p.signal,
+        m.hairline,
+      );
+    }
+    box(overlay.selected, p.accentWash, p.accentBorder, m.hairline);
+  }
+
+  /** Keys from the root down to `key`: the way to the selected branch. */
+  private pathTo(layout: MapLayout, key: string | undefined): Set<string> {
+    const path = new Set<string>();
+    let current = key;
+    while (current !== undefined) {
+      path.add(current);
+      current = layout.byKey.get(current)?.parent;
+    }
+    return path;
   }
 
   private drawEdges(): void {
@@ -333,24 +343,28 @@ export class MapScene {
     if (!model) return;
     const g = this.edges;
     g.clear();
-    const { layout } = model;
+    const { layout, snapshot } = model;
     const focus = this.current.focus;
     const drag = this.current.drag;
     const p = this.palette;
+    const way = this.pathTo(layout, this.current.selected);
     for (const edge of layout.edges) {
       const outside = focus !== undefined && !isInside(layout, edge.to, focus);
       const shift = drag && edge.to === drag.key ? drag : undefined;
       const e = shift ? { ...edge, x2: edge.x2 + shift.dx, y2: edge.y2 + shift.dy } : edge;
-      // The line to a done item takes the colour of "done"; to a muted one, the muted line.
+      // Thin neutral curves; the way to the selected branch in the accent, to a failure in sienna.
       const to = layout.byKey.get(edge.to);
-      const node = to?.id ? model.snapshot.byId[to.id] : undefined;
-      const done =
-        to?.kind === 'done' || (!!node && node.type !== 'link' && node.status === 'done');
-      const muted = to?.id !== undefined && isDimmed(model.snapshot, to.id, this.drawnRoot);
-      const color = muted ? p.mutedLine : done ? p.edgeDone : p.edge;
+      const node = to?.id ? snapshot.byId[to.id] : undefined;
+      const failed = !!node && node.type !== 'link' && node.status === 'failed';
+      const onWay = way.has(edge.to) && way.has(edge.from);
+      const color = onWay ? p.accent : failed ? p.curveFailed : p.curve;
       g.moveTo(e.x1, e.y1);
       g.bezierCurveTo(...curve(e));
-      g.stroke({ width: this.m.edge, color, alpha: outside ? this.m.outsideAlpha : 1 });
+      g.stroke({
+        width: onWay ? this.m.edgePath : this.m.edge,
+        color,
+        alpha: outside ? this.m.outsideAlpha : 1,
+      });
     }
   }
 
@@ -373,6 +387,15 @@ export class MapScene {
     });
   }
 
+  private style(size: number, weight: number | string, family: string, spacing = 0): TextStyle {
+    return new TextStyle({
+      fontFamily: family,
+      fontSize: size,
+      fontWeight: String(weight) as '500',
+      letterSpacing: spacing,
+    });
+  }
+
   /** Cut a title with "…" to fit `max` pixels. */
   private fit(
     content: string,
@@ -385,12 +408,7 @@ export class MapScene {
     const key = `${size}|${weight}|${max}|${family}|${spacing}|${content}`;
     const cached = this.fits.get(key);
     if (cached !== undefined) return cached;
-    const style = new TextStyle({
-      fontFamily: family,
-      fontSize: size,
-      fontWeight: String(weight) as '500',
-      letterSpacing: spacing,
-    });
+    const style = this.style(size, weight, family, spacing);
     const width = (s: string) => CanvasTextMetrics.measureText(s, style).width;
     let out = content;
     if (width(content) > max) {
@@ -416,11 +434,7 @@ export class MapScene {
     family: string,
     lines: number,
   ): string {
-    const style = new TextStyle({
-      fontFamily: family,
-      fontSize: size,
-      fontWeight: String(weight) as '500',
-    });
+    const style = this.style(size, weight, family);
     const width = (t: string) => CanvasTextMetrics.measureText(t, style).width;
     const out: string[] = [];
     let words = content.split(/\s+/).filter(Boolean);
@@ -443,35 +457,82 @@ export class MapScene {
     h: number,
     r: number,
     color: number,
-    width = this.m.lineStrong,
+    width = this.m.hairline,
   ): void {
-    for (const [[ax, ay], [bx, by]] of dashes(roundedRectPoints(x, y, w, h, r), 5, 4)) {
+    for (const [[ax, ay], [bx, by]] of dashes(roundedRectPoints(x, y, w, h, r), 4, 4)) {
       g.moveTo(ax, ay).lineTo(bx, by);
     }
     g.stroke({ width, color });
   }
 
-  private icon(
-    path: string,
-    x: number,
-    y: number,
-    color: number,
-    filled: boolean,
-    size = this.m.icon,
-  ): Graphics {
-    // The colour goes into the SVG itself: a tint multiplies, and black stays black.
+  /**
+   * The glyph of a node (README v3, 1): the shape is the type, the state the
+   * colour. Drawn in a `size` box centred on (cx, cy); paths follow the 20px
+   * box of the mockups.
+   */
+  private glyph(
+    g: Graphics,
+    c: Container,
+    glyph: Glyph,
+    cx: number,
+    cy: number,
+    muted: boolean,
+  ): void {
+    const p = this.palette;
+    const size = this.m.glyph;
+    const k = size / 20;
+    const line = this.m.glyphLine;
+    const { shape, state } = glyph;
+    if (shape === 'none') return;
+    let fill = p.paper;
+    let stroke = muted ? p.ink3 : p.ink;
+    if (state === 'next') stroke = p.accent;
+    if (state === 'done') fill = stroke = muted ? p.ink3 : p.accent;
+    if (state === 'failed') {
+      fill = p.signalSoft;
+      stroke = p.signal;
+    }
+    if (state === 'dropped') stroke = p.ink3;
+
+    if (shape === 'circle') g.circle(cx, cy, 8 * k);
+    else if (shape === 'diamond') {
+      const r = 8.2 * k;
+      g.poly([cx, cy - r, cx + r, cy, cx, cy + r, cx - r, cy]);
+    } else g.roundRect(cx - 8 * k, cy - 8 * k, 16 * k, 16 * k, 4.5 * k);
+    g.fill(fill).stroke({ width: line, color: stroke, join: 'round' });
+
+    const at = (x: number, y: number): [number, number] => [cx + (x - 10) * k, cy + (y - 10) * k];
+    if (state === 'done') {
+      g.moveTo(...at(6.2, 10.3))
+        .lineTo(...at(8.8, 12.9))
+        .lineTo(...at(14, 7.3))
+        .stroke({ width: line, color: p.paper, cap: 'round', join: 'round' });
+    } else if (state === 'failed') {
+      g.moveTo(...at(6.8, 10))
+        .lineTo(...at(13.2, 10))
+        .stroke({ width: line, color: p.signal, cap: 'round' });
+    } else if (state === 'next' && shape === 'circle') {
+      g.circle(cx, cy, 2.2 * k).fill(p.accent);
+    } else if (shape === 'square') {
+      c.addChild(this.repeat(cx, cy, size, state === 'next' ? p.accent : stroke));
+    }
+  }
+
+  /** The two arrows of a habit, inside its square. */
+  private repeat(cx: number, cy: number, size: number, color: number): Graphics {
     const hex = `#${color.toString(16).padStart(6, '0')}`;
-    const svg = filled
-      ? `<svg viewBox="0 0 24 24"><path d="${path}" fill="${hex}"/></svg>`
-      : `<svg viewBox="0 0 24 24"><path d="${path}" fill="none" stroke="${hex}" stroke-width="2.4" stroke-linecap="round"/></svg>`;
-    const g = new Graphics().svg(svg);
-    g.scale.set(size / 24);
-    g.position.set(x, y - size / 2);
+    const g = new Graphics().svg(
+      `<svg viewBox="0 0 20 20"><path d="${REPEAT}" fill="none" stroke="${hex}" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    );
+    g.scale.set(size / 20);
+    g.position.set(cx - size / 2, cy - size / 2);
     return g;
   }
 
   private drawItem(item: MapItem, model: SceneModel): { shape: Container; label: Container } {
     const p = this.palette;
+    const m = this.m;
+    const fonts = this.theme.fonts;
     const c = new Container();
     /** Words go to their own layer, hidden when the map is zoomed far out. */
     const l = new Container();
@@ -480,288 +541,205 @@ export class MapScene {
     const { x, y, w, h } = item;
     const cy = y + h / 2;
 
-    const m = this.m;
-
     if (item.kind === 'goal') {
-      // The goal: the biggest card, an accent frame and stripe, the title in the heading face.
+      // The root: no card. A big counter in Literata, "из 100" in mono, the title under it.
       const node = model.snapshot.byId[item.id as Id] as Node;
-      g.roundRect(x, y, w, h, m.goalRadius)
-        .fill(p.surface)
-        .stroke({ width: m.lineFocus, color: p.goalLine });
-      const stripeX = x + m.padX;
-      g.roundRect(stripeX, y + m.padX, m.goalStripe, h - 2 * m.padX, m.goalStripe / 2).fill(
-        p.goalStripe,
-      );
-      const left = stripeX + m.goalStripe + m.padX;
-      const inner = x + w - m.padX - left;
-      const font = this.theme.fonts.heading;
-      const title = this.text(
-        this.wrap(node.title, m.fsGoal, m.fwGoal, inner, font, GOAL_LINES),
-        m.fsGoal,
-        p.ink,
-        m.fwGoal,
-        font,
-      );
-      title.style.lineHeight = m.fsGoal * m.lhTitle;
-      title.position.set(left, y + m.padX);
-      l.addChild(title);
       const badge = model.badge;
-      const baseline = y + h - m.padX - m.fsCap / 2;
+      const parts: Container[] = [];
       if (badge.kind === 'counter') {
-        const count = this.text(badge.text, m.fsCap, p.ink2, m.fwStrong);
-        count.anchor.set(1, 0.5);
-        count.position.set(x + w - m.padX, baseline);
-        l.addChild(count);
-        const barW = inner - count.width - m.padX;
-        const barH = m.statusDot / 2;
-        g.roundRect(left, baseline - barH / 2, barW, barH, barH / 2).fill(p.line);
-        g.roundRect(
-          left,
-          baseline - barH / 2,
-          Math.max(barH, barW * badge.ratio),
-          barH,
-          barH / 2,
-        ).fill(p.accent);
-      } else if (badge.kind === 'closed') {
-        const colour =
-          badge.status === 'done'
-            ? p.statusDone
-            : badge.status === 'failed'
-              ? p.statusFailed
-              : p.statusDropped;
-        const status = this.text(
-          this.fit(badge.text, m.fsCap, m.fwStrong, inner),
-          m.fsCap,
-          colour,
-          m.fwStrong,
+        const row = new Container();
+        const count = this.text(String(badge.points), m.fsCounter, p.ink, m.fwRoot, fonts.count);
+        count.style.letterSpacing = m.trackingCounter * m.fsCounter;
+        const of = this.text(
+          strings.badge.ofTarget(badge.target),
+          m.fsSmall,
+          p.ink2,
+          m.fwRegular,
+          fonts.mono,
         );
-        status.anchor.set(0, 0.5);
-        status.position.set(left, baseline);
-        l.addChild(status);
+        of.position.set(count.width + m.glyphGap / 2, count.height - of.height - m.fsSmall / 3);
+        row.addChild(count, of);
+        parts.push(row);
+      }
+      const big = badge.kind !== 'counter';
+      const size = big ? m.fsTitle : m.fsRoot;
+      const title = this.text(
+        this.wrap(node.title, size, m.fwRoot, w, fonts.count, big ? ROOT_LINES_ALONE : ROOT_LINES),
+        size,
+        p.ink,
+        m.fwRoot,
+        fonts.count,
+      );
+      title.style.lineHeight = size * m.lhTitle;
+      parts.push(title);
+      if (badge.kind === 'closed') {
+        const colour =
+          badge.status === 'failed' ? p.signalInk : badge.status === 'done' ? p.accent : p.ink2;
+        parts.push(
+          this.text(
+            this.fit(badge.text, m.fsMeta, m.fwItem, w, fonts.mono),
+            m.fsMeta,
+            colour,
+            m.fwItem,
+            fonts.mono,
+          ),
+        );
+      }
+      const gap = m.glyphGap / 2;
+      const total = parts.reduce((sum, part, i) => sum + part.height + (i > 0 ? gap : 0), 0);
+      let top = cy - total / 2;
+      for (const part of parts) {
+        part.position.set(x, top);
+        l.addChild(part);
+        top += part.height + gap;
       }
       return { shape: c, label: l };
     }
 
     if (item.kind === 'done') {
-      g.roundRect(x, y, w, h, m.stepRadius).fill(p.doneSoft);
-      this.statusIcon(g, 'done', x + m.padX + m.statusDot, cy);
+      // "Сделано · N": a pill with a stack of three dots.
       const label = this.text(
         strings.map.done(item.ids?.length ?? 0),
-        m.fsStep,
-        p.done,
-        m.fwStrong,
+        m.fsMeta,
+        p.ink2,
+        m.fwRegular,
+        fonts.mono,
       );
+      const k = m.glyph / 20;
+      const r = 4.5 * k;
+      const stackW = 2 * r + 10 * k;
+      const pw = m.glyphGap + stackW + m.glyphGap * 0.8 + label.width + m.glyphGap * 1.3;
+      const ph = m.pillH;
+      g.roundRect(x, cy - ph / 2, pw, ph, ph / 2)
+        .fill(p.pill)
+        .stroke({ width: m.hairline, color: p.pillLine });
+      [p.stack1, p.stack2, p.stack3].forEach((colour, i) => {
+        g.circle(x + m.glyphGap + r + i * 5 * k, cy, r)
+          .fill(colour)
+          .stroke({ width: m.hairline, color: p.paper });
+      });
       label.anchor.set(0, 0.5);
-      label.position.set(x + 2 * m.padX + 2 * m.statusDot, cy);
-      const chevron = this.text(item.open ? '‹' : '›', m.fsResult, p.done, m.fwStrong);
-      chevron.anchor.set(1, 0.5);
-      chevron.position.set(x + w - m.padX, cy);
-      l.addChild(label, chevron);
+      label.position.set(x + m.glyphGap + stackW + m.glyphGap * 0.8, cy);
+      l.addChild(label);
       return { shape: c, label: l };
     }
 
     if (item.kind === 'add' || item.kind === 'input') {
-      this.dashedRect(g, x, y, w, h, m.stepRadius, p.control2);
+      // The one dashed thing of the map.
+      this.dashedRect(g, x, y, w, h, m.selectRadius, p.dashed);
       if (item.kind === 'add') {
-        const label = this.text(strings.map.addStep, m.fsStep, p.accent, m.fwStrong);
+        const label = this.text(strings.map.addStep, m.fsStep, p.accent, m.fwItem, fonts.text);
         label.anchor.set(0, 0.5);
-        label.position.set(x + m.padX, cy);
-        const key = this.text(strings.map.addKey, m.fsMeta, p.ink2, m.fwStrong);
+        label.position.set(x + m.glyphGap, cy);
+        const key = this.text(strings.map.addKey, m.fsMeta, p.ink3, m.fwRegular, fonts.mono);
         key.anchor.set(1, 0.5);
-        key.position.set(x + w - m.padX, cy);
-        const kw = key.width + m.padX;
-        const kh = m.fsMeta + m.statusDot + m.hairline;
-        g.roundRect(x + w - m.padX / 2 - kw, cy - kh / 2, kw, kh, m.radiusS).stroke({
-          width: m.hairline,
-          color: p.control2,
-        });
+        key.position.set(x + w - m.glyphGap, cy);
         l.addChild(label, key);
       }
       return { shape: c, label: l };
     }
 
-    // A node of the tree: its type gives the size and weight, its status the colour.
+    // A node of the tree: glyph, title and a mono line, on paper.
     const node = model.snapshot.byId[item.id as Id] as Node;
     const status = node.type === 'link' ? 'active' : node.status;
     const muted = isDimmed(model.snapshot, node.id, this.drawnRoot);
-    const result = node.type === 'leading';
-    const habit = node.type === 'repeat';
-    const folder = node.type === 'note';
-    const r = this.radius(item);
+    const next = model.next === node.id;
+    const look = glyphOf(node, next);
+    const face = faceOf(node);
+    const meta = metaOf(model.snapshot, node.id, next);
 
-    let titleColor = p.ink;
-    if (status === 'done') titleColor = p.statusDone;
-    else if (status === 'failed') titleColor = p.statusFailed;
-    else if (status === 'dropped') titleColor = p.statusDropped;
-    if (muted) titleColor = p.mutedInk;
+    const left = look.shape === 'none' ? 0 : m.glyph + m.glyphGap;
+    const max = w - left;
+    const size = face === 'count' ? m.fsResult : face === 'folder' ? m.fsFolder : m.fsStep;
+    const weight = face === 'count' ? m.fwResult : face === 'folder' ? m.fwFolder : m.fwStep;
+    const family = face === 'count' ? fonts.count : fonts.text;
+    const spacing = face === 'folder' ? this.theme.trackingCap * size : 0;
+    let colour = p.ink;
+    if (face === 'folder') colour = p.ink2;
+    if (status === 'done') colour = p.ink2;
+    if (status === 'dropped' || muted) colour = p.ink3;
 
-    // The card.
-    if (folder) {
-      // A folder has no box: a heading of its group, with a rule to its children.
-    } else if (muted) {
-      g.roundRect(x, y, w, h, r)
-        .fill(p.mutedFill)
-        .stroke({ width: m.hairline, color: p.mutedLine });
-    } else if (status === 'failed') {
-      g.roundRect(x, y, w, h, r).fill(p.statusFailedBg);
-    } else if (status === 'dropped') {
-      this.dashedRect(g, x, y, w, h, r, p.control2);
-    } else if (result) {
-      g.roundRect(x, y, w, h, r)
-        .fill(p.surface)
-        .stroke({ width: m.lineStrong, color: p.resultLine });
-    } else {
-      g.roundRect(x, y, w, h, r).fill(p.surface).stroke({ width: m.hairline, color: p.stepLine });
-    }
-
-    // The icon: type while open, status once closed (README §3).
-    const ix = x + m.padX + m.statusDot / 2;
-    const hasIcon = !folder || status !== 'active';
-    if (status !== 'active') {
-      this.statusIcon(g, status, ix, cy, muted);
-    } else if (result) {
-      c.addChild(this.icon(STAR, ix - m.icon / 2, cy, muted ? p.mutedInk : p.accent, true));
-    } else if (habit) {
-      c.addChild(this.icon(REPEAT, ix - m.icon / 2, cy, muted ? p.mutedInk : p.accent, false));
-    } else if (!folder) {
-      g.circle(ix, cy, m.statusDot - 0.5).stroke({
-        width: m.lineStrong,
-        color: muted ? p.mutedLine : p.control,
-      });
-    }
-
-    const size = result ? m.fsResult : folder ? m.fsFolder : m.fsStep;
-    const weight = result ? m.fwResult : folder ? m.fwFolder : m.fwStep;
-    const weightText = result && status === 'active' ? `+${node.weight ?? 1}` : '';
-    const left = hasIcon ? 2 * m.padX + m.statusDot : folder ? 0 : m.padX;
-    let right = m.padX;
-
-    if (weightText) {
-      // The weight of a result: a small badge on the right.
-      const plus = this.text(weightText, m.fsMeta, muted ? p.mutedInk : p.accent, m.fwStrong);
-      plus.anchor.set(0.5, 0.5);
-      const bw = plus.width + m.padX;
-      const bh = m.fsMeta + m.statusDot;
-      const bx = x + w - m.padX / 2 - bw;
-      g.roundRect(bx, cy - bh / 2, bw, bh, bh / 2).fill(muted ? p.mutedLine : p.accentSoft);
-      plus.position.set(bx + bw / 2, cy);
-      l.addChild(plus);
-      right = bw + m.padX;
-    }
-
-    const spacing = folder ? this.theme.trackingCap * size : 0;
-    const shown = folder ? node.title.toLocaleUpperCase() : node.title;
-    const titleText = this.fit(
-      shown,
-      size,
-      weight,
-      w - left - right,
-      this.theme.fonts.text,
-      spacing,
-    );
+    const shown = face === 'folder' ? node.title.toLocaleUpperCase() : node.title;
     const title = this.text(
-      titleText,
+      this.fit(shown, size, weight, max, family, spacing),
       size,
-      folder && !muted && status === 'active' ? p.ink2 : titleColor,
+      colour,
       weight,
+      family,
     );
     title.style.letterSpacing = spacing;
+    const titleH = size * m.lhSnug;
+    const metaH = meta ? m.metaGap + m.fsMeta * m.lhSnug : 0;
+    const top = cy - (titleH + metaH) / 2;
     title.anchor.set(0, 0.5);
-    title.position.set(x + left, cy);
+    title.position.set(x + left, top + titleH / 2);
     l.addChild(title);
+    this.glyph(g, c, look, x + m.glyph / 2, top + titleH / 2, muted);
 
-    if (folder) {
-      // The rule after the heading carries the line on to the children.
-      const from = x + left + title.width + m.padX / 2;
-      if (from < x + w) {
+    if (face === 'folder') {
+      // A folder is a heading of its group: a hairline carries the way on to its children.
+      const from = x + left + title.width + m.glyphGap;
+      if (from < x + w)
         g.moveTo(from, cy)
           .lineTo(x + w, cy)
-          .stroke({
-            width: m.hairline,
-            color: muted ? p.mutedLine : p.edge,
-          });
-      }
+          .stroke({ width: m.hairline, color: p.curve });
     }
     if (status === 'dropped') {
-      // "Передумал": crossed out, as in the list.
-      g.moveTo(x + left, cy)
-        .lineTo(x + left + title.width, cy)
-        .stroke({
-          width: m.hairline,
-          color: titleColor,
-        });
+      g.moveTo(x + left, top + titleH / 2)
+        .lineTo(x + left + title.width, top + titleH / 2)
+        .stroke({ width: m.hairline, color: p.ink3 });
     }
 
-    const caption = model.captions.get(item.key);
-    if (item.caption && caption) {
-      const t = this.text(caption, m.fsMeta, p.ink2, m.fwItem);
-      t.position.set(x, y + h + (m.caption - m.fsMeta) / 2);
-      l.addChild(t);
-    }
-
-    if (model.next === node.id) {
-      const label = this.text(strings.map.next, m.fsMeta, p.accent, m.fwStrong);
-      const lh = m.fsMeta + m.statusDot - 1;
-      const lw = label.width + 2 * m.statusDot;
-      const top = y - (item.orbit ? m.orbit : 0) - m.label + 2;
-      g.roundRect(x, top, lw, lh, lh / 2).fill(p.accentSoft);
-      label.anchor.set(0, 0.5);
-      label.position.set(x + m.statusDot, top + lh / 2);
-      l.addChild(label);
+    if (meta) {
+      const signal = meta.tone === 'signal';
+      const indent = signal ? m.reasonPad : 0;
+      const metaColour = muted
+        ? p.ink3
+        : signal
+          ? p.signalInk
+          : meta.tone === 'accent'
+            ? p.accent
+            : p.ink2;
+      const line = this.text(
+        this.fit(
+          meta.text,
+          m.fsMeta,
+          meta.tone === 'accent' ? m.fwItem : m.fwRegular,
+          max - indent,
+          fonts.mono,
+        ),
+        m.fsMeta,
+        metaColour,
+        meta.tone === 'accent' ? m.fwItem : m.fwRegular,
+        fonts.mono,
+      );
+      const metaTop = top + titleH + m.metaGap;
+      line.position.set(x + left + indent, metaTop);
+      l.addChild(line);
+      if (signal) {
+        // The reason of a failure: a thin sienna line on its left.
+        g.moveTo(x + left, metaTop)
+          .lineTo(x + left, metaTop + m.fsMeta * m.lhSnug)
+          .stroke({ width: m.lineStrong, color: p.signal });
+      }
     }
 
     const days = model.orbits.get(item.key);
     if (item.orbit && days) {
+      // Seven days over the title: names in mono, lit days filled.
       const dots = orbitDots(item, days.length);
       days.forEach((day, i) => {
         const d = dots[i] as { x: number; y: number };
-        g.circle(d.x, d.y, DOT.r).fill(day.lit ? p.accent : p.line);
+        const dot = g.circle(d.x, d.y, DOT.r);
+        if (day.lit) dot.fill(p.accent);
+        else
+          dot.fill(p.paper).stroke({ width: m.hairline * 1.25, color: muted ? p.ink3 : p.accent });
+        const name = this.text(dayName(day.date), m.fsMeta, p.ink2, m.fwRegular, fonts.mono);
+        name.anchor.set(0.5, 1);
+        name.position.set(d.x, d.y - DOT.r - m.metaGap);
+        l.addChild(name);
       });
     }
     return { shape: c, label: l };
-  }
-
-  /** Check, cross or dashed circle of a closed item (status by colour and sign). */
-  private statusIcon(
-    g: Graphics,
-    status: 'done' | 'failed' | 'dropped',
-    cx: number,
-    cy: number,
-    muted = false,
-  ): void {
-    const p = this.palette;
-    const d = this.m.statusDot;
-    const k = d / 2;
-    if (status === 'dropped') {
-      this.dashedCircle(g, cx, cy, d - 0.5, muted ? p.mutedLine : p.control);
-      return;
-    }
-    const fill = muted ? p.mutedInk : status === 'done' ? p.statusDone : p.statusFailed;
-    g.circle(cx, cy, d).fill(fill);
-    if (status === 'done') {
-      g.moveTo(cx - k, cy)
-        .lineTo(cx - k / 4, cy + k * 0.75)
-        .lineTo(cx + k, cy - k * 0.75)
-        .stroke({ width: this.m.lineFocus, color: p.onAccent });
-    } else {
-      const e = k * 0.75;
-      g.moveTo(cx - e, cy - e)
-        .lineTo(cx + e, cy + e)
-        .moveTo(cx + e, cy - e)
-        .lineTo(cx - e, cy + e)
-        .stroke({ width: this.m.lineStrong, color: p.onAccent });
-    }
-  }
-
-  private dashedCircle(g: Graphics, cx: number, cy: number, r: number, color: number): void {
-    const steps = 12;
-    for (let i = 0; i < steps; i += 1) {
-      if (i % 2) continue;
-      const a0 = (i / steps) * Math.PI * 2;
-      const a1 = ((i + 1) / steps) * Math.PI * 2;
-      g.moveTo(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r);
-      g.arc(cx, cy, r, a0, a1);
-    }
-    g.stroke({ width: this.m.lineStrong, color });
   }
 }

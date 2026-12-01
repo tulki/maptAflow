@@ -59,11 +59,13 @@ describe('orbit of days', () => {
     expect(orbitFor(w.snapshot, habit, w.today)[6]!.lit).toBe(false);
   });
 
-  it('places the dots on an arc over the node and finds the one under the cursor', () => {
+  it('places the dots in a row over the title and finds the one under the cursor', () => {
     const dots = orbitDots({ x: 0, y: 100, w: 190 });
     expect(dots).toHaveLength(7);
+    expect(dots[0]!.x).toBeGreaterThan(0);
     expect(dots[0]!.x).toBeLessThan(dots[6]!.x);
-    expect(dots[3]!.y).toBeLessThan(dots[0]!.y);
+    expect(dots[6]!.x).toBeLessThan(190);
+    expect(new Set(dots.map((d) => d.y)).size).toBe(1);
     expect(dots.every((d) => d.y < 100)).toBe(true);
     expect(dotAt(dots, dots[2]!.x + 1, dots[2]!.y)).toBe(2);
     expect(dotAt(dots, -50, -50)).toBe(-1);

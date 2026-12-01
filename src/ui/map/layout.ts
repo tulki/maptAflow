@@ -33,18 +33,18 @@ export interface LayoutSizes {
 
 /** The values of tokens.css (theme.test.ts keeps them equal). */
 export const SIZE: LayoutSizes = {
-  goalW: 248,
-  goalH: 104,
-  resultW: 212,
-  resultH: 46,
-  stepW: 192,
-  stepH: 36,
+  goalW: 220,
+  goalH: 132,
+  resultW: 236,
+  resultH: 44,
+  stepW: 224,
+  stepH: 38,
   folderH: 28,
-  colGap: 56,
-  rowGap: 16,
-  orbit: 30,
-  label: 22,
-  caption: 16,
+  colGap: 64,
+  rowGap: 18,
+  orbit: 34,
+  label: 0,
+  caption: 0,
 };
 
 /** Width and height of a node by its type. */

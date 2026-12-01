@@ -10,7 +10,7 @@ import {
   untrack,
 } from 'solid-js';
 import { Portal } from 'solid-js/web';
-import type { Id, MaptaEvent, Node } from '../../core/model';
+import type { Id, MaptaEvent } from '../../core/model';
 import { canMove } from '../../core/rules';
 import { nextStep } from '../../core/todo';
 import { weekdayOf } from '../../core/time';
@@ -110,17 +110,8 @@ export function MapView(props: {
     const l = layout();
     const indexes = { toward: towardIndex(s), photos: photoIndex(s) };
     const orbits = new Map<string, OrbitDay[]>();
-    const captions = new Map<string, string>();
     for (const item of l.items) {
-      if (!item.id) continue;
-      if (item.orbit) orbits.set(item.key, orbitFor(s, item.id, date, indexes));
-      if (item.caption) {
-        const kids = (l.kids.get(item.key) ?? [])
-          .map((k) => s.byId[k])
-          .filter((n): n is Node => !!n && (n.type === 'task' || n.type === 'leading'));
-        const done = kids.filter((n) => n.type !== 'link' && n.status === 'done').length;
-        captions.set(item.key, strings.map.insideOf(done, kids.length));
-      }
+      if (item.id && item.orbit) orbits.set(item.key, orbitFor(s, item.id, date, indexes));
     }
     return {
       layout: l,
@@ -128,7 +119,6 @@ export function MapView(props: {
       today: date,
       next: next(),
       orbits,
-      captions,
       badge: goalBadge(s, props.goalId, app.store.progress(props.goalId)),
     };
   });
@@ -209,6 +199,16 @@ export function MapView(props: {
   onMount(() => {
     let alive = true;
     void (async () => {
+      // Pixi draws words on a canvas: the faces must be loaded before the first frame.
+      await Promise.all(
+        [
+          `${metrics.fwItem} ${metrics.fsCounter}px ${theme.fonts.count}`,
+          `${metrics.fwRegular} ${metrics.fsStep}px ${theme.fonts.text}`,
+          `${metrics.fwStrong} ${metrics.fsStep}px ${theme.fonts.text}`,
+          `${metrics.fwRegular} ${metrics.fsMeta}px ${theme.fonts.mono}`,
+          `${metrics.fwItem} ${metrics.fsMeta}px ${theme.fonts.mono}`,
+        ].map((font) => document.fonts?.load(font).catch(() => [])),
+      );
       await document.fonts?.ready;
       const created = await MapScene.create(host, theme);
       if (!alive) {
@@ -228,7 +228,7 @@ export function MapView(props: {
               v.w,
               v.h,
               props.touch ? 24 : 56,
-              props.touch ? 0.7 : 0.9,
+              props.touch ? metrics.openScalePhone : metrics.openScale,
             )
           : fit(padded(l.bounds), v.w, v.h),
       );
@@ -722,9 +722,7 @@ export function MapView(props: {
     const oy = (H - (b.h + 40) * k) / 2 - (b.y - 40) * k;
     const p = palette;
     for (const it of l.items) {
-      ctx.fillStyle = hex(
-        it.kind === 'goal' ? p.ink : it.kind === 'done' ? p.doneSoft : p.control2,
-      );
+      ctx.fillStyle = hex(it.kind === 'goal' ? p.ink : it.kind === 'done' ? p.stack2 : p.curve);
       ctx.fillRect(ox + it.x * k, oy + it.y * k, Math.max(2, it.w * k), Math.max(2, it.h * k));
     }
     miniMap = { k, ox, oy };

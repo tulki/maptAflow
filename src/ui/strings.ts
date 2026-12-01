@@ -141,6 +141,7 @@ export const strings = {
   /** What a goal shows by its title (ui/goal/badge.ts). Nothing for an open binary goal. */
   badge: {
     of: (points: number, target: number) => `${points} из ${target}`,
+    ofTarget: (target: number) => `из ${target}`,
     closed: { done: 'Пройдено', failed: 'Не вышло', dropped: 'Отпущена' } satisfies Record<
       ClosedStatus,
       string
@@ -165,7 +166,7 @@ export const strings = {
     subtitle: (why: string | undefined, criterion: string) =>
       [why ? `«${why}»` : '', criterion].filter(Boolean).join(' · '),
     counter: (points: number) => `${points}`,
-    of: (target: number) => ` / ${target}`,
+    of: (target: number) => `из ${target}`,
     reopen: 'Открыть снова',
     next: 'Дальше:',
     noNext: 'Открытых шагов нет.',
@@ -318,7 +319,7 @@ export const strings = {
     goalsLabel: 'Цели',
     progressLabel: (title: string, points: number, target: number) =>
       `${title}: ${points} из ${target}`,
-    empty: 'На сегодня пока пусто.',
+    empty: 'На сегодня ничего — и это нормально.',
     noGoals: 'Целей пока нет.',
     newGoal: 'Новая цель',
     add: 'Добавить на сегодня',
@@ -414,6 +415,22 @@ export const strings = {
     close: 'Закрыть шторку',
   },
 
+  /** The node's mono line and glyph words (ui/goal/look.ts, docs/design/v3). */
+  look: {
+    next: 'далее',
+    counts: (weight: number) => `+${weight} к цели`,
+    steps: (done: number, total: number) =>
+      `${done} из ${total} ${plural(total, 'шага', 'шагов', 'шагов')}`,
+    failed: (reason: string) => `не получилось · ${reason}`,
+    dropped: (reason: string) => `передумал · ${reason}`,
+    days: ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'],
+    /** For screen readers, next to a glyph that is only a picture. */
+    status: { done: 'сделано', failed: 'не получилось', dropped: 'передумал' } satisfies Record<
+      ClosedStatus,
+      string
+    >,
+  },
+
   /** «Карта» (docs/design/v2 §5). */
   map: {
     label: (goal: string) => `Карта цели «${goal}». Стрелки — ходить, Enter — новый пункт рядом.`,
@@ -422,7 +439,6 @@ export const strings = {
     next: 'дальше',
     addStep: '+ шаг',
     addKey: 'Enter',
-    insideOf: (done: number, total: number) => `${done} из ${total} внутри`,
     done: (n: number) => `Сделано · ${n}`,
     zoomOut: 'Отдалить',
     zoomIn: 'Приблизить',
