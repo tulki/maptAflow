@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as cmd from '../core/commands';
+import { markId } from '../core/ids';
+import * as reduce from '../core/reduce';
 import { World } from '../core/test-utils';
 import { EXPORT_LABELS_RU, exportMarkdown, parseFrontMatter, writeFrontMatter } from './markdown';
 
@@ -38,87 +40,151 @@ describe('front matter', () => {
 
 function books() {
   const w = new World();
-  const g = w.goal('Прочитать 100 книг', 100, '100 книг прочитаны до конца');
-  w.run((c) => cmd.editGoal(c, g, { why: 'Своя библиотека' }));
-  const classics = w.add(g, 'note', 'Классика');
-  const war = w.add(classics, 'leading', 'Война и мир');
+  const g = w.goal('Прочитать 100 книг', 100, '100 книг дочитаны до конца');
+  w.run((c) =>
+    cmd.editGoal(c, g, { why: 'своя библиотека — и помнить, что из каждой книги вынес' }),
+  );
+  const war = w.add(g, 'leading', 'Война и мир');
   const vol1 = w.add(war, 'task', 'Том 1');
-  w.add(war, 'task', 'Том 2');
+  const vol2 = w.add(war, 'task', 'Том 2');
+  w.run((c) => cmd.close(c, vol1, 'done'));
+  w.run((c) => cmd.setDue(c, vol2, '2026-12-10'));
   const pages = w.add(g, 'repeat', '10 страниц в день');
   w.run((c) => cmd.setRepeat(c, pages, 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR'));
-  w.run((c) => cmd.markDone(c, pages, { date: '2026-11-29' }));
-  w.run((c) => cmd.markDone(c, pages));
+  for (const date of ['2026-10-30', '2026-11-01', '2026-11-29', '2026-11-30']) {
+    w.run((c) => cmd.markDone(c, pages, { date }));
+  }
+  for (const title of ['Сапиенс', 'Мастер и Маргарита']) {
+    const book = w.add(g, 'leading', title);
+    w.add(book, 'task', 'Глава 1');
+    w.run((c) => cmd.close(c, book, 'done'));
+  }
+  const ulysses = w.add(g, 'leading', 'Улисс');
+  w.run((c) => cmd.close(c, ulysses, 'failed', 'не моё сейчас, вернусь после Одиссеи'));
   const morning = w.add(g, 'task', 'Читать по утрам');
   w.add(morning, 'task', 'Будильник на 6:00');
-  w.run((c) => cmd.close(c, morning, 'dropped', 'Не высыпаюсь'));
-  const due = w.add(g, 'task', 'Купить полку');
-  w.run((c) => cmd.setDue(c, due, '2026-12-05'));
-  w.run((c) => cmd.editNotes(c, due, 'икея\nили на заказ'));
-  w.run((c) => cmd.close(c, vol1, 'done'));
+  w.run((c) => cmd.close(c, morning, 'dropped', 'не высыпаюсь, перенёс на вечер'));
   const hidden = w.add(g, 'task', 'Скрытая');
   w.run((c) => cmd.remove(c, hidden));
+  w.run((c) =>
+    cmd.createDoc(c, war, {
+      kind: 'guide',
+      title: 'Как я читаю большие романы',
+      body: 'Сначала карта героев.\n\nПотом по главе в день.',
+    }),
+  );
+  w.run((c) => cmd.createDoc(c, g, { kind: 'reference', body: 'x'.repeat(600) }));
+  const entry = w.snapshot.marks[markId(pages, '2026-11-30')]!.entries[0]!.id;
+  w.run((c) =>
+    cmd.attachPhoto(c, markId(pages, '2026-11-30'), entry, {
+      media_type: 'image/jpeg',
+      size: 1,
+      sha256: 'a'.repeat(64),
+      extension: 'jpg',
+    }),
+  );
   return { w, g, war, pages };
 }
 
-describe('exportMarkdown (TZ §4.4)', () => {
+describe('exportMarkdown (TZ §4.4, sample of the concept)', () => {
   it('exports a whole goal for an AI', () => {
     const { w, g } = books();
     expect(exportMarkdown(w.snapshot, g, { today: '2026-11-30' })).toBe(
       [
         '# Цель: Прочитать 100 книг',
+        'Критерий: 100 книг дочитаны до конца',
+        'Прогресс: 2/100 · создана 2026-11-30',
+        'Зачем: своя библиотека — и помнить, что из каждой книги вынес',
         '',
-        '- Критерий: 100 книг прочитаны до конца',
-        '- Зачем: Своя библиотека',
-        '- Счётчик: 0 / 100',
-        '- Выгружено: 2026-11-30',
+        EXPORT_LABELS_RU.legend,
         '',
-        '(n1 — цель)',
+        '## Дерево',
+        '- [ ] [n2] Война и мир (вед. +1)',
+        '  - [x] [n3] Том 1',
+        '  - [ ] [n4] Том 2 — срок 2026-12-10',
+        '- [ ] [n5] 10 страниц в день (повтор: пн–пт; отмечено 3 дня за последние 30)',
+        '- [x] Сделано ведущих: 2 — Сапиенс, Мастер и Маргарита',
         '',
-        '## Ведущие ветки',
+        '## Уже пробовали и не сработало',
+        '- [!] [n6] Улисс — не получилось: «не моё сейчас, вернусь после Одиссеи»',
+        '- [-] [n7] Читать по утрам — гипотеза закрыта: «не высыпаюсь, перенёс на вечер»',
         '',
-        '- n2 · Классика · папка',
-        '  - n3 · Война и мир · ведущая, вес 1',
-        '    - n4 · Том 1 · шаг, отметок: 1, последняя 2026-11-30 · сделано',
-        '    - n5 · Том 2 · шаг',
+        '## Документы',
+        '- d1 (инструкция) к n2: «Как я читаю большие романы»',
+        '  > Сначала карта героев.',
+        '  >',
+        '  > Потом по главе в день.',
+        '- d2 (справка) к n1: «без названия»',
+        '- Фото: 1 (не прикладываются)',
         '',
-        '## Остальные ветки',
-        '',
-        '- n6 · 10 страниц в день · повторяемое, пн, вт, ср, чт, пт, отметок: 2, последняя 2026-11-30',
-        '- n9 · Купить полку · шаг, срок 2026-12-05',
-        '  > икея или на заказ',
-        '',
-        '## Закрытые гипотезы и провалы',
-        '',
-        '- n7 · Читать по утрам · шаг · гипотеза закрыта: «Не высыпаюсь»',
-        '',
-        '## Как ответить',
-        '',
-        ...EXPORT_LABELS_RU.answerRules,
+        '---',
+        'Предлагай новые ветки строками вида:',
+        '[new] под nX: название',
+        'Не предлагай то, что уже есть в «Уже пробовали и не сработало».',
         '',
       ].join('\n'),
     );
   });
 
-  it('exports a branch with breadcrumbs and short IDs starting at it', () => {
+  it('exports a branch: breadcrumbs first, the branch is n1', () => {
     const { w, war } = books();
     const text = exportMarkdown(w.snapshot, war, { today: '2026-11-30' });
-    expect(text).toContain('## Ветка: n1 · Война и мир · ведущая, вес 1');
-    expect(text).toContain('Путь: Прочитать 100 книг › Классика › Война и мир');
-    expect(text).toContain('- n2 · Том 1 · шаг, отметок: 1, последняя 2026-11-30 · сделано');
-    expect(text).toContain('## Ведущие ветки\n\n_пока пусто_');
+    const lines = text.split('\n');
+    expect(lines[0]).toBe('# Цель: Прочитать 100 книг → Война и мир');
+    expect(text).toContain(
+      '## Дерево\n- [ ] [n1] Война и мир (вед. +1)\n  - [x] [n2] Том 1\n  - [ ] [n3] Том 2 — срок 2026-12-10\n',
+    );
+    expect(text).toContain('- d1 (инструкция) к n1: «Как я читаю большие романы»');
+    expect(text).not.toContain('## Уже пробовали');
+    expect(text).not.toContain('Фото');
   });
 
-  it('shows a closed goal, a daily schedule and loose nodes', () => {
+  it('shows a closed goal, schedules and plural forms', () => {
     const w = new World();
     const g = w.goal('Марафон', 1);
-    const r = w.add(g, 'repeat', 'Бег');
-    w.run((c) => cmd.setRepeat(c, r, 'FREQ=DAILY'));
-    const failed = w.add(g, 'task', 'Без причины в данных');
-    w.run((c) => cmd.close(c, failed, 'failed', 'x'));
+    const daily = w.add(g, 'repeat', 'Бег');
+    w.run((c) => cmd.setRepeat(c, daily, 'FREQ=DAILY'));
+    w.run((c) => cmd.markDone(c, daily));
+    const some = w.add(g, 'repeat', 'Зал');
+    w.run((c) => cmd.setRepeat(c, some, 'FREQ=WEEKLY;BYDAY=MO,WE,SA,SU'));
+    w.add(g, 'repeat', 'Растяжка');
     w.run((c) => cmd.close(c, g, 'failed', 'травма'));
     const text = exportMarkdown(w.snapshot, g, { today: '2026-11-30' });
-    expect(text).toContain('- не получилось\n');
-    expect(text).toContain('Бег · повторяемое, каждый день');
+    expect(text).toContain('Прогресс: 0/1 · создана 2026-11-30 · не получилось');
+    expect(text).toContain('Бег (повтор: каждый день; отмечено 1 день за последние 30)');
+    expect(text).toContain('Зал (повтор: пн, ср, сб, вс; отмечено 0 дней за последние 30)');
+    expect(text).toContain('Растяжка (повтор; отмечено 0 дней за последние 30)');
     expect(() => exportMarkdown(w.snapshot, 'nope', { today: '2026-11-30' })).toThrow();
+  });
+
+  it('exports a loose node without goal lines', () => {
+    const { snapshotFrom } = reduce;
+    const s = snapshotFrom({
+      nodes: [
+        {
+          id: 'x',
+          parent: null,
+          type: 'note',
+          title: 'Мысли',
+          status: 'active',
+          order: 'a0',
+          created_at: 'c',
+          updated_at: 'u',
+        },
+        {
+          id: 'l',
+          parent: 'x',
+          type: 'link',
+          ref: 'gone',
+          title: 'Ссылка',
+          order: 'a0',
+          created_at: 'c',
+          updated_at: 'u',
+        },
+      ],
+    });
+    const text = exportMarkdown(s, 'x', { today: '2026-11-30' });
+    expect(text.split('\n')[0]).toBe('# Мысли');
+    expect(text).toContain('- [ ] [n1] Мысли\n  - [ ] [n2] Ссылка (ссылка)');
   });
 });

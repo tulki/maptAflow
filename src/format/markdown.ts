@@ -1,7 +1,8 @@
 /** Markdown: export for AI (TZ §4.4) and document files with front matter (SPEC 8.1). */
-import type { Id, LocalDate, Node, NodeType, Snapshot, Status } from '../core/model';
+import type { Id, LocalDate, Node, Snapshot, Status, Weekday } from '../core/model';
 import { progress } from '../core/progress';
 import { isDoneMark } from '../core/state';
+import { addDays, localDateOf } from '../core/time';
 import { parseRepeat } from '../core/todo';
 import { children, goalOf, pathTo } from '../core/tree';
 
@@ -66,205 +67,283 @@ export function writeFrontMatter(meta: Record<string, unknown>, body: string): s
 /** Words of the export. Russian by default; the UI may pass another language. */
 export interface ExportLabels {
   goal: string;
-  branch: string;
-  path: string;
   criterion: string;
+  progress: (points: number, target: number, created: LocalDate) => string;
   why: string;
-  progress: string;
-  exported: string;
-  leadingBranches: string;
-  otherBranches: string;
-  closed: string;
-  empty: string;
-  types: Record<Exclude<NodeType, 'goal'>, string>;
-  weight: string;
-  due: string;
+  legend: string;
+  tree: string;
+  /** Goal status after the progress line, for a closed goal. */
+  goalStatus: Record<Exclude<Status, 'active'>, string>;
+  leading: (weight: number) => string;
+  repeat: string;
   daily: string;
-  days: Record<string, string>;
-  marks: (count: number, last: LocalDate) => string;
-  statuses: Record<Exclude<Status, 'active'>, string>;
-  howToAnswer: string;
-  answerRules: string[];
+  days: Record<Weekday, string>;
+  marked: (days: number) => string;
+  link: string;
+  due: (date: LocalDate) => string;
+  doneLeading: (count: number, titles: string[]) => string;
+  tried: string;
+  closedAs: Record<'failed' | 'dropped', string>;
+  documents: string;
+  docKinds: Record<string, string>;
+  untitled: string;
+  photos: (count: number) => string;
+  answer: string[];
 }
 
 export const EXPORT_LABELS_RU: ExportLabels = {
   goal: 'Цель',
-  branch: 'Ветка',
-  path: 'Путь',
   criterion: 'Критерий',
+  progress: (points, target, created) => `Прогресс: ${points}/${target} · создана ${created}`,
   why: 'Зачем',
-  progress: 'Счётчик',
-  exported: 'Выгружено',
-  leadingBranches: 'Ведущие ветки',
-  otherBranches: 'Остальные ветки',
-  closed: 'Закрытые гипотезы и провалы',
-  empty: 'пока пусто',
-  types: {
-    note: 'папка',
-    task: 'шаг',
-    repeat: 'повторяемое',
-    leading: 'ведущая',
-    link: 'ссылка',
-  },
-  weight: 'вес',
-  due: 'срок',
+  legend:
+    'Обозначения: [x] сделано, [ ] открыто, [!] не получилось, [-] гипотеза закрыта, ' +
+    '(вед. +N) — ведущая, засчитывается в цель с весом N, (повтор) — повторяемая.',
+  tree: 'Дерево',
+  goalStatus: { done: 'достигнута', failed: 'не получилось', dropped: 'гипотеза закрыта' },
+  leading: (weight) => `вед. +${weight}`,
+  repeat: 'повтор',
   daily: 'каждый день',
   days: { MO: 'пн', TU: 'вт', WE: 'ср', TH: 'чт', FR: 'пт', SA: 'сб', SU: 'вс' },
-  marks: (count, last) => `отметок: ${count}, последняя ${last}`,
-  statuses: { done: 'сделано', failed: 'не получилось', dropped: 'гипотеза закрыта' },
-  howToAnswer: 'Как ответить',
-  answerRules: [
-    'Предлагай новые ноды, каждую отдельной строкой:',
-    '`[new] под nX: название — тип`',
-    'где `nX` — ID из списка выше, а тип — шаг, ведущая, повторяемое или папка.',
-    'Не меняй и не удаляй существующие ноды.',
+  marked: (days) => `отмечено ${days} ${plural(days, 'день', 'дня', 'дней')} за последние 30`,
+  link: 'ссылка',
+  due: (date) => `срок ${date}`,
+  doneLeading: (count, titles) => `Сделано ведущих: ${count} — ${titles.join(', ')}`,
+  tried: 'Уже пробовали и не сработало',
+  closedAs: { failed: 'не получилось', dropped: 'гипотеза закрыта' },
+  documents: 'Документы',
+  docKinds: { reference: 'справка', guide: 'инструкция', brief: 'бриф' },
+  untitled: 'без названия',
+  photos: (count) => `Фото: ${count} (не прикладываются)`,
+  answer: [
+    'Предлагай новые ветки строками вида:',
+    '[new] под nX: название',
+    'Не предлагай то, что уже есть в «Уже пробовали и не сработало».',
   ],
 };
 
+/** Russian plural form: 1 день, 2 дня, 5 дней. */
+function plural(n: number, one: string, few: string, many: string): string {
+  const tens = n % 100;
+  const units = n % 10;
+  if (tens >= 11 && tens <= 14) return many;
+  if (units === 1) return one;
+  if (units >= 2 && units <= 4) return few;
+  return many;
+}
+
 export interface ExportOptions {
-  /** Date the export is made, shown in the header. */
+  /** Date the export is made; "the last 30 days" end on it. */
   today: LocalDate;
   labels?: ExportLabels;
 }
 
+/** Documents longer than this are listed by title only. */
+const FULL_TEXT_LIMIT = 500;
+const WEEK: readonly Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+
+const MARKERS: Record<Status, string> = {
+  active: '[ ]',
+  done: '[x]',
+  failed: '[!]',
+  dropped: '[-]',
+};
+
 interface ExportContext {
   snapshot: Snapshot;
   labels: ExportLabels;
+  today: LocalDate;
+  /** Short IDs of the nodes shown, in traversal order. */
   shortIds: Map<Id, string>;
+  tried: Node[];
 }
 
-/** Visible children of a node. */
-function visibleChildren(snapshot: Snapshot, id: Id): Node[] {
-  return children(snapshot, id).filter((n) => !n.removed);
+const visibleChildren = (snapshot: Snapshot, id: Id) =>
+  children(snapshot, id).filter((n) => !n.removed);
+
+const statusOf = (node: Node): Status => (node.type === 'link' ? 'active' : node.status);
+const isTried = (node: Node) => statusOf(node) === 'failed' || statusOf(node) === 'dropped';
+const isDoneLeading = (node: Node) => node.type === 'leading' && node.status === 'done';
+
+/** `пн–пт` for a run of three or more days, `пн, ср, пт` otherwise. */
+function scheduleText(rule: string | undefined, labels: ExportLabels): string | undefined {
+  const parsed = rule ? parseRepeat(rule) : null;
+  if (!parsed) return rule;
+  if (parsed.freq === 'DAILY') return labels.daily;
+  const indexes = WEEK.map((d, i) => (parsed.days.includes(d) ? i : -1)).filter((i) => i >= 0);
+  const parts: string[] = [];
+  for (let i = 0; i < indexes.length;) {
+    let j = i;
+    while (j + 1 < indexes.length && indexes[j + 1] === (indexes[j] as number) + 1) j++;
+    const from = labels.days[WEEK[indexes[i] as number] as Weekday];
+    const to = labels.days[WEEK[indexes[j] as number] as Weekday];
+    if (j - i >= 2) parts.push(`${from}–${to}`);
+    else
+      for (let k = i; k <= j; k++) parts.push(labels.days[WEEK[indexes[k] as number] as Weekday]);
+    i = j + 1;
+  }
+  return parts.join(', ');
 }
 
-const isClosed = (node: Node) => node.type !== 'link' && node.status !== 'active';
-const isFailedOrDropped = (node: Node) =>
-  node.type !== 'link' && (node.status === 'failed' || node.status === 'dropped');
+/** Days with a done mark on the node within the 30 days ending `today`. */
+function markedDays(ctx: ExportContext, node: Node): number {
+  const from = addDays(ctx.today, -29);
+  return (ctx.snapshot.marksByNode[node.id] ?? [])
+    .map((id) => ctx.snapshot.marks[id])
+    .filter((m) => m && !m.removed && isDoneMark(m) && m.date >= from && m.date <= ctx.today)
+    .length;
+}
 
-/** Short IDs `n1…` in depth-first order of visible nodes, starting at the root of the export. */
-function assignShortIds(snapshot: Snapshot, rootId: Id): Map<Id, string> {
-  const ids = new Map<Id, string>();
+/** `Title (вед. +1) — срок …` without marker and ID. */
+function nodeText(ctx: ExportContext, node: Node): string {
+  const { labels } = ctx;
+  let text = node.title;
+  if (node.type === 'leading') text += ` (${labels.leading(node.weight ?? 1)})`;
+  if (node.type === 'repeat') {
+    const schedule = scheduleText(node.repeat, labels);
+    const head = schedule ? `${labels.repeat}: ${schedule}` : labels.repeat;
+    text += ` (${head}; ${labels.marked(markedDays(ctx, node))})`;
+  }
+  if (node.type === 'link') text += ` (${labels.link})`;
+  if (node.type === 'task' && node.due) text += ` — ${labels.due(node.due)}`;
+  return text;
+}
+
+function shortId(ctx: ExportContext, node: Node): string {
+  const existing = ctx.shortIds.get(node.id);
+  if (existing) return existing;
+  const id = `n${ctx.shortIds.size + 1}`;
+  ctx.shortIds.set(node.id, id);
+  return id;
+}
+
+/** Tree lines of the children of `parentId`; done leading collapse into one line. */
+function childLines(ctx: ExportContext, parentId: Id, depth: number): string[] {
+  const indent = '  '.repeat(depth);
+  const lines: string[] = [];
+  const doneLeading: Node[] = [];
+  for (const child of visibleChildren(ctx.snapshot, parentId)) {
+    if (isDoneLeading(child)) {
+      doneLeading.push(child);
+      continue;
+    }
+    if (isTried(child)) {
+      // Listed apart with its reason; its branch is not shown.
+      shortId(ctx, child);
+      ctx.tried.push(child);
+      continue;
+    }
+    lines.push(
+      `${indent}- ${MARKERS[statusOf(child)]} [${shortId(ctx, child)}] ${nodeText(ctx, child)}`,
+    );
+    lines.push(...childLines(ctx, child.id, depth + 1));
+  }
+  if (doneLeading.length > 0) {
+    const titles = doneLeading.map((n) => n.title);
+    lines.push(`${indent}- [x] ${ctx.labels.doneLeading(doneLeading.length, titles)}`);
+  }
+  return lines;
+}
+
+/** Visible nodes of the exported branch, root included. */
+function scope(snapshot: Snapshot, rootId: Id): Set<Id> {
+  const ids = new Set<Id>([rootId]);
   const visit = (id: Id) => {
-    ids.set(id, `n${ids.size + 1}`);
-    for (const child of visibleChildren(snapshot, id)) if (!ids.has(child.id)) visit(child.id);
+    for (const child of visibleChildren(snapshot, id)) {
+      if (ids.has(child.id)) continue;
+      ids.add(child.id);
+      visit(child.id);
+    }
   };
   visit(rootId);
   return ids;
 }
 
-function scheduleText(rule: string | undefined, labels: ExportLabels): string | undefined {
-  if (!rule) return undefined;
-  const parsed = parseRepeat(rule);
-  if (!parsed) return rule;
-  if (parsed.freq === 'DAILY') return labels.daily;
-  return parsed.days.map((d) => labels.days[d] ?? d).join(', ');
-}
-
-function marksText(ctx: ExportContext, node: Node): string | undefined {
-  const done = (ctx.snapshot.marksByNode[node.id] ?? [])
-    .map((id) => ctx.snapshot.marks[id])
-    .filter((m) => m !== undefined && !m.removed && isDoneMark(m))
-    .map((m) => m!.date)
-    .sort();
-  const last = done[done.length - 1];
-  return last ? ctx.labels.marks(done.length, last) : undefined;
-}
-
-/** `n3 · Title · type, details · status`. */
-function describe(ctx: ExportContext, node: Node): string {
-  const { labels } = ctx;
-  const parts: string[] = [ctx.shortIds.get(node.id) ?? '?', node.title];
-  if (node.type !== 'goal') {
-    const details = [labels.types[node.type]];
-    if (node.type === 'leading') details.push(`${labels.weight} ${node.weight ?? 1}`);
-    if (node.type === 'repeat') {
-      const schedule = scheduleText(node.repeat, labels);
-      if (schedule) details.push(schedule);
+function documentLines(ctx: ExportContext, inScope: Set<Id>): string[] {
+  const { snapshot, labels } = ctx;
+  const lines: string[] = [];
+  const docs = Object.values(snapshot.docs)
+    .filter((d) => inScope.has(d.node))
+    .sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0));
+  docs.forEach((doc, index) => {
+    const kind = labels.docKinds[doc.kind] ?? doc.kind;
+    const owner = snapshot.byId[doc.node];
+    const target = ctx.shortIds.get(doc.node) ?? `«${owner?.title ?? doc.node}»`;
+    lines.push(`- d${index + 1} (${kind}) к ${target}: «${doc.title ?? labels.untitled}»`);
+    const body = (snapshot.texts[doc.hash] ?? '').trim();
+    if (body !== '' && body.length < FULL_TEXT_LIMIT) {
+      for (const line of body.split('\n')) lines.push(line === '' ? '  >' : `  > ${line}`);
     }
-    if (node.type === 'task' && node.due) details.push(`${labels.due} ${node.due}`);
-    const marks = marksText(ctx, node);
-    if (marks) details.push(marks);
-    parts.push(details.join(', '));
-  }
-  if (isClosed(node) && node.type !== 'link') parts.push(labels.statuses[node.status as 'done']);
-  return parts.join(' · ');
-}
-
-/** Tree lines of `node` and its open-path descendants; failed/dropped branches are collected apart. */
-function branchLines(ctx: ExportContext, node: Node, depth: number, closed: Node[]): string[] {
-  if (isFailedOrDropped(node)) {
-    closed.push(node);
-    return [];
-  }
-  const lines = [`${'  '.repeat(depth)}- ${describe(ctx, node)}`];
-  if (node.notes) lines.push(`${'  '.repeat(depth + 1)}> ${node.notes.replace(/\n/g, ' ')}`);
-  for (const child of visibleChildren(ctx.snapshot, node.id)) {
-    lines.push(...branchLines(ctx, child, depth + 1, closed));
-  }
+  });
+  const photos = Object.values(snapshot.attachments).filter((a) => {
+    if (a.removed || !a.media_type.startsWith('image/')) return false;
+    if ('node' in a.owner) return inScope.has(a.owner.node);
+    const mark = snapshot.marks[a.owner.mark];
+    return mark !== undefined && !mark.removed && inScope.has(mark.node);
+  }).length;
+  if (photos > 0) lines.push(`- ${labels.photos(photos)}`);
   return lines;
 }
 
-function containsLeading(snapshot: Snapshot, node: Node): boolean {
-  if (node.type === 'leading') return true;
-  return visibleChildren(snapshot, node.id).some((c) => containsLeading(snapshot, c));
-}
-
 /**
- * Goal or branch as Markdown for an AI: criterion and progress on top,
- * leading and other branches separately, closed hypotheses with reasons,
- * short IDs `n1…`, breadcrumbs for a sub-tree, and the `[new] под nX: …`
- * instruction for answers. Hidden nodes are left out.
+ * Goal or branch as Markdown for an AI (TZ §4.4): criterion and progress on
+ * top, a legend, the tree with markers and short IDs `n1…` in traversal
+ * order, done leading of one parent folded into one line, failed and dropped
+ * branches apart with their reasons, documents, and the `[new] под nX`
+ * instruction. Hidden nodes are left out. A branch starts with breadcrumbs.
  */
 export function exportMarkdown(snapshot: Snapshot, nodeId: Id, options: ExportOptions): string {
   const labels = options.labels ?? EXPORT_LABELS_RU;
   const root = snapshot.byId[nodeId];
   if (!root) throw new Error(`No node ${nodeId}`);
-  const ctx: ExportContext = { snapshot, labels, shortIds: assignShortIds(snapshot, nodeId) };
+  const ctx: ExportContext = {
+    snapshot,
+    labels,
+    today: options.today,
+    shortIds: new Map(),
+    tried: [],
+  };
   const goal = goalOf(snapshot, nodeId);
+  const isGoal = goal?.id === root.id;
   const out: string[] = [];
 
+  // Header: the goal, or breadcrumbs to the branch.
+  const crumbs = pathTo(snapshot, nodeId).map((n) => n.title);
+  out.push(`# ${goal ? `${labels.goal}: ` : ''}${crumbs.join(' → ')}`);
   if (goal) {
-    out.push(`# ${labels.goal}: ${goal.title}`, '');
-    out.push(`- ${labels.criterion}: ${goal.criterion}`);
-    if (goal.why) out.push(`- ${labels.why}: ${goal.why}`);
-    out.push(`- ${labels.progress}: ${progress(snapshot, goal.id)} / ${goal.target}`);
-    if (goal.status !== 'active') out.push(`- ${labels.statuses[goal.status]}`);
+    let progressLine = labels.progress(
+      progress(snapshot, goal.id),
+      goal.target,
+      localDateOf(goal.created_at),
+    );
+    if (goal.status !== 'active') progressLine += ` · ${labels.goalStatus[goal.status]}`;
+    out.push(`${labels.criterion}: ${goal.criterion}`, progressLine);
+    if (goal.why) out.push(`${labels.why}: ${goal.why}`);
+  }
+  out.push('', labels.legend, '', `## ${labels.tree}`);
+
+  if (isGoal) {
+    ctx.shortIds.set(root.id, 'n1');
+    out.push(...childLines(ctx, root.id, 0));
   } else {
-    out.push(`# ${root.title}`);
-  }
-  out.push(`- ${labels.exported}: ${options.today}`, '');
-
-  if (root.id !== goal?.id) {
-    const crumbs = pathTo(snapshot, nodeId).map((n) => n.title);
-    out.push(`## ${labels.branch}: ${describe(ctx, root)}`, '');
-    out.push(`${labels.path}: ${crumbs.join(' › ')}`, '');
-    if (root.notes) out.push(`> ${root.notes.replace(/\n/g, ' ')}`, '');
-  } else {
-    out.push(`(${ctx.shortIds.get(root.id)} — ${labels.goal.toLowerCase()})`, '');
+    out.push(`- ${MARKERS[statusOf(root)]} [${shortId(ctx, root)}] ${nodeText(ctx, root)}`);
+    out.push(...childLines(ctx, root.id, 1));
   }
 
-  const closed: Node[] = [];
-  const top = visibleChildren(snapshot, nodeId);
-  const leading = top.filter((n) => containsLeading(snapshot, n));
-  const other = top.filter((n) => !containsLeading(snapshot, n));
-  for (const [title, nodes] of [
-    [labels.leadingBranches, leading],
-    [labels.otherBranches, other],
-  ] as const) {
-    const lines = nodes.flatMap((n) => branchLines(ctx, n, 0, closed));
-    out.push(`## ${title}`, '', ...(lines.length > 0 ? lines : [`_${labels.empty}_`]), '');
-  }
-
-  if (closed.length > 0) {
-    out.push(`## ${labels.closed}`, '');
-    for (const node of closed) {
+  if (ctx.tried.length > 0) {
+    out.push('', `## ${labels.tried}`);
+    for (const node of ctx.tried) {
+      const status = statusOf(node) as 'failed' | 'dropped';
       const reason = node.type !== 'link' && node.reason ? `: «${node.reason}»` : '';
-      out.push(`- ${describe(ctx, node)}${reason}`);
+      out.push(
+        `- ${MARKERS[status]} [${shortId(ctx, node)}] ${node.title} — ${labels.closedAs[status]}${reason}`,
+      );
     }
-    out.push('');
   }
 
-  out.push(`## ${labels.howToAnswer}`, '', ...labels.answerRules, '');
+  const docs = documentLines(ctx, scope(snapshot, nodeId));
+  if (docs.length > 0) out.push('', `## ${labels.documents}`, ...docs);
+
+  out.push('', '---', ...labels.answer, '');
   return out.join('\n');
 }
