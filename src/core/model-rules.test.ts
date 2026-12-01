@@ -314,9 +314,36 @@ describe('C — closing', () => {
     });
     w.run((c) => cmd.move(c, r, top));
     expect(effectiveState(w.snapshot, r)).toBe('active');
-    // Not offered for direct children of a goal.
+  });
+
+  it('C2: open descendants of a closed direct child of the goal can move up into the goal', () => {
+    const w = new World();
+    const g = w.goal();
+    const top = w.add(g, 'note', 'Чтение');
+    const r = w.add(top, 'repeat', '10 страниц');
     w.run((c) => cmd.close(c, top, 'dropped', 'другое'));
-    expect(w.consequences[0]).toMatchObject({ kind: 'closedAlong', canMoveUp: false });
+    expect(w.consequences).toContainEqual({
+      kind: 'closedAlong',
+      node: top,
+      open: [r],
+      canMoveUp: true,
+    });
+    w.run((c) => cmd.move(c, r, g));
+    expect(w.node(r).parent).toBe(g);
+    expect(effectiveState(w.snapshot, r)).toBe('active');
+  });
+
+  it('C2: closing the goal itself offers no "Move up"', () => {
+    const w = new World();
+    const g = w.goal('Марафон', 1);
+    const t = w.add(g, 'task', 'Записаться');
+    w.run((c) => cmd.close(c, g, 'dropped', 'отпускаю'));
+    expect(w.consequences).toContainEqual({
+      kind: 'closedAlong',
+      node: g,
+      open: [t],
+      canMoveUp: false,
+    });
   });
 
   it('C3: open leading inside do not block closing, with a warning', () => {

@@ -59,7 +59,10 @@ export type Consequence =
    * ("Снова открыты: …") for all of them.
    */
   | { kind: 'reopened'; nodes: Id[] }
-  /** After closing: open descendants now closed with it (C2). `canMoveUp` is false for direct children of a goal. */
+  /**
+   * After closing: open descendants now closed with it (C2). "Поднять выше" moves them
+   * to the parent of the closed node, so `canMoveUp` is false only for a goal (no parent).
+   */
   | { kind: 'closedAlong'; node: Id; open: Id[]; canMoveUp: boolean }
   /** Closed with open `leading` inside; they will not count (C3). */
   | { kind: 'leadingNotCounted'; node: Id; leading: Id[] };
@@ -431,12 +434,11 @@ export function close(
   }
 
   if (open.length > 0) {
-    const parent = node.parent === null ? undefined : ctx.snapshot.byId[node.parent];
     batch.consequences.push({
       kind: 'closedAlong',
       node: id,
       open,
-      canMoveUp: parent !== undefined && parent.type !== 'goal',
+      canMoveUp: node.parent !== null,
     });
   }
   if (leading.length > 0) batch.consequences.push({ kind: 'leadingNotCounted', node: id, leading });

@@ -89,7 +89,7 @@ describe('app commands', () => {
     const { g, folder, r } = await goalWithStep(app);
     ok(await app.commands.close(folder, 'dropped', 'не сейчас'));
     expect(app.notices.list()).toEqual([
-      expect.objectContaining({ kind: 'closedAlong', node: folder, open: [r], canMoveUp: false }),
+      expect.objectContaining({ kind: 'closedAlong', node: folder, open: [r], canMoveUp: true }),
     ]);
     ok(await app.commands.createNode({ parent: folder, type: 'task', title: 'Новый' }));
     expect(app.notices.list()[1]).toMatchObject({ kind: 'reopened', nodes: [folder] });
