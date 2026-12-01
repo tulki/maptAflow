@@ -72,3 +72,25 @@ export function viewRect(cam: Camera, viewW: number, viewH: number): Rect {
   const tl = toWorld(cam, 0, 0);
   return { x: tl.x, y: tl.y, w: viewW / cam.scale, h: viewH / cam.scale };
 }
+
+/**
+ * First view of a map: the whole tree if it is readable at `minScale`, else
+ * `minScale` with the root on the left, centred on it vertically.
+ */
+export function opening(
+  bounds: Rect,
+  root: Rect,
+  viewW: number,
+  viewH: number,
+  pad = 48,
+  minScale = 0.9,
+): Camera {
+  const whole = fit(bounds, viewW, viewH, pad);
+  if (whole.scale >= minScale) return whole;
+  const scale = Math.min(1, minScale);
+  return {
+    scale,
+    x: pad - root.x * scale,
+    y: viewH / 2 - (root.y + root.h / 2) * scale,
+  };
+}

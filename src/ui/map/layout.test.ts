@@ -63,6 +63,21 @@ describe('map layout', () => {
     expect(l.byKey.get(`add:${t.war}`)).toMatchObject({ kind: 'add', parent: t.war });
   });
 
+  it('never moves a node or its children when "+ шаг" appears under it', () => {
+    const t = books();
+    const before = layoutTree(t.w.snapshot, t.goal);
+    for (const under of [t.war, t.tom1, t.ch]) {
+      const after = layoutTree(t.w.snapshot, t.goal, { addUnder: under });
+      for (const key of [under, ...(before.kids.get(under) ?? [])]) {
+        expect(after.byKey.get(key)?.y).toBe(before.byKey.get(key)?.y);
+      }
+      const add = after.byKey.get(`add:${under}`)!;
+      const node = after.byKey.get(under)!;
+      expect(add.x).toBeGreaterThan(node.x);
+      for (const other of after.items) if (other !== add) expect(overlap(add, other)).toBe(false);
+    }
+  });
+
   it('centres a parent on its children and reports subtree boxes', () => {
     const t = books();
     const l = layoutTree(t.w.snapshot, t.goal);

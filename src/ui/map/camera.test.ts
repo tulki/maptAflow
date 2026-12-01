@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   between,
+  opening,
   clampScale,
   ensureVisible,
   fit,
@@ -43,6 +44,16 @@ describe('map camera', () => {
     expect(ensureVisible(cam, { x: 10, y: 10, w: 20, h: 20 }, 500, 500, 0)).toEqual(cam);
     expect(ensureVisible(cam, { x: 600, y: 10, w: 100, h: 20 }, 500, 500, 20).x).toBe(-220);
     expect(ensureVisible(cam, { x: 10, y: -50, w: 20, h: 20 }, 500, 500, 20).y).toBe(70);
+  });
+
+  it('opens with the whole tree when readable, else the root on the left', () => {
+    const root = { x: 0, y: 400, w: 200, h: 80 };
+    expect(opening({ x: 0, y: 0, w: 400, h: 300 }, root, 1000, 800)).toEqual(
+      fit({ x: 0, y: 0, w: 400, h: 300 }, 1000, 800),
+    );
+    const big = opening({ x: 0, y: 0, w: 3000, h: 900 }, root, 1000, 800, 40);
+    expect(big.scale).toBe(0.9);
+    expect(toScreen(big, 0, 440)).toEqual({ x: 40, y: 400 });
   });
 
   it('eases between two cameras', () => {

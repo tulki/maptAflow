@@ -142,7 +142,8 @@ export function layoutTree(snapshot: Snapshot, rootId: Id, options: LayoutOption
     seen.add(node.id);
     const isRoot = depth === 0;
     const kind: MapItemKind = isRoot && node.type === 'goal' ? 'goal' : 'node';
-    const orbit = node.type === 'leading' || node.type === 'repeat';
+    // Open results and habits carry the orbit; closed ones have their path in history.
+    const orbit = (node.type === 'leading' || node.type === 'repeat') && node.status === 'active';
     const caption = node.type === 'leading' && hasStepsInside(snapshot, node.id);
     const draft: Draft = {
       key: node.id,
@@ -195,14 +196,19 @@ export function layoutTree(snapshot: Snapshot, rootId: Id, options: LayoutOption
   if (!root || root.removed) return empty;
   const tree = build(root, 0);
 
+  // "+ шаг" and the input go after the real children and only add room below
+  // them: selecting a node never moves it or its children.
+  const isExtra = (d: Draft) => d.kind === 'add' || d.kind === 'input';
+  const extraOf = (d: Draft) => (d.kids.some(isExtra) ? SIZE.rowGap + SIZE.nodeH : 0);
+  const stackOf = (kids: Draft[]) =>
+    kids.reduce((sum, k, i) => sum + k.band + (i > 0 ? SIZE.rowGap : 0), 0);
+
   // Bands: own slot, or the stacked bands of the children, whichever is taller.
   const measure = (d: Draft): number => {
+    for (const k of d.kids) measure(k);
     const own = d.top + d.h + d.bottom;
-    let stacked = 0;
-    d.kids.forEach((k, i) => {
-      stacked += measure(k) + (i > 0 ? SIZE.rowGap : 0);
-    });
-    d.band = Math.max(own, stacked);
+    const main = d.kids.filter((k) => !isExtra(k));
+    d.band = Math.max(own, stackOf(main)) + extraOf(d);
     return d.band;
   };
   measure(tree);
@@ -227,9 +233,10 @@ export function layoutTree(snapshot: Snapshot, rootId: Id, options: LayoutOption
 
   const place = (d: Draft, bandTop: number): Rect => {
     const x = colX[d.depth] as number;
-    // Centre the node (with its reserves) in its band.
+    const mainBand = d.band - extraOf(d);
+    // Centre the node (with its reserves) in its band, above any "+ шаг".
     const slot = d.top + d.h + d.bottom;
-    const y = bandTop + (d.band - slot) / 2 + d.top;
+    const y = bandTop + (mainBand - slot) / 2 + d.top;
     const item: MapItem = {
       key: d.key,
       kind: d.kind,
@@ -249,11 +256,9 @@ export function layoutTree(snapshot: Snapshot, rootId: Id, options: LayoutOption
     byKey.set(item.key, item);
 
     let right = x + d.w;
-    let stackedHeight = 0;
-    d.kids.forEach((k, i) => {
-      stackedHeight += k.band + (i > 0 ? SIZE.rowGap : 0);
-    });
-    let cursor = bandTop + (d.band - stackedHeight) / 2;
+    const main = d.kids.filter((k) => !isExtra(k));
+    // Without children, "+ шаг" sits level with the node.
+    let cursor = main.length > 0 ? bandTop + (mainBand - stackOf(main)) / 2 : y;
     const keys: string[] = [];
     for (const k of d.kids) {
       const box = place(k, cursor);
