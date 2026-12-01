@@ -1,4 +1,4 @@
-import { createSignal, For, Match, Show, Switch } from 'solid-js';
+import { createEffect, createSignal, For, Match, onCleanup, onMount, Show, Switch } from 'solid-js';
 import type { ClosedStatus, GoalNode, Id, Node, Weekday } from '../../core/model';
 import { allowedStatuses, needsCountConfirmation } from '../../core/rules';
 import { weeklyRule } from '../../core/todo';
@@ -165,19 +165,43 @@ function TitleInput(props: { node: Node }) {
       void app.commands.rename(props.node.id, value).then(report);
     }
   };
+  let field!: HTMLTextAreaElement;
+  /** A long title wraps onto more lines instead of running out of the panel. */
+  const grow = () => {
+    field.style.height = 'auto';
+    field.style.height = `${field.scrollHeight}px`;
+  };
+  createEffect(() => {
+    field.value = props.node.title;
+    grow();
+  });
+  onMount(() => {
+    const resize = new ResizeObserver(grow);
+    resize.observe(field);
+    onCleanup(() => resize.disconnect());
+  });
   return (
-    <input
+    <textarea
+      ref={field}
       class="item-panel__title"
+      rows={1}
       aria-label={strings.panel.title}
-      value={props.node.title}
+      onInput={grow}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') e.currentTarget.blur();
+        // One line of text: Enter saves, as before.
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
         if (e.key === 'Escape') {
           e.currentTarget.value = props.node.title;
           e.currentTarget.blur();
         }
       }}
-      onBlur={(e) => save(e.currentTarget.value)}
+      onBlur={(e) => {
+        const value = e.currentTarget.value.replace(/\s*\n\s*/g, ' ');
+        save(value);
+      }}
     />
   );
 }

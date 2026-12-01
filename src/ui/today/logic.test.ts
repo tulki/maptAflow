@@ -3,7 +3,7 @@ import * as cmd from '../../core/commands';
 import { markId } from '../../core/ids';
 import { todoFor, type TodoItem } from '../../core/todo';
 import { World } from '../../core/test-utils';
-import { checkState, goalBadge, rowCaption, tapAction, towardOptions, untickSteps } from './logic';
+import { checkState, rowCaption, tapAction, towardOptions, untickSteps } from './logic';
 
 function itemOf(w: World, id: string): TodoItem {
   const item = todoFor(w.snapshot, w.today)
@@ -110,13 +110,7 @@ describe('row caption', () => {
   });
 });
 
-describe('goal strip and "на что работало"', () => {
-  it('binary goals are "в пути", others a bounded counter', () => {
-    expect(goalBadge(1, 0)).toEqual({ kind: 'binary' });
-    expect(goalBadge(100, 23)).toEqual({ kind: 'counter', points: 23, target: 100, ratio: 0.23 });
-    expect(goalBadge(10, 12)).toMatchObject({ ratio: 1 });
-  });
-
+describe('"на что работало"', () => {
   it('offers the same tree without the goal, the node itself and hidden ones', () => {
     const w = new World();
     const goal = w.goal();

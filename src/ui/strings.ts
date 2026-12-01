@@ -138,15 +138,22 @@ export const strings = {
     create: 'Создать цель',
   },
 
+  /** What a goal shows by its title (ui/goal/badge.ts). Nothing for an open binary goal. */
+  badge: {
+    of: (points: number, target: number) => `${points} из ${target}`,
+    closed: { done: 'Пройдено', failed: 'Не вышло', dropped: 'Отпущена' } satisfies Record<
+      ClosedStatus,
+      string
+    >,
+    closedOn: (status: string, date: string) => `${status} · ${date}`,
+  },
+
   /** Computer layout (docs/design/v2 §5). */
   sidebar: {
     label: 'Цели',
     newGoal: '+ Новая цель',
     today: 'Сегодня',
     data: 'Данные и копии',
-    onTheWay: 'в пути',
-    counter: (points: number, target: number) => `${points}/${target}`,
-    of: (points: number, target: number) => `${points} из ${target}`,
     passed: (n: number) => `Пройденное · ${n}`,
     empty: 'Целей пока нет.',
   },
@@ -159,7 +166,7 @@ export const strings = {
       [why ? `«${why}»` : '', criterion].filter(Boolean).join(' · '),
     counter: (points: number) => `${points}`,
     of: (target: number) => ` / ${target}`,
-    onTheWay: 'в пути',
+    reopen: 'Открыть снова',
     next: 'Дальше:',
     noNext: 'Открытых шагов нет.',
     notFound: 'Такой цели нет — возможно, она скрыта.',
@@ -309,8 +316,6 @@ export const strings = {
   today: {
     title: 'Сегодня',
     goalsLabel: 'Цели',
-    onTheWay: 'в пути',
-    counter: (points: number, target: number) => `${points}/${target}`,
     progressLabel: (title: string, points: number, target: number) =>
       `${title}: ${points} из ${target}`,
     empty: 'На сегодня пока пусто.',
@@ -414,7 +419,6 @@ export const strings = {
     label: (goal: string) => `Карта цели «${goal}». Стрелки — ходить, Enter — новый пункт рядом.`,
     selected: (title: string) => `Выбрано: ${title}`,
     crumbs: 'Путь к ветке',
-    wholeGoal: 'вся цель',
     next: 'дальше',
     addStep: '+ шаг',
     addKey: 'Enter',

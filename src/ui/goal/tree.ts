@@ -78,9 +78,27 @@ export function rowIcon(snapshot: Snapshot, id: Id): RowIcon {
   return node.status === 'done' ? 'done' : 'open';
 }
 
-/** Closed together with an ancestor: shown at 40%. */
-export function isDimmed(snapshot: Snapshot, id: Id): boolean {
-  return effectiveState(snapshot, id) === 'closedWithAncestor';
+/**
+ * Closed together with an ancestor that lies below the root of the view (the
+ * goal, or the branch entered on the map): shown muted. What is closed only
+ * with the root itself, or with something above it, is drawn as usual; a
+ * closed root gets its own plaque instead. The tree's top (the goal) is never
+ * counted, so a view root outside the node's path behaves like the goal.
+ */
+export function isDimmed(snapshot: Snapshot, id: Id, viewRoot?: Id): boolean {
+  if (effectiveState(snapshot, id) !== 'closedWithAncestor') return false;
+  const seen = new Set<Id>([id]);
+  let parentId = snapshot.byId[id]?.parent ?? null;
+  let closedBelowRoot = false;
+  while (parentId !== null && !seen.has(parentId)) {
+    seen.add(parentId);
+    if (parentId === viewRoot) return closedBelowRoot;
+    const parent = snapshot.byId[parentId];
+    if (!parent || parent.parent === null) break;
+    if (parent.type !== 'link' && parent.status !== 'active') closedBelowRoot = true;
+    parentId = parent.parent;
+  }
+  return closedBelowRoot;
 }
 
 const WEEK: Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];

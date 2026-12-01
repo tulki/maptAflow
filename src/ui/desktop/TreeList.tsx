@@ -88,6 +88,7 @@ export function TreeList(props: { goalId: Id; selected: Id; onSelect: (id: Id) =
               {(r) => (
                 <NodeRowV2
                   id={r().id}
+                  goalId={props.goalId}
                   depth={r().depth}
                   selected={r().id === props.selected}
                   onSelect={() => props.onSelect(r().id)}
@@ -190,7 +191,13 @@ function AddInput(props: {
   );
 }
 
-function NodeRowV2(props: { id: Id; depth: number; selected: boolean; onSelect: () => void }) {
+function NodeRowV2(props: {
+  id: Id;
+  goalId: Id;
+  depth: number;
+  selected: boolean;
+  onSelect: () => void;
+}) {
   const app = useApp();
   const node = () => app.store.snapshot().byId[props.id] as Node;
   const icon = () => rowIcon(app.store.snapshot(), props.id);
@@ -207,7 +214,7 @@ function NodeRowV2(props: { id: Id; depth: number; selected: boolean; onSelect: 
       class="tree-row"
       classList={{
         'tree-row--selected': props.selected,
-        'tree-row--dim': isDimmed(app.store.snapshot(), props.id),
+        'tree-row--dim': isDimmed(app.store.snapshot(), props.id, props.goalId),
         'tree-row--muted': icon() === 'done' || icon() === 'dropped',
       }}
       style={depthStyle(props.depth)}
