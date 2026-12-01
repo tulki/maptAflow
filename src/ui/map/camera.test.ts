@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   between,
   opening,
+  shows,
   clampScale,
   ensureVisible,
   fit,
@@ -54,6 +55,27 @@ describe('map camera', () => {
     const big = opening({ x: 0, y: 0, w: 3000, h: 900 }, root, 1000, 800, 40);
     expect(big.scale).toBe(0.9);
     expect(toScreen(big, 0, 440)).toEqual({ x: 40, y: 400 });
+  });
+
+  it('keeps the bottom free when asked and tells whether a rect is on screen', () => {
+    const rect = { x: 0, y: 0, w: 400, h: 400 };
+    const cam = fit(rect, 1000, 800, 40, 1, 200);
+    expect(cam.scale).toBe(1);
+    expect(toScreen(cam, 0, 400).y).toBeLessThanOrEqual(600);
+    expect(shows(cam, rect, 1000, 600)).toBe(true);
+    const tight = fit({ x: 0, y: 0, w: 400, h: 800 }, 1000, 800, 40, 1, 200);
+    expect(toScreen(tight, 0, 800).y).toBeCloseTo(600 - 40);
+    expect(shows({ x: 0, y: 0, scale: 1 }, { x: 900, y: 0, w: 200, h: 10 }, 1000, 800)).toBe(false);
+    const open = opening(
+      { x: 0, y: 0, w: 3000, h: 900 },
+      { x: 0, y: 400, w: 200, h: 80 },
+      1000,
+      800,
+      40,
+      0.9,
+      200,
+    );
+    expect(toScreen(open, 0, 440).y).toBe(300);
   });
 
   it('eases between two cameras', () => {

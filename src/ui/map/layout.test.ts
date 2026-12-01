@@ -31,7 +31,7 @@ describe('map layout', () => {
     const tom2 = l.byKey.get(t.tom2)!;
     const ch = l.byKey.get(t.ch)!;
     expect(war.x).toBe(SIZE.goalW + SIZE.colGap);
-    expect(tom2.x).toBe(war.x + SIZE.nodeW + SIZE.colGap);
+    expect(tom2.x).toBe(war.x + SIZE.resultW + SIZE.colGap);
     expect(ch.x).toBeGreaterThan(tom2.x);
     expect(l.byKey.has(t.hidden)).toBe(false);
     expect(war.parent).toBe(t.goal);
@@ -48,14 +48,14 @@ describe('map layout', () => {
     expect(open.byKey.get(`done:${t.goal}`)?.open).toBe(true);
   });
 
-  it('never overlaps items and keeps room for orbits, captions and the label', () => {
+  it('never overlaps items and keeps room for the orbit of habits', () => {
     const t = books();
     const l = layoutTree(t.w.snapshot, t.goal, { next: t.ch, addUnder: t.war });
     for (const a of l.items)
       for (const b of l.items) if (a !== b) expect(overlap(a, b)).toBe(false);
     const war = l.byKey.get(t.war)!;
     const pages = l.byKey.get(t.pages)!;
-    expect(war).toMatchObject({ orbit: true, caption: true });
+    expect(war).toMatchObject({ orbit: false, caption: true });
     expect(pages.orbit).toBe(true);
     // Room above the habit for its orbit: the item above it ends earlier.
     const warBand = l.subtree.get(t.war)!;

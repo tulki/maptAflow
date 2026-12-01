@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>maptA · Экран «Сегодня» · Сравнение акцентов</title>
+
+  <!-- Кириллические шрифты: книжная антиква Literata, нейтральный IBM Plex Sans и моноширинный IBM Plex Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&family=Literata:ital,opsz,wght@0,7..72,400..600;1,7..72,400&display=swap"
+    rel="stylesheet"
+  />
+
+  <style>
+    /* ==========================================================================
+       1. СБРОС, ТАБЛИЧНЫЕ ЦИФРЫ И МУЗЕЙНЫЙ ФОН ГАЛЕРЕИ
+       ========================================================================== */
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+      font-variant-numeric: tabular-nums lining-nums;
+    }
+
+    body {
+      background-color: #161514;
+      color: #ECE8E0;
+      font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      padding: 44px 24px 72px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Шапка галереи и компактная легенда */
+    .gallery-header {
+      width: 100%;
+      max-width: 828px;
+      margin-bottom: 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .gallery-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .gallery-title {
+      font-family: 'Literata', Georgia, serif;
+      font-size: 20px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      color: #F4F1EA;
+    }
+
+    .gallery-subtitle {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      color: #938D83;
+    }
+
+    .gallery-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 22px;
+      padding-top: 12px;
+      border-top: 0.5px solid rgba(244, 241, 234, 0.12);
+      font-size: 12.5px;
+      color: #B6B0A6;
+    }
+
+    .legend-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-sep {
+      width: 1px;
+      height: 12px;
+      background-color: rgba(244, 241, 234, 0.16);
+    }
+
+    .legend-dot-open {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1.5px solid #B6B0A6;
+      display: inline-block;
+    }
+
+    .legend-dot-done {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #254496 0%, #552E72 100%);
+      display: inline-block;
+    }
+
+    .legend-dot-sienna {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1.5px solid #A85A26;
+      background-color: rgba(168, 90, 38, 0.22);
+      display: inline-block;
+    }
+
+    /* Сетка сравнения двух экранов 390px рядом */
+    .comparison-stage {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 48px;
+      width: 100%;
+      max-width: 860px;
+    }
+
+    .device-column {
+      width: 390px;
+      flex: 0 0 390px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ==========================================================================
+       2. ПЕРЕМЕННЫЕ ДВУХ АКЦЕНТОВ (БЕЗ КРАСНОГО И БЕЗ ЗЕЛЁНОГО)
+       ========================================================================== */
+    .theme-indigo {
+      --accent: #254496;
+      --accent-tint: rgba(37, 68, 150, 0.08);
+    }
+
+    .theme-plum {
+      --accent: #552E72;
+      --accent-tint: rgba(85, 46, 114, 0.08);
+    }
+
+    /* ==========================================================================
+       3. ОБОЛОЧКА IPHONE (390px, СКРУГЛЕНИЕ 46px) И АТМОСФЕРА БУМАГИ
+       ========================================================================== */
+    .phone-frame {
+      width: 390px;
+      min-height: 844px;
+      border-radius: 46px;
+      background-color: #F9F6F0;
+      color: #181715;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.08),
+        0 32px 64px -16px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Верхняя шапка с лёгким тональным сгущением и линией сгиба 0.5px */
+    .paper-header-zone {
+      background-color: #F3EFE6;
+      border-bottom: 0.5px solid rgba(24, 23, 21, 0.09);
+      padding-bottom: 18px;
+    }
+
+    /* Системный статус-бар iOS + Dynamic Island 126×37px */
+    .ios-statusbar {
+      height: 54px;
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+      user-select: none;
+    }
+
+    .ios-time {
+      font-family: 'IBM Plex Sans', sans-serif;
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      color: #181715;
+    }
+
+    .dynamic-island {
+      width: 126px;
+      height: 37px;
+      border-radius: 20px;
+      background-color: #0B0B0A;
+      position: absolute;
+      left: 50%;
+      top: 11px;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 12px;
+    }
+
+    .dynamic-island-lens {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #263147 0%, #0F121A 65%, #050608 100%);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    .ios-icons {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #181715;
+    }
+
+    /* Шапка дня внутри бумажной полосы */
+    .day-meta-bar {
+      padding: 12px 24px 4px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+
+    .app-wordmark {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12.5px;
+      font-weight: 400;
+      letter-spacing: -0.01em;
+      color: #78736A;
+    }
+
+    .day-weekday {
+      font-family: 'Literata', Georgia, serif;
+      font-style: italic;
+      font-size: 14.5px;
+      font-weight: 400;
+      color: #6E6960;
+    }
+
+    .day-date-heading {
+      padding: 0 24px;
+      font-family: 'Literata', Georgia, serif;
+      font-size: 34px;
+      font-weight: 500;
+      line-height: 1.08;
+      letter-spacing: -0.025em;
+      color: #181715;
+    }
+
+    /* ==========================================================================
+       4. ОСНОВНОЙ ПОТОК ЦЕЛЕЙ И ДЕЛ (БЕЗ КАРТОЧЕК И РАМОК)
+       ========================================================================== */
+    .screen-body {
+      padding: 22px 24px 0;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .goal-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 10px;
+      border-bottom: 0.5px solid rgba(24, 23, 21, 0.12);
+    }
+
+    .goal-title {
+      font-family: 'Literata', Georgia, serif;
+      font-size: 22px;
+      font-weight: 500;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      color: #181715;
+    }
+
+    .goal-counter {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 13.5px;
+      color: #78736A;
+      white-space: nowrap;
+    }
+
+    .goal-counter strong {
+      font-size: 17px;
+      font-weight: 500;
+      color: #181715;
+    }
+
+    /* Список дел */
+    .task-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Интерактивный чекбокс на чистом CSS */
+    .sr-checkbox {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .task-row {
+      display: flex;
+      align-items: flex-start;
+      padding: 13px 0;
+      border-bottom: 0.5px solid rgba(24, 23, 21, 0.09);
+      position: relative;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .task-row:last-child {
+      border-bottom: none;
+    }
+
+    /* Зона касания 44×44px, вынесенная на -12px в левое поле, чтобы 20×20px значок
+       стоял ровно по левому краю контента (24px от края телефона) и по первой строке текста */
+    .glyph-hit {
+      width: 44px;
+      height: 44px;
+      margin-left: -12px;
+      margin-top: -10px;
+      margin-right: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .glyph-box {
+      width: 20px;
+      height: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .task-row:active .glyph-box {
+      transform: scale(0.88);
+    }
+
+    .glyph-svg {
+      width: 20px;
+      height: 20px;
+      display: block;
+      overflow: visible;
+    }
+
+    /* Переходы заливки и галочки при :checked */
+    .glyph-shape {
+      fill: transparent;
+      transition: fill 0.2s ease, stroke 0.2s ease;
+    }
+
+    .glyph-inner-open {
+      opacity: 1;
+      transition: opacity 0.14s ease;
+    }
+
+    .glyph-check {
+      opacity: 0;
+      transform: scale(0.65);
+      transform-origin: 10px 10px;
+      transition:
+        opacity 0.18s ease,
+        transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* Состояние :checked (сделано сегодня) */
+    .task-row:has(.sr-checkbox:checked) .glyph-shape {
+      fill: var(--accent);
+      stroke: var(--accent);
+    }
+
+    .task-row:has(.sr-checkbox:checked) .glyph-inner-open {
+      opacity: 0;
+    }
+
+    .task-row:has(.sr-checkbox:checked) .glyph-check {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .task-row:has(.sr-checkbox:checked) .task-title {
+      color: #6E6960;
+      text-decoration: line-through;
+      text-decoration-thickness: 1px;
+      text-decoration-color: rgba(24, 23, 21, 0.32);
+    }
+
+    /* Контентная колонка дела */
+    .task-content {
+      flex: 1;
+      min-width: 0;
+      padding-top: 1px;
+    }
+
+    .task-title {
+      font-family: 'Literata', Georgia, serif;
+      font-size: 17px;
+      font-weight: 500;
+      line-height: 1.32;
+      letter-spacing: -0.012em;
+      color: #181715;
+      text-wrap: balance;
+      transition: color 0.18s ease;
+    }
+
+    /* Следующий шаг по порядку — чуть более выразительный акцентный контур и крупнее кегль */
+    .task-row--next .task-title {
+      font-size: 18px;
+      font-weight: 500;
+    }
+
+    .task-mono-meta {
+      margin-top: 4px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      line-height: 1.4;
+      color: #78736A;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .task-mono-meta--accent {
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    .task-row:has(.sr-checkbox:checked) .task-mono-meta--accent {
+      color: #78736A;
+      font-weight: 400;
+    }
+
+    /* Вложение фото в стиле Apple Journal: без рамки карточки, мягкое скругление 6px */
+    .journal-photo-row {
+      margin-top: 9px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .journal-photo-thumb {
+      width: 56px;
+      height: 40px;
+      border-radius: 6px;
+      overflow: hidden;
+      flex-shrink: 0;
+      background-color: #EAE3D5;
+    }
+
+    .journal-photo-caption {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11.5px;
+      color: #6E6960;
+    }
+
+    /* Вложение документа без рамки-бейджа */
+    .doc-attach-row {
+      margin-top: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #4A463F;
+    }
+
+    .doc-attach-name {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11.5px;
+      color: #57524A;
+    }
+
+    /* ==========================================================================
+       5. СОСТОЯНИЕ «НЕ ПОЛУЧИЛОСЬ» (ТЁПЛАЯ СИЕНА #A85A26, БЕЗ КРАСНОГО)
+       ========================================================================== */
+    .goal-block--spaced {
+      margin-top: 24px;
+    }
+
+    .task-row--failed {
+      cursor: default;
+    }
+
+    .task-row--failed .task-title {
+      color: #3A3630;
+    }
+
+    .sienna-reason-note {
+      margin-top: 6px;
+      padding-left: 9px;
+      border-left: 1.5px solid #A85A26;
+      font-family: 'IBM Plex Sans', sans-serif;
+      font-size: 12.5px;
+      line-height: 1.38;
+      color: #A85A26;
+    }
+
+    /* ==========================================================================
+       6. ПУСТОЙ ДЕНЬ (ТИПОГРАФИЧЕСКАЯ ПАУЗА 36px И ТОНКАЯ ЛИНИЯ 0.5px)
+       ========================================================================== */
+    .empty-goal-section {
+      margin-top: 36px;
+      padding-top: 16px;
+      border-top: 0.5px solid rgba(24, 23, 21, 0.14);
+    }
+
+    .empty-goal-title {
+      font-family: 'Literata', Georgia, serif;
+      font-size: 20px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      color: #181715;
+    }
+
+    .empty-day-line {
+      margin-top: 6px;
+      font-family: 'Literata', Georgia, serif;
+      font-style: italic;
+      font-size: 15px;
+      line-height: 1.45;
+      color: #78736A;
+    }
+
+    /* Home Indicator внизу экрана */
+    .ios-home-indicator {
+      margin-top: auto;
+      padding: 18px 0 9px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .ios-home-indicator span {
+      width: 134px;
+      height: 5px;
+      border-radius: 99px;
+      background-color: #181715;
+      opacity: 0.22;
+    }
+
+    /* Подпись под каждым телефоном в галерее */
+    .variant-caption {
+      margin-top: 18px;
+      padding: 0 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .variant-caption-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #F4F1EA;
+    }
+
+    .swatch-pill {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.24);
+    }
+
+    .variant-hex {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      font-weight: 400;
+      color: #938D83;
+    }
+
+    .variant-desc {
+      font-size: 13px;
+      line-height: 1.45;
+      color: #B6B0A6;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Музейная шапка презентации и легенда визуальной грамматики -->
+  <header class="gallery-header">
+    <div class="gallery-title-row">
+      <h1 class="gallery-title">maptA · Экран «Сегодня» · Сравнение акцентов</h1>
+      <span class="gallery-subtitle">390 × 844 px · кликабельный CSS без JS</span>
+    </div>
+
+    <div class="gallery-legend" aria-label="Легенда значков и статусов">
+      <div class="legend-group">
+        <span class="legend-item">
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="10" cy="10" r="8" stroke="#ECE8E0" stroke-width="1.65" />
+          </svg>
+          шаг
+        </span>
+        <span class="legend-item">
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M10 1.8L18.2 10L10 18.2L1.8 10Z" stroke="#ECE8E0" stroke-width="1.65" stroke-linejoin="round" />
+          </svg>
+          результат +1
+        </span>
+        <span class="legend-item">
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <rect x="2.25" y="2.25" width="15.5" height="15.5" rx="4.5" stroke="#ECE8E0" stroke-width="1.65" />
+          </svg>
+          привычка
+        </span>
+      </div>
+
+      <span class="legend-sep" aria-hidden="true"></span>
+
+      <div class="legend-group">
+        <span class="legend-item"><i class="legend-dot-open"></i> открыто</span>
+        <span class="legend-item"><i class="legend-dot-done"></i> сделано</span>
+        <span class="legend-item"><i class="legend-dot-sienna"></i> не получилось · #A85A26</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="comparison-stage">
+
+    <!-- ======================================================================
+         ЭКРАН А (СЛЕВА): ГЛУБОКИЙ КНИЖНЫЙ ИНДИГО (#254496)
+         ====================================================================== -->
+    <section class="device-column theme-indigo">
+      <article class="phone-frame" aria-label="Экран А — Глубокий книжный индиго">
+        <!-- Верхняя бумажная зона шапки -->
+        <div class="paper-header-zone">
+          <div class="ios-statusbar">
+            <span class="ios-time">9:41</span>
+            <div class="dynamic-island" aria-hidden="true">
+              <span class="dynamic-island-lens"></span>
+            </div>
+            <div class="ios-icons" aria-hidden="true">
+              <svg width="17" height="11" viewBox="0 0 17 11" fill="none">
+                <rect x="0.5" y="7" width="3" height="4" rx="1" fill="currentColor" />
+                <rect x="5" y="5" width="3" height="6" rx="1" fill="currentColor" />
+                <rect x="9.5" y="2.5" width="3" height="8.5" rx="1" fill="currentColor" />
+                <rect x="14" y="0" width="3" height="11" rx="1" fill="currentColor" />
+              </svg>
+              <svg width="15" height="11" viewBox="0 0 15 11" fill="none">
+                <path d="M7.5 10.5C8.33 10.5 9 9.83 9 9C9 8.17 8.33 7.5 7.5 7.5C6.67 7.5 6 8.17 6 9C6 9.83 6.67 10.5 7.5 10.5Z" fill="currentColor" />
+                <path d="M3.8 6.4C5.85 4.65 9.15 4.65 11.2 6.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                <path d="M1.2 3.6C4.7 0.7 10.3 0.7 13.8 3.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+              </svg>
+              <svg width="25" height="12" viewBox="0 0 25 12" fill="none">
+                <rect x="0.75" y="0.75" width="20.5" height="10.5" rx="2.8" stroke="currentColor" stroke-opacity="0.38" stroke-width="1.2" />
+                <rect x="2.5" y="2.5" width="17" height="7" rx="1.5" fill="currentColor" />
+                <path d="M23 4.2V7.8C23.8 7.5 24.3 6.8 24.3 6C24.3 5.2 23.8 4.5 23 4.2Z" fill="currentColor" fill-opacity="0.45" />
+              </svg>
+            </div>
+          </div>
+
+          <div class="day-meta-bar">
+            <span class="app-wordmark">maptA</span>
+            <span class="day-weekday">вторник</span>
+          </div>
+          <h2 class="day-date-heading">1 декабря</h2>
+        </div>
+
+        <div class="screen-body">
+          <!-- ЦЕЛЬ 1: 100 книг -->
+          <div class="goal-header">
+            <h3 class="goal-title">100 книг</h3>
+            <div class="goal-counter" aria-label="23 из 100"><strong>23</strong> из 100</div>
+          </div>
+
+          <div class="task-list">
+            <!-- Дело 1: ОТКРЫТО · шаг (КРУГ с контуром индиго) -->
+            <label class="task-row task-row--next">
+              <input type="checkbox" class="sr-checkbox" />
+              <span class="glyph-hit">
+                <span class="glyph-box">
+                  <svg class="glyph-svg" viewBox="0 0 20 20" fill="none">
+                    <circle class="glyph-shape" cx="10" cy="10" r="8" stroke="var(--accent)" stroke-width="1.65" />
+                    <path class="glyph-check" d="M6.2 10.3L8.8 12.9L14 7.3" stroke="#F9F6F0" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+              </span>
+              <span class="task-content">
+                <span class="task-title" style="display:block;">Часть II: По поводу мокрого снега</span>
+                <span class="task-mono-meta task-mono-meta--accent">далее · 24</span>
+              </span>
+            </label>
+
+            <!-- Дело 2: СДЕЛАНО СЕГОДНЯ · привычка (СКРУГЛЁННЫЙ КВАДРАТ, изначально checked) -->
+            <label class="task-row">
+              <input type="checkbox" class="sr-checkbox" checked />
+              <span class="glyph-hit">
+                <span class="glyph-box">
+                  <svg class="glyph-svg" viewBox="0 0 20 20" fill="none">
+                    <rect class="glyph-shape" x="2.25" y="2.25" width="15.5" height="15.5" rx="4.5" stroke="#181715" stroke-width="1.65" />
+                    <!-- Значок повтора внутри, виден если снять галочку -->
+                    <g class="glyph-inner-open" stroke="#181715" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M6.2 8.2C6.2 7.1 7.1 6.2 8.2 6.2H13.5M13.5 6.2L11.8 4.6M13.5 6.2L11.8 7.8" />
+                      <path d="M13.8 11.8C13.8 12.9 12.9 13.8 11.8 13.8H6.5M6.5 13.8L8.2 12.2M6.5 13.8L8.2 15.4" />
+                    </g>
+                    <path class="glyph-check" d="M6.2 10.3L8.8 12.9L14 7.3" stroke="#F9F6F0" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+              </span>
+              <span class="task-content">
+                <span class="task-title" style="display:block;">Чтение 30 минут</span>
+                <span class="task-mono-meta">пн/ср/пт · сделано</span>
+
+                <!-- Вложение фото в стиле Apple Journal (56×40px без рамки) -->
+                <span class="journal-photo-row">
+                  <span class="journal-photo-thumb" aria-hidden="true">
+                    <svg width="56" height="40" viewBox="0 0 56 40" fill="none">
+                      <defs>
+                        <radialGradient id="lampGlowA" cx="0.78" cy="0.18" r="0.85">
+                          <stop offset="0%" stop-color="#F6DFB0" />
+                          <stop offset="55%" stop-color="#E7D8BE" />
+                          <stop offset="100%" stop-color="#CFC2AA" />
+                        </radialGradient>
+                      </defs>
+                      <rect width="56" height="40" fill="url(#lampGlowA)" />
+                      <!-- Раскрытый разворот книги -->
+                      <path d="M9 12.5C15.5 11.2 22.5 12.2 28 14.5C33.5 12.2 40.5 11.2 47 12.5V32.5C40.5 31.2 33.5 32.2 28 34.5C22.5 32.2 15.5 31.2 9 32.5V12.5Z" fill="#FAF7F0" />
+                      <path d="M28 14.5V34.5" stroke="#C8BDAA" stroke-width="0.9" />
+                      <!-- Строки текста и карандашное подчёркивание -->
+                      <path d="M13 17.5H24M13 20.5H23M13 23.5H24.5M13 26.5H21" stroke="#9C9283" stroke-width="1" stroke-linecap="round" />
+                      <path d="M13 24.8H24.5" stroke="#254496" stroke-width="1.2" stroke-linecap="round" />
+                      <path d="M31.5 17.5H42.5M31.5 20.5H43M31.5 23.5H40.5M31.5 26.5H42" stroke="#9C9283" stroke-width="1" stroke-linecap="round" />
+                    </svg>
+                  </span>
+                  <span class="journal-photo-caption">стр. 114 · фото</span>
+                </span>
+              </span>
+            </label>
+
+            <!-- Дело 3: ОТКРЫТО · результат +1 (РОМБ с контуром тёмных чернил) -->
+            <label class="task-row">
+              <input type="checkbox" class="sr-checkbox" />
+              <span class="glyph-hit">
+                <span class="glyph-box">
+                  <svg class="glyph-svg" viewBox="0 0 20 20" fill="none">
+                    <path class="glyph-shape" d="M10 1.8L18.2 10L10 18.2L1.8 10Z" stroke="#181715" stroke-width="1.65" stroke-linejoin="round" />
+                    <path class="glyph-check" d="M6.4 10.2L8.9 12.7L13.8 7.5" stroke="#F9F6F0" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+              </span>
+              <span class="task-content">
+                <span class="task-title" style="display:block;">Книжный клуб</span>
+                <span class="task-mono-meta">14 дек · +1 к цели</span>
+
+                <!-- Вложение документа без рамки-бейджа -->
+                <span class="doc-attach-row">
+                  <svg width="13" height="14" viewBox="0 0 13 14" fill="none" aria-hidden="true">
+                    <path d="M2.25 1.5H7.8L10.75 4.45V12.5H2.25V1.5Z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round" />
+                    <path d="M7.5 1.6V4.7H10.6" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
+                    <path d="M4.5 7.5H8.5M4.5 9.8H7.3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
+                  </svg>
+                  <span class="doc-attach-name">конспект-к-встрече.pdf</span>
+                </span>
+              </span>
+            </label>
+          </div>
+
+          <!-- ЦЕЛЬ 2: Полумарафон (без счётчика и без пояснений, статус «не получилось» в сиене) -->
+          <div class="goal-block--spaced">
+            <div class="goal-header">
+              <h3 class="goal-title">Полумарафон</h3>
+            </div>
+
+            <div class="task-list">
+              <div class="task-row task-row--failed" role="group" aria-label="Пробежка 5 км — не получилось">
+                <span class="glyph-hit" aria-hidden="true">
+                  <span class="glyph-box">
+                    <svg class="glyph-svg" viewBox="0 0 20 20" fill="none">
+                      <circle cx="10" cy="10" r="8" fill="rgba(168, 90, 38, 0.10)" stroke="#A85A26" stroke-width="1.65" />
+                      <path d="M6.8 10H13.2" stroke="#A85A26" stroke-width="1.75" stroke-linecap="round" />
+                    </svg>
+                  </span>
+                </span>
+                <div class="task-content">
+                  <div class="task-title">Пробежка 5 км</div>
+                  <p class="sienna-reason-note">не получилось · гололёд на набережной</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ЦЕЛЬ 3: Фотоархив — ПУСТОЙ ДЕНЬ -->
+          <section class="empty-goal-section" aria-label="Фотоархив">
+            <h3 class="empty-goal-title">Фотоархив</h3>
+            <p class="empty-day-line">на сегодня ничего — и это нормально</p>
+          </section>
+
+          <div class="ios-home-indicator"><span></span></div>
+        </div>
+      </article>
+
+      <div class="variant-caption">
+        <div class="variant-caption-top">
+          <i class="swatch-pill" style="background-color:#254496;"></i>
+          <span>Экран А · Глубокий книжный индиго</span>
+          <span class="variant-hex">#254496</span>
+        </div>
+        <p class="variant-desc">Цвет перьевых чернил на тёплой бумаге: спокойный холодный контраст к тёплой сиене (#A85A26).</p>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         ЭКРАН Б (СПРАВА): КОРОЛЕВСКАЯ СЛИВА (#552E72)
+         ====================================================================== -->
+    <section class="device-column theme-plum">
+      <article class="phone-frame" aria-label="Экран Б — Королевская слива">
+        <!-- Верхняя бумажная зона шапки -->
+        <div class="paper-header-zone">
+          <div class="ios-statusbar">
+            <span class="ios-time">9:41</span>
+            <div class="dynamic-island" aria-hidden="true">
+              <span class="dynamic-island-lens"></span>
+            </div>
+            <div class="ios-icons" aria-hidden="true">
+              <svg width="17" height="11" viewBox="0 0 17 11" fill="none">
+                <rect x="0.5" y="7" width="3" height="4" rx="1" fill="currentColor" />
+                <rect x="5" y="5" width="3" height="6" rx="1" fill="currentColor" />
+                <rect x="9.5" y="2.5" width="3" height="8.5" rx="1" fill="currentColor" />
+                <rect x="14" y="0" width="3" height="11" rx="1" fill="currentColor" />
+              </svg>
+              <svg width="15" height="11" viewBox="0 0 15 11" fill="none">
+                <path d="M7.5 10.5C8.33 10.5 9 9.83 9 9C9 8.17 8.33 7.5 7.5 7.5C6.67 7.5 6 8.17 6 9C6 9.83 6.67 10.5 7.5 10.5Z" fill="currentColor" />
+                <path d="M3.8 6.4C5.85 4.65 9.15 4.65 11.2 6.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                <path d="M1.2 3.6C4.7 0.7 10.3 0.7 13.8 3.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+              </svg>
+              <svg width="25" height="12" viewBox="0 0 25 12" fill="none">
+                <rect x="0.75" y="0.75" width="20.5" height="10.5" rx="2.8" stroke="currentColor" stroke-opacity="0.38" stroke-width="1.2" />
+                <rect x="2.5" y="2.5" width="17" height="7" rx="1.5" fill="currentColor" />
+                <path d="M23 4.2V7.8C23.8 7.5 24.3 6.8 24.3 6C24.3 5.2 23.8 4.5 23 4.2Z" fill="currentColor" fill-opacity="0.45" />
+              </svg>
+            </div>
+          </div>
+
+          <div class="day-meta-bar">
+            <span class="app-wordmark">maptA</span>
+            <span class="day-weekday">вторник</span>
+          </div>
+          <h2 class="day-date-heading">1 декабря</h2>
+        </div>
+
+        <div class="screen-body">
+          <!-- ЦЕЛЬ 1: 100 книг -->
+          <div class="goal-header">
+            <h3 class="goal-title">100 книг</h3>
+            <div class="goal-counter" aria-label="23 из 100"><strong>23</strong> из 100</div>
+          </div>
+
+          <div class="task-list">
+            <!-- Дело 1: ОТКРЫТО · шаг (КРУГ с контуром сливы) -->
+            <label class="task-row task-row--next">
+              <input type="checkbox" class="sr-checkbox" />
+              <span class="glyph-hit">
+                <span class="glyph-box">
+                  <svg class="glyph-svg" viewBox="0 0 20 20" fill="none">
+                    <circle class="glyph-shape" cx="10" cy="10" r="8" stroke="var(--accent)" stroke-width="1.65" />
+                    <path class="glyph-check" d="M6.2 10.3L8.8 12.9L14 7.3" stroke="#F9F6F0" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+              </span>
+              <span class="task-content">
+                <span class="task-title" style="display:block;">Часть II: По поводу мокрого снега</span>
+                <span class="task-mono-meta task-mono-meta--accent">далее · 24</span>
+              </span>
+            </label>
+
+            <!-- Дело 2: СДЕЛАНО СЕГОДНЯ · привычка (СКРУГЛЁННЫЙ КВАДРАТ, изначально checked) -->
+            <label class="task-row">
+              <input type="checkbox" class="sr-checkbox" checked />
+              <span class="glyph-hit">
+                <span class="glyph-box">
+                  <svg class="glyph-svg" viewBox="0 0 20 20" fill="none">
+                    <rect class="glyph-shape" x="2.25" y="2.25" width="15.5" height="15.5" rx="4.5" stroke="#181715" stroke-width="1.65" />
+                    <g class="glyph-inner-open" stroke="#181715" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M6.2 8.2C6.2 7.1 7.1 6.2 8.2 6.2H13.5M13.5 6.2L11.8 4.6M13.5 6.2L11.8 7.8" />
+                      <path d="M13.8 11.8C13.8 12.9 12.9 13.8 11.8 13.8H6.5M6.5 13.8L8.2 12.2M6.5 13.8L8.2 15.4" />
+                    </g>
+                    <path class="glyph-check" d="M6.2 10.3L8.8 12.9L14 7.3" stroke="#F9F6F0" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+              </span>
+              <span class="task-content">
+                <span class="task-title" style="display:block;">Чтение 30 минут</span>
+                <span class="task-mono-meta">пн/ср/пт · сделано</span>
+
+                <!-- Вложение фото в стиле Apple Journal (56×40px без рамки) -->
+                <span class="journal-photo-row">
+                  <span class="journal-photo-thumb" aria-hidden="true">
+                    <svg width="56" height="40" viewBox="0 0 56 40" fill="none">
+                      <defs>
+                        <radialGradient id="lampGlowB" cx="0.78" cy="0.18" r="0.85">
+                          <stop offset="0%" stop-color="#F6DFB0" />
+                          <stop offset="55%" stop-color="#E7D8BE" />
+                          <stop offset="100%" stop-color="#CFC2AA" />
+                        </radialGradient>
+                      </defs>
+                      <rect width="56" height="40" fill="url(#lampGlowB)" />
+                      <path d="M9 12.5C15.5 11.2 22.5 12.2 28 14.5C33.5 12.2 40.5 11.2 47 12.5V32.5C40.5 31.2 33.5 32.2 28 34.5C22.5 32.2 15.5 31.2 9 32.5V12.5Z" fill="#FAF7F0" />
+                      <path d="M28 14.5V34.5" stroke="#C8BDAA" stroke-width="0.9" />
+                      <path d="M13 17.5H24M13 20.5H23M13 23.5H24.5M13 26.5H21" stroke="#9C9283" stroke-width="1" stroke-linecap="round" />
+                      <path d="M13 24.8H24.5" stroke="#552E72" stroke-width="1.2" stroke-linecap="round" />
+                      <path d="M31.5 17.5H42.5M31.5 20.5H43M31.5 23.5H40.5M31.5 26.5H42" stroke="#9C9283" stroke-width="1" stroke-linecap="round" />
+                    </svg>
+                  </span>
+                  <span class="journal-photo-caption">стр. 114 · фото</span>
+                </span>
+              </span>
+            </label>
+
+            <!-- Дело 3: ОТКРЫТО · результат +1 (РОМБ с контуром тёмных чернил) -->
+            <label class="task-row">
+              <input type="checkbox" class="sr-checkbox" />
+              <span class="glyph-hit">
+                <span class="glyph-box">
+                  <svg class="glyph-svg" viewBox="0 0 20 20" fill="none">
+                    <path class="glyph-shape" d="M10 1.8L18.2 10L10 18.2L1.8 10Z" stroke="#181715" stroke-width="1.65" stroke-linejoin="round" />
+                    <path class="glyph-check" d="M6.4 10.2L8.9 12.7L13.8 7.5" stroke="#F9F6F0" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+              </span>
+              <span class="task-content">
+                <span class="task-title" style="display:block;">Книжный клуб</span>
+                <span class="task-mono-meta">14 дек · +1 к цели</span>
+
+                <!-- Вложение документа без рамки-бейджа -->
+                <span class="doc-attach-row">
+                  <svg width="13" height="14" viewBox="0 0 13 14" fill="none" aria-hidden="true">
+                    <path d="M2.25 1.5H7.8L10.75 4.45V12.5H2.25V1.5Z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round" />
+                    <path d="M7.5 1.6V4.7H10.6" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
+                    <path d="M4.5 7.5H8.5M4.5 9.8H7.3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
+                  </svg>
+                  <span class="doc-attach-name">конспект-к-встрече.pdf</span>
+                </span>
+              </span>
+            </label>
+          </div>
+
+          <!-- ЦЕЛЬ 2: Полумарафон (без счётчика и без пояснений, статус «не получилось» в сиене) -->
+          <div class="goal-block--spaced">
+            <div class="goal-header">
+              <h3 class="goal-title">Полумарафон</h3>
+            </div>
+
+            <div class="task-list">
+              <div class="task-row task-row--failed" role="group" aria-label="Пробежка 5 км — не получилось">
+                <span class="glyph-hit" aria-hidden="true">
+                  <span class="glyph-box">
+                    <svg class="glyph-svg" viewBox="0 0 20 20" fill="none">
+                      <circle cx="10" cy="10" r="8" fill="rgba(168, 90, 38, 0.10)" stroke="#A85A26" stroke-width="1.65" />
+                      <path d="M6.8 10H13.2" stroke="#A85A26" stroke-width="1.75" stroke-linecap="round" />
+                    </svg>
+                  </span>
+                </span>
+                <div class="task-content">
+                  <div class="task-title">Пробежка 5 км</div>
+                  <p class="sienna-reason-note">не получилось · гололёд на набережной</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ЦЕЛЬ 3: Фотоархив — ПУСТОЙ ДЕНЬ -->
+          <section class="empty-goal-section" aria-label="Фотоархив">
+            <h3 class="empty-goal-title">Фотоархив</h3>
+            <p class="empty-day-line">на сегодня ничего — и это нормально</p>
+          </section>
+
+          <div class="ios-home-indicator"><span></span></div>
+        </div>
+      </article>
+
+      <div class="variant-caption">
+        <div class="variant-caption-top">
+          <i class="swatch-pill" style="background-color:#552E72;"></i>
+          <span>Экран Б · Королевская слива</span>
+          <span class="variant-hex">#552E72</span>
+        </div>
+        <p class="variant-desc">Оттенок тиснёного книжного переплёта: благородный тональный баланс с тёплой сиеной (#A85A26).</p>
+      </div>
+    </section>
+
+  </main>
+
+</body>
+</html>

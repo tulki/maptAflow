@@ -19,16 +19,35 @@ export function toScreen(cam: Camera, wx: number, wy: number): { x: number; y: n
   return { x: wx * cam.scale + cam.x, y: wy * cam.scale + cam.y };
 }
 
-/** Fit a world rect into the view with padding, never zooming past 100%. */
-export function fit(rect: Rect, viewW: number, viewH: number, pad = 48, maxScale = 1): Camera {
+/**
+ * Fit a world rect into the view with padding, never zooming past 100%.
+ * `bottom` is kept free at the bottom of the view (the minimap, the zoom and
+ * the key hints sit there): the rect is fitted into the space above it.
+ */
+export function fit(
+  rect: Rect,
+  viewW: number,
+  viewH: number,
+  pad = 48,
+  maxScale = 1,
+  bottom = 0,
+): Camera {
   const w = Math.max(rect.w, 1);
   const h = Math.max(rect.h, 1);
-  const scale = clampScale(Math.min(maxScale, (viewW - pad * 2) / w, (viewH - pad * 2) / h));
+  const areaH = Math.max(1, viewH - bottom);
+  const scale = clampScale(Math.min(maxScale, (viewW - pad * 2) / w, (areaH - pad * 2) / h));
   return {
     scale,
     x: (viewW - w * scale) / 2 - rect.x * scale,
-    y: (viewH - h * scale) / 2 - rect.y * scale,
+    y: (areaH - h * scale) / 2 - rect.y * scale,
   };
+}
+
+/** Is the whole rect on screen with this camera? */
+export function shows(cam: Camera, rect: Rect, viewW: number, viewH: number): boolean {
+  const a = toScreen(cam, rect.x, rect.y);
+  const b = toScreen(cam, rect.x + rect.w, rect.y + rect.h);
+  return a.x >= 0 && a.y >= 0 && b.x <= viewW && b.y <= viewH;
 }
 
 /** Zoom by `factor` keeping the screen point (sx, sy) still. */
@@ -84,13 +103,14 @@ export function opening(
   viewH: number,
   pad = 48,
   minScale = 0.9,
+  bottom = 0,
 ): Camera {
-  const whole = fit(bounds, viewW, viewH, pad);
+  const whole = fit(bounds, viewW, viewH, pad, 1, bottom);
   if (whole.scale >= minScale) return whole;
   const scale = Math.min(1, minScale);
   return {
     scale,
     x: pad - root.x * scale,
-    y: viewH / 2 - (root.y + root.h / 2) * scale,
+    y: (viewH - bottom) / 2 - (root.y + root.h / 2) * scale,
   };
 }

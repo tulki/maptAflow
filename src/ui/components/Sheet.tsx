@@ -1,5 +1,6 @@
 import { createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { strings } from '../strings';
+import { tokenMs } from '../tokenValues';
 
 /** Close from inside the sheet with its leave animation. */
 export type CloseSheet = () => void;
@@ -8,9 +9,6 @@ export type CloseSheet = () => void;
 const SWIPE_CLOSE = 80;
 /** Clicks on the scrim right after opening come from the opening tap. */
 const OPEN_GRACE_MS = 350;
-/** Matches `--sheet-ms`: the sheet slides out before it is removed. */
-const LEAVE_MS = 240;
-
 /**
  * A bottom sheet (docs/design/v2 §4, §6): a modal `<dialog>` that slides up
  * over the scrim, closes on Esc, a tap on the scrim or a swipe down. On a
@@ -43,7 +41,8 @@ export function Sheet(props: {
   const close = () => {
     if (leaving()) return;
     setLeaving(true);
-    timer = setTimeout(() => props.onClose(), LEAVE_MS);
+    // The sheet slides out (`--sheet-ms`) before it is removed.
+    timer = setTimeout(() => props.onClose(), tokenMs('--sheet-ms', 240));
   };
 
   const onPointerDown = (e: PointerEvent) => {

@@ -3,10 +3,8 @@
  * depth, done results of one parent folded into "Сделано · N", rows for
  * "+ Добавить шаг". Pure; tested in Node.
  */
-import { markId } from '../../core/ids';
 import type { Id, LocalDate, Node, Snapshot, Weekday } from '../../core/model';
 import { effectiveState, isDoneMark } from '../../core/state';
-import { addDays } from '../../core/time';
 import { children, descendants } from '../../core/tree';
 import { scheduleDays } from '../describe';
 import { shortDate } from '../format';
@@ -103,7 +101,7 @@ export function isDimmed(snapshot: Snapshot, id: Id, viewRoot?: Id): boolean {
 
 const WEEK: Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 
-/** `пн–пт`, `пн ср пт`, `каждый день`: runs of three or more days become a range. */
+/** `пн–пт`, `пн · ср · пт`, `каждый день`: runs of three or more days become a range. */
 export function scheduleShort(days: readonly Weekday[]): string {
   if (days.length === 7) return strings.list.everyDay;
   const idx = WEEK.map((d, i) => (days.includes(d) ? i : -1)).filter((i) => i >= 0);
@@ -117,17 +115,7 @@ export function scheduleShort(days: readonly Weekday[]): string {
     else for (let i = start; i <= end; i++) parts.push(name(idx[i] as number));
     start = end + 1;
   }
-  return parts.join(' ');
-}
-
-/** Days with a done mark among the 7 days ending `today`. */
-export function daysThisWeek(snapshot: Snapshot, nodeId: Id, today: LocalDate): number {
-  let count = 0;
-  for (let i = 0; i < 7; i++) {
-    const mark = snapshot.marks[markId(nodeId, addDays(today, -i))];
-    if (mark && !mark.removed && isDoneMark(mark)) count++;
-  }
-  return count;
+  return parts.join(' · ');
 }
 
 /** Distinct days with a done mark on the node or anywhere below it: "Путь ветки". */
@@ -169,9 +157,9 @@ export function rowMeta(snapshot: Snapshot, id: Id, today: LocalDate): RowMeta |
     return { text: total > 0 ? `${head} · ${strings.list.ofInside(done, total)}` : head };
   }
   if (node.type === 'repeat') {
+    // The days of the schedule; the days done live on the map's orbit, not as "N из 7".
     const days = scheduleDays(node.repeat);
-    const week = strings.list.week(daysThisWeek(snapshot, id, today));
-    return { text: days.length > 0 ? `${scheduleShort(days)} · ${week}` : week };
+    return days.length > 0 ? { text: scheduleShort(days) } : undefined;
   }
   const kids = children(snapshot, id).filter((n) => !n.removed).length;
   if (node.type === 'task' && node.status === 'active' && node.due) {

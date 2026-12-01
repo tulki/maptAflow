@@ -1,6 +1,6 @@
 /**
- * Orbit of days (docs/design/v2 §5 «Карта», 4): seven dots over a result or
- * habit for the last seven days. A day is lit by the node's own done marks
+ * Orbit of days (docs/design/v2 §5 «Карта», 4; v3): seven dots over a result
+ * or habit for the last seven days, in a row with the day names. A day is lit by the node's own done marks
  * and by marks of other nodes that worked toward it. One day, one dot.
  * Pure; tested in Node.
  */
@@ -103,20 +103,18 @@ export interface Dot {
   y: number;
 }
 
-/** Dot radius and how high the arc rises over the node. */
-export const DOT = { r: 4.5, rise: 10, lift: 12 } as const;
+/**
+ * Geometry of the row of days (docs/design/v3): dot radius, distance between
+ * dots, how far over the node the row sits, and where it starts (in line with
+ * the title, after the glyph). The day names are written above the dots.
+ */
+export const DOT = { r: 3.5, step: 20, lift: 9, indent: 30 } as const;
 
-/** Centres of the dots: an arc over the node, oldest on the left. */
+/** Centres of the dots: a row over the node's title, oldest on the left. */
 export function orbitDots(item: Pick<MapItem, 'x' | 'y' | 'w'>, days = ORBIT_DAYS): Dot[] {
-  const span = item.w * 0.66;
-  const left = item.x + (item.w - span) / 2;
   const dots: Dot[] = [];
   for (let i = 0; i < days; i++) {
-    const t = days === 1 ? 0.5 : i / (days - 1);
-    dots.push({
-      x: left + span * t,
-      y: item.y - DOT.lift - Math.sin(Math.PI * t) * DOT.rise,
-    });
+    dots.push({ x: item.x + DOT.indent + DOT.r + i * DOT.step, y: item.y - DOT.lift });
   }
   return dots;
 }

@@ -3,7 +3,7 @@ import * as cmd from '../../core/commands';
 import { markId } from '../../core/ids';
 import { todoFor, type TodoItem } from '../../core/todo';
 import { World } from '../../core/test-utils';
-import { checkState, rowCaption, tapAction, towardOptions, untickSteps } from './logic';
+import { checkState, photoOf, rowCaption, tapAction, towardOptions, untickSteps } from './logic';
 
 function itemOf(w: World, id: string): TodoItem {
   const item = todoFor(w.snapshot, w.today)
@@ -120,5 +120,27 @@ describe('"на что работало"', () => {
     w.run((c) => cmd.remove(c, hidden));
     w.add(w.goal('Другая'), 'task', 'D');
     expect(towardOptions(w.snapshot, a).map((n) => n.id)).toEqual([b]);
+  });
+});
+
+describe('photo of a row', () => {
+  it("gives the first photo of the day's entries, none for other files or hidden ones", () => {
+    const w = new World();
+    const goal = w.goal();
+    const habit = w.add(goal, 'repeat', 'Чтение');
+    w.run((c) => cmd.markDone(c, habit, {}));
+    const item = itemOf(w, habit);
+    expect(photoOf(w.snapshot, item)).toBeUndefined();
+    const mark = item.mark as string;
+    const entry = item.entries[0]!.id;
+    const file = { size: 10, sha256: 'ab', extension: 'pdf', media_type: 'application/pdf' };
+    w.run((c) => cmd.attachPhoto(c, mark, entry, file));
+    expect(photoOf(w.snapshot, itemOf(w, habit))).toBeUndefined();
+    const photo = w.run((c) =>
+      cmd.attachPhoto(c, mark, entry, { ...file, extension: 'jpg', media_type: 'image/jpeg' }),
+    ).events[0]!.target;
+    expect(photoOf(w.snapshot, itemOf(w, habit))).toBe(photo);
+    w.run((c) => cmd.removeAttachment(c, photo));
+    expect(photoOf(w.snapshot, itemOf(w, habit))).toBeUndefined();
   });
 });

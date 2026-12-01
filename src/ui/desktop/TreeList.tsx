@@ -1,7 +1,8 @@
 import { createMemo, createSignal, For, Match, onMount, Show, Switch } from 'solid-js';
-import type { Id, MaptaEvent, Node } from '../../core/model';
+import type { ClosedStatus, Id, MaptaEvent, Node } from '../../core/model';
 import { withUndo } from '../actions';
-import { CheckIcon, RepeatIcon, StarIcon } from '../components/Icons';
+import { CheckIcon, Glyph } from '../components/Icons';
+import { glyphOf } from '../goal/look';
 import { today, useApp } from '../context';
 import { added, indent, outdent, type AddState } from '../goal/inlineAdd';
 import { canHoldSteps, flattenTree, isDimmed, rowIcon, rowMeta, type TreeRow } from '../goal/tree';
@@ -160,6 +161,9 @@ export function TreeList(props: { goalId: Id; selected: Id; onSelect: (id: Id) =
   );
 }
 
+/** Own status for the row's colour; a link has none. */
+const statusOf = (node: Node) => (node.type === 'link' ? 'active' : node.status);
+
 const depthStyle = (depth: number) => ({ '--depth': String(depth) });
 
 function AddInput(props: {
@@ -202,6 +206,7 @@ function NodeRowV2(props: {
   const node = () => app.store.snapshot().byId[props.id] as Node;
   const icon = () => rowIcon(app.store.snapshot(), props.id);
   const meta = () => rowMeta(app.store.snapshot(), props.id, today());
+  const glyph = () => glyphOf(node());
 
   const toggle = async () => {
     const { id, title } = node();
@@ -215,44 +220,39 @@ function NodeRowV2(props: {
       classList={{
         'tree-row--selected': props.selected,
         'tree-row--dim': isDimmed(app.store.snapshot(), props.id, props.goalId),
-        'tree-row--muted': icon() === 'done' || icon() === 'dropped',
+        [`tree-row--${node().type}`]: true,
+        [`tree-row--${statusOf(node())}`]: true,
       }}
       style={depthStyle(props.depth)}
     >
-      <Switch fallback={<span class={`tree-icon tree-icon--${icon()}`} aria-hidden="true" />}>
-        <Match when={icon() === 'open' || icon() === 'done'}>
-          <button
-            type="button"
-            class={`tree-icon tree-icon--${icon()} tree-icon--button`}
-            aria-label={
-              icon() === 'done'
-                ? strings.list.unmark(node().title)
-                : strings.list.mark(node().title)
-            }
-            aria-pressed={icon() === 'done'}
-            onClick={() => void toggle()}
-          >
-            <Show when={icon() === 'done'}>
-              <CheckIcon size={12} />
+      <Show
+        when={icon() === 'open' || icon() === 'done'}
+        fallback={
+          <span class="tree-icon">
+            <Show when={glyph().shape !== 'none'}>
+              <Glyph shape={glyph().shape} state={glyph().state} />
             </Show>
-          </button>
-        </Match>
-        <Match when={icon() === 'leading'}>
-          <span class="tree-icon tree-icon--leading" aria-hidden="true">
-            <StarIcon />
+            {/* A glyph that is only a picture: its status is written for screen readers. */}
+            <Show when={statusOf(node()) !== 'active'}>
+              <span class="visually-hidden">
+                {strings.look.status[statusOf(node()) as ClosedStatus]}
+              </span>
+            </Show>
           </span>
-        </Match>
-        <Match when={icon() === 'repeat'}>
-          <span class="tree-icon tree-icon--repeat" aria-hidden="true">
-            <RepeatIcon />
-          </span>
-        </Match>
-        <Match when={icon() === 'failed'}>
-          <span class="tree-icon tree-icon--failed" aria-hidden="true">
-            {strings.icons.failed}
-          </span>
-        </Match>
-      </Switch>
+        }
+      >
+        <button
+          type="button"
+          class="tree-icon tree-icon--button"
+          aria-label={
+            icon() === 'done' ? strings.list.unmark(node().title) : strings.list.mark(node().title)
+          }
+          aria-pressed={icon() === 'done'}
+          onClick={() => void toggle()}
+        >
+          <Glyph shape={glyph().shape} state={glyph().state} />
+        </button>
+      </Show>
       <button
         type="button"
         class="tree-row__main"

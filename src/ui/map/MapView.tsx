@@ -10,7 +10,7 @@ import {
   untrack,
 } from 'solid-js';
 import { Portal } from 'solid-js/web';
-import type { Id, MaptaEvent, Node } from '../../core/model';
+import type { Id, MaptaEvent } from '../../core/model';
 import { canMove } from '../../core/rules';
 import { nextStep } from '../../core/todo';
 import { weekdayOf } from '../../core/time';
@@ -25,6 +25,7 @@ import { strings } from '../strings';
 import { pushToast } from '../toasts';
 import {
   between,
+  shows,
   opening,
   ensureVisible,
   fit,
@@ -38,13 +39,11 @@ import {
 import { spaceAction, step, type Arrow } from './keys';
 import { hitTest, isInside, layoutTree, type MapItem, type Rect } from './layout';
 import { dotAt, orbitDots, orbitFor, photoIndex, towardIndex, type OrbitDay } from './orbit';
-import { MapScene, readPalette, type Palette, type SceneModel } from './scene';
+import { MapScene, type SceneModel } from './scene';
+import { layoutSizes, readTheme } from './theme';
 
-const ZOOM_MS = 300;
 const DRAG_START = 6;
 const DOUBLE_MS = 320;
-/** Step of the dotted grid behind the map, world px. */
-const GRID = 20;
 
 interface Tip {
   left: number;
@@ -70,9 +69,17 @@ export function MapView(props: {
   const date = today();
   let host!: HTMLDivElement;
   let mini!: HTMLCanvasElement;
+  let corner: HTMLDivElement | undefined;
+  let keysWrap: HTMLDivElement | undefined;
   let input: HTMLInputElement | undefined;
   let scene: MapScene | undefined;
-  let palette: Palette | undefined;
+  // Colours, sizes and durations of tokens.css (read once; the page's styles are loaded).
+  const theme = readTheme();
+  const palette = theme.palette;
+  const metrics = theme.metrics;
+  const sizes = layoutSizes(metrics);
+  /** Height of the minimap with its gap: kept free even while it is hidden. */
+  const minimapRoom = metrics.minimapH + metrics.space2;
   let cam: Camera = { x: 0, y: 0, scale: 1 };
   let frame = 0;
 
@@ -87,6 +94,8 @@ export function MapView(props: {
   const [tip, setTip] = createSignal<Tip>();
   const [drag, setDrag] = createSignal<{ key: string; dx: number; dy: number }>();
   const [drop, setDrop] = createSignal<{ key: string; ok: boolean }>();
+  const [keysOpen, setKeysOpen] = createSignal(false);
+  const [treeShown, setTreeShown] = createSignal(false);
 
   const next = createMemo(() => nextStep(app.store.snapshot(), props.goalId, date));
   const layout = createMemo(() => {
@@ -99,6 +108,7 @@ export function MapView(props: {
       addUnder,
       inputUnder: adding()?.parent,
       next: next(),
+      sizes,
     });
   });
 
@@ -107,17 +117,8 @@ export function MapView(props: {
     const l = layout();
     const indexes = { toward: towardIndex(s), photos: photoIndex(s) };
     const orbits = new Map<string, OrbitDay[]>();
-    const captions = new Map<string, string>();
     for (const item of l.items) {
-      if (!item.id) continue;
-      if (item.orbit) orbits.set(item.key, orbitFor(s, item.id, date, indexes));
-      if (item.caption) {
-        const kids = (l.kids.get(item.key) ?? [])
-          .map((k) => s.byId[k])
-          .filter((n): n is Node => !!n && (n.type === 'task' || n.type === 'leading'));
-        const done = kids.filter((n) => n.type !== 'link' && n.status === 'done').length;
-        captions.set(item.key, strings.map.insideOf(done, kids.length));
-      }
+      if (item.id && item.orbit) orbits.set(item.key, orbitFor(s, item.id, date, indexes));
     }
     return {
       layout: l,
@@ -125,7 +126,6 @@ export function MapView(props: {
       today: date,
       next: next(),
       orbits,
-      captions,
       badge: goalBadge(s, props.goalId, app.store.progress(props.goalId)),
     };
   });
@@ -138,15 +138,17 @@ export function MapView(props: {
     cam = next;
     scene?.setCamera(next);
     // The dotted grid moves and scales with the map.
-    const cell = GRID * next.scale;
+    const cell = metrics.grid * next.scale;
     host.style.backgroundSize = `${cell}px ${cell}px`;
     host.style.backgroundPosition = `${next.x}px ${next.y}px`;
     setCamTick(camTick() + 1);
     setTip(undefined);
+    // The minimap is only worth its corner when part of the tree is off screen.
+    setTreeShown(shows(next, padded(layout().bounds), host.clientWidth, host.clientHeight));
     drawMini();
   }
 
-  function animateTo(target: Camera, ms = ZOOM_MS) {
+  function animateTo(target: Camera, ms = metrics.zoomMs) {
     cancelAnimationFrame(frame);
     const from = cam;
     const start = performance.now();
@@ -159,16 +161,30 @@ export function MapView(props: {
   }
 
   const focusBox = (key: string): Rect => layout().subtree.get(key) ?? layout().bounds;
+  /**
+   * Height kept free at the bottom when fitting: the corner (minimap and zoom)
+   * and the key hints sit there. The minimap counts even when hidden, so that
+   * fitting never depends on whether it is shown.
+   */
+  const bottomReserve = (): number => {
+    const top = host.getBoundingClientRect().top + host.clientHeight;
+    let reserve = 0;
+    for (const el of [corner, keysWrap]) {
+      if (el) reserve = Math.max(reserve, top - el.getBoundingClientRect().top);
+    }
+    if (mini && mini.offsetHeight === 0 && !props.touch) reserve += minimapRoom;
+    return reserve;
+  };
   const fitTo = (key: string) => {
     const v = view();
-    return fit(padded(focusBox(key)), v.w, v.h, props.touch ? 24 : 56);
+    return fit(padded(focusBox(key)), v.w, v.h, props.touch ? 24 : 56, 1, bottomReserve());
   };
   /** Room above for orbits and labels of the top row. */
   const padded = (r: Rect): Rect => ({ x: r.x, y: r.y - 40, w: r.w, h: r.h + 40 });
 
   function zoomBy(factor: number) {
     const v = view();
-    animateTo(zoomAt(cam, v.w / 2, v.h / 2, factor), 160);
+    animateTo(zoomAt(cam, v.w / 2, v.h / 2, factor), metrics.zoomStepMs);
   }
 
   function enter(key: string) {
@@ -198,7 +214,7 @@ export function MapView(props: {
       v.h,
       48,
     );
-    if (target.x !== cam.x || target.y !== cam.y) animateTo(target, 200);
+    if (target.x !== cam.x || target.y !== cam.y) animateTo(target, metrics.panMs);
   }
 
   // ------------------------------------------------------------------ set up
@@ -206,9 +222,18 @@ export function MapView(props: {
   onMount(() => {
     let alive = true;
     void (async () => {
+      // Pixi draws words on a canvas: the faces must be loaded before the first frame.
+      await Promise.all(
+        [
+          `${metrics.fwItem} ${metrics.fsCounter}px ${theme.fonts.count}`,
+          `${metrics.fwRegular} ${metrics.fsStep}px ${theme.fonts.text}`,
+          `${metrics.fwStrong} ${metrics.fsStep}px ${theme.fonts.text}`,
+          `${metrics.fwRegular} ${metrics.fsMeta}px ${theme.fonts.mono}`,
+          `${metrics.fwItem} ${metrics.fsMeta}px ${theme.fonts.mono}`,
+        ].map((font) => document.fonts?.load(font).catch(() => [])),
+      );
       await document.fonts?.ready;
-      palette = readPalette();
-      const created = await MapScene.create(host, palette);
+      const created = await MapScene.create(host, theme);
       if (!alive) {
         created.destroy();
         return;
@@ -226,9 +251,10 @@ export function MapView(props: {
               v.w,
               v.h,
               props.touch ? 24 : 56,
-              props.touch ? 0.7 : 0.9,
+              props.touch ? metrics.openScalePhone : metrics.openScale,
+              bottomReserve(),
             )
-          : fit(padded(l.bounds), v.w, v.h),
+          : fit(padded(l.bounds), v.w, v.h, 56, 1, bottomReserve()),
       );
       setReady(true);
     })();
@@ -673,7 +699,16 @@ export function MapView(props: {
         }
         return;
       }
+      case '?':
+        e.preventDefault();
+        setKeysOpen(!keysOpen());
+        return;
       case 'Escape':
+        if (keysOpen()) {
+          e.preventDefault();
+          setKeysOpen(false);
+          return;
+        }
         if (back()) e.preventDefault();
         return;
       case 'Delete':
@@ -718,11 +753,9 @@ export function MapView(props: {
     const k = Math.min((W - 12) / Math.max(b.w, 1), (H - 12) / Math.max(b.h + 40, 1));
     const ox = (W - b.w * k) / 2 - b.x * k;
     const oy = (H - (b.h + 40) * k) / 2 - (b.y - 40) * k;
-    const p = palette as Palette;
+    const p = palette;
     for (const it of l.items) {
-      ctx.fillStyle = hex(
-        it.kind === 'goal' ? p.ink : it.kind === 'done' ? p.doneSoft : p.control2,
-      );
+      ctx.fillStyle = hex(it.kind === 'goal' ? p.ink : it.kind === 'done' ? p.stack2 : p.curve);
       ctx.fillRect(ox + it.x * k, oy + it.y * k, Math.max(2, it.w * k), Math.max(2, it.h * k));
     }
     miniMap = { k, ox, oy };
@@ -738,7 +771,7 @@ export function MapView(props: {
       requestAnimationFrame(() => {
         miniFrame = 0;
         miniLast = performance.now();
-        if (!mini || !palette || !host) return;
+        if (!mini || !host) return;
         const ctx = mini.getContext('2d');
         if (!ctx) return;
         const dpr = globalThis.devicePixelRatio || 1;
@@ -756,7 +789,7 @@ export function MapView(props: {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         const v = viewRect(cam, host.clientWidth, host.clientHeight);
         ctx.strokeStyle = hex(palette.accent);
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = metrics.lineStrong;
         ctx.strokeRect(
           miniMap.ox + v.x * miniMap.k,
           miniMap.oy + v.y * miniMap.k,
@@ -799,30 +832,33 @@ export function MapView(props: {
   const goalTitle = () => titleOf(app.store.snapshot(), props.goalId);
 
   /** The goal's title, then the branches entered; long names end in "…" (full in the tooltip). */
+  // The goal's own title is at the root of the map: the way shows only inside a branch.
   const crumbNav = () => (
-    <nav class="map__ui map__crumbs" aria-label={strings.map.crumbs}>
-      <For each={crumbs()}>
-        {(item, i) => (
-          <>
-            <Show when={i() > 0}>
-              <span aria-hidden="true">›</span>
-            </Show>
-            <button
-              type="button"
-              class="map__crumb"
-              aria-current={i() === crumbs().length - 1 ? 'location' : undefined}
-              title={titleOf(app.store.snapshot(), item.id)}
-              onClick={() => {
-                setFocus(item.key);
-                animateTo(fitTo(item.key));
-              }}
-            >
-              {titleOf(app.store.snapshot(), item.id)}
-            </button>
-          </>
-        )}
-      </For>
-    </nav>
+    <Show when={crumbs().length > 1}>
+      <nav class="map__ui map__crumbs" aria-label={strings.map.crumbs}>
+        <For each={crumbs()}>
+          {(item, i) => (
+            <>
+              <Show when={i() > 0}>
+                <span aria-hidden="true">›</span>
+              </Show>
+              <button
+                type="button"
+                class="map__crumb"
+                aria-current={i() === crumbs().length - 1 ? 'location' : undefined}
+                title={titleOf(app.store.snapshot(), item.id)}
+                onClick={() => {
+                  setFocus(item.key);
+                  animateTo(fitTo(item.key));
+                }}
+              >
+                {titleOf(app.store.snapshot(), item.id)}
+              </button>
+            </>
+          )}
+        </For>
+      </nav>
+    </Show>
   );
 
   return (
@@ -833,7 +869,7 @@ export function MapView(props: {
       tabindex="0"
       role="application"
       aria-label={strings.map.label(goalTitle())}
-      aria-describedby="map-keys"
+      aria-describedby="map-keys-hint"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -892,6 +928,9 @@ export function MapView(props: {
           />
         )}
       </Show>
+      <span id="map-keys-hint" class="visually-hidden">
+        {strings.map.keysHint}
+      </span>
       <span id="map-input-hint" class="visually-hidden">
         {strings.list.inputHint}
       </span>
@@ -927,21 +966,36 @@ export function MapView(props: {
       </Show>
 
       <Show when={!props.touch}>
-        <ul id="map-keys" class="map__ui map__keys" aria-label={strings.map.keys}>
-          <For each={strings.map.keyList}>
-            {(k) => (
-              <li>
-                <kbd>{k.key}</kbd> {k.label}
-              </li>
-            )}
-          </For>
-        </ul>
+        {/* Key hints folded into a button in the corner; "?" opens them too. */}
+        <div ref={keysWrap} class="map__ui map__keys-wrap">
+          <Show when={keysOpen()}>
+            <ul id="map-keys" class="map__keys" aria-label={strings.map.keys}>
+              <For each={strings.map.keyList}>
+                {(k) => (
+                  <li>
+                    <kbd>{k.key}</kbd> {k.label}
+                  </li>
+                )}
+              </For>
+            </ul>
+          </Show>
+          <button
+            type="button"
+            class="map__keys-toggle"
+            aria-expanded={keysOpen()}
+            aria-controls="map-keys"
+            onClick={() => setKeysOpen(!keysOpen())}
+          >
+            <kbd>?</kbd> {strings.map.keys}
+          </button>
+        </div>
       </Show>
 
-      <div class="map__ui map__corner">
+      <div ref={corner} class="map__ui map__corner">
         <canvas
           ref={mini}
           class="map__mini"
+          classList={{ 'map__mini--hidden': treeShown() }}
           role="img"
           aria-label={strings.map.minimap}
           onPointerDown={onMini}
@@ -961,7 +1015,7 @@ export function MapView(props: {
             aria-label={strings.map.zoomResetLabel}
             onClick={() => {
               const v = view();
-              animateTo(zoomAt(cam, v.w / 2, v.h / 2, 1 / cam.scale), 200);
+              animateTo(zoomAt(cam, v.w / 2, v.h / 2, 1 / cam.scale), metrics.panMs);
             }}
           >
             {strings.map.zoomReset(Math.round((camTick(), cam.scale) * 100))}

@@ -1,65 +1,153 @@
 /*
- * Design tokens (docs/design/v2/README.md §6). Every colour, font, radius,
- * spacing and duration of the app lives here; components use only these
- * variables. Restyling = editing this file. No red anywhere.
+ * Design tokens (docs/design/v2/README.md §6). Every colour, font, size,
+ * radius, line, shadow and duration of the app lives here; components and
+ * the PixiJS map (ui/map/theme.ts) read only these variables. Restyling =
+ * editing this file. No red anywhere.
+ *
+ * The palette and the font families are the v2 values and are not final.
  */
 :root {
-  /* Colours (README §6) */
-  --bg: #f5f6f3;
-  --surface: #ffffff;
-  --ink: #121815;
-  --ink-2: #4f5a54;
-  --line: #e2e5e0;
-  --accent: #0e5e52;
-  --accent-soft: #dcede8;
-  --done: #2452a0;
-  --done-soft: #e6edf8;
-  --signal: #8a3d08;
-  --signal-soft: #fbebdd;
-  --scrim: #5e6662;
+  /* ------------------------------------------------------------ colours (v3) */
+  /* Paper and ink. */
+  --paper: #f9f6f0;
+  --paper-tinted: #f3efe6;
+  --paper-pill: #f2eee6;
+  --ink: #181715;
+  --ink-2: #5c5852;
+  /* #78736A of the mockups fails AA on paper (4.4:1); darkened to pass on both papers. */
+  --ink-3: #6e6960;
+  --line: rgb(24 23 21 / 9%);
+  --line-2: rgb(24 23 21 / 16%);
+  /* Accent and "done": book indigo. No red, no green. */
+  --accent: #254496;
+  --accent-wash: #eef2fa;
+  --accent-border: rgb(37 68 150 / 28%);
+  /* "Не получилось": warm sienna; text uses a darker shade for AA on tinted paper. */
+  --signal: #a85a26;
+  --signal-ink: #9a5222;
+  --signal-soft: rgb(168 90 38 / 10%);
 
-  /* Supporting shades taken from the v2 mockups */
-  --on-accent: #ffffff;
-  --accent-hover: #0a463d;
-  --accent-faint: #f0f6f4;
-  --stepper-bg: #f0f2ef;
-  --line-soft: #eceeea;
-  --control: #a3aba6;
-  --control-2: #c9cfcb;
-  --chip-line: #d5dbd7;
-  --dashed: #b9c2bd;
-  --segment: #e8ebe6;
-  --placeholder: #d9ded9;
+  /* v2 names, mapped onto v3 */
+  --bg: var(--paper);
+  --surface: var(--paper);
+  --accent-soft: var(--accent-wash);
+  --done: var(--accent);
+  --done-soft: var(--accent-wash);
+  --scrim: #5e5a53;
+  --on-accent: var(--paper);
+  --accent-hover: #1b336f;
+  --accent-faint: var(--accent-wash);
+  --stepper-bg: rgb(24 23 21 / 5%);
+  --line-soft: var(--line);
+  --control: var(--ink-2);
+  --control-2: var(--line-2);
+  --chip-line: var(--line-2);
+  --dashed: #d0c9bc;
+  --segment: rgb(24 23 21 / 5%);
+  --placeholder: #e5e0d6;
   --toast-bg: var(--ink);
-  --toast-ink: var(--bg);
-  --toast-action: #8fd3c4;
-  --shadow-toast: 0 8px 24px rgb(18 24 21 / 18%);
-  --shadow-accent: 0 8px 20px rgb(14 94 82 / 28%);
-  --shadow-menu: 0 8px 24px rgb(18 24 21 / 14%);
-  --shadow-card: 0 1px 3px rgb(18 24 21 / 8%);
+  --toast-ink: var(--paper);
+  --toast-action: #b9c7ec;
+  --grid-dot: rgb(24 23 21 / 7.5%);
 
-  /* Fonts */
-  --font-heading: 'Manrope Variable', 'Manrope', system-ui, sans-serif;
-  --font-text: 'Inter Variable', 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-  --fs-display: 34px;
-  --fs-sheet: 26px;
-  --fs-title: 22px;
-  --fs-lead: 17px;
-  --fs-item: 16px;
-  --fs-body: 15px;
-  --fs-small: 14px;
-  --fs-caption: 13px;
-  --fs-cap: 12px;
-  --fw-heading: 800;
-  --fw-strong: 600;
+  /* The map draws with opaque colours (PixiJS): the same tones, flattened on paper. */
+  --map-paper: #f9f6f0;
+  --map-ink: #181715;
+  --map-ink-2: #5c5852;
+  --map-ink-3: #6e6960;
+  --map-accent: #254496;
+  --map-accent-wash: #eef2fa;
+  --map-accent-border: #b5c1de;
+  --map-signal: #a85a26;
+  --map-signal-ink: #9a5222;
+  --map-signal-soft: #f1e6dc;
+  --map-curve: #cfc9be;
+  --map-curve-failed: #d6b49e;
+  --map-dashed: #d0c9bc;
+  --map-pill: #f2eee6;
+  --map-pill-line: #d9d5ce;
+  --map-stack-1: #d5cfc4;
+  --map-stack-2: #b8b2a7;
+  --map-stack-3: #8f8b84;
+
+  /* ------------------------------------------------------------ shadows */
+  /* No shadows on paper; only what floats above it (plashki, menus) keeps a soft one. */
+  --shadow-toast: 0 8px 24px rgb(24 23 21 / 18%);
+  --shadow-accent: none;
+  --shadow-menu: 0 8px 24px rgb(24 23 21 / 14%);
+  --shadow-card: none;
+  --ring-soft: 0 0 0 3px var(--accent-soft);
+  --ring-soft-wide: 0 0 0 4px var(--accent-soft);
+  --ring-inset: inset 0 0 0 var(--line-focus) var(--accent);
+
+  /* -------------------------------------------------------------- fonts */
+  /* What counts toward the goal (goals, results): Literata. Process (steps,
+     habits, controls): Golos Text. Metadata, fractions, dates: IBM Plex Mono. */
+  --font-count: 'Literata Variable', Literata, Georgia, serif;
+  --font-text: 'Golos Text Variable', 'Golos Text', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-heading: var(--font-count);
+
+  /* Five sizes, no more. */
+  --fs-1: 12px;
+  --fs-2: 14px;
+  --fs-3: 17px;
+  --fs-4: 28px;
+  --fs-5: 56px;
+
+  /* Roles, mapped onto the five sizes. */
+  --fs-counter: var(--fs-5);
+  --fs-display: var(--fs-4);
+  --fs-goal: var(--fs-4);
+  --fs-sheet: var(--fs-4);
+  --fs-panel-title: var(--fs-4);
+  --fs-title: var(--fs-4);
+  --fs-brand: var(--fs-2);
+  --fs-input: var(--fs-3);
+  --fs-lead: var(--fs-3);
+  --fs-item: var(--fs-3);
+  --fs-body: var(--fs-2);
+  --fs-small: var(--fs-2);
+  --fs-caption: var(--fs-1);
+  --fs-cap: var(--fs-1);
+  --fs-micro: var(--fs-1);
+  --fw-regular: 400;
   --fw-item: 500;
+  --fw-strong: 600;
+  --fw-heading: 500;
   --tracking-cap: 0.06em;
-  --tracking-display: -0.02em;
+  --tracking-label: 0.04em;
+  --tracking-title: -0.015em;
+  --tracking-display: -0.025em;
+  --tracking-counter: -0.03em;
+  --lh-counter: 0.94;
+  --lh-tight: 1.08;
+  --lh-title: 1.2;
+  --lh-snug: 1.32;
   --line-height: 1.45;
+  --lh-loose: 1.52;
 
-  /* Radii */
+  /* The tree (map and list): results in Literata, steps in Golos, meta in mono. */
+  --fs-node-root: var(--fs-3);
+  --fs-node-result: var(--fs-3);
+  --fs-node-step: var(--fs-2);
+  --fs-node-folder: var(--fs-2);
+  --fs-node-meta: var(--fs-1);
+  --fw-node-root: var(--fw-item);
+  --fw-node-result: var(--fw-item);
+  --fw-node-step: var(--fw-regular);
+  --fw-node-folder: var(--fw-item);
+
+  /* ---------------------------------------------------------- lines */
+  --hairline: 1px;
+  --border-width: 1px;
+  --line-strong: 1.5px;
+  --line-focus: 2px;
+  --focus-offset: 2px;
+
+  /* ---------------------------------------------------------- radii */
   --radius-s: 6px;
+  --radius-tab: 9px;
   --radius-m: 10px;
   --radius-field: 12px;
   --radius-input: 14px;
@@ -67,8 +155,11 @@
   --radius-sheet: 24px;
   --radius-button: 28px;
   --radius-pill: 999px;
+  --bar-radius: var(--radius-pill);
+  --handle-radius: 3px;
 
-  /* Spacing: 4px grid, 20px screen gutter */
+  /* ------------------------------------------- spacing: 4px grid, 20px gutter */
+  --space-half: 2px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -80,14 +171,30 @@
   --gap-tight: 10px;
   --gap-row: 6px;
   --indent: 20px;
+  --sidebar-pad: 14px;
+  --column-pad: 40px;
+  --panel-pad-y: 28px;
+  --sheet-bottom: 28px;
+  --input-pad-em: 0.85em;
 
-  /* Sizes */
+  /* ---------------------------------------------------------- sizes */
   --touch: 44px;
   --row: 60px;
+  --row-s: 48px;
+  --list-row: 50px;
+  --field-h: 52px;
+  --control-h: 36px;
   --check: 28px;
+  --glyph: 20px;
+  --glyph-line: 1.65px;
+  --glyph-mark: 1.35px;
+  --check-small: 24px;
+  --checkbox: 20px;
   --button-h: 56px;
   --button-h-sheet: 54px;
-  --goal-card: 136px;
+  --bar-height: 76px;
+  --bar-h: 4px;
+  --bar-wide-max: 420px;
   --content-width: 720px;
   --sidebar-width: 280px;
   --sidebar-min: 220px;
@@ -96,21 +203,77 @@
   --tree-row: 48px;
   --tree-indent: 32px;
   --tree-icon: 22px;
-  --fs-goal: 32px;
-  --fs-panel-title: 24px;
-  --fs-brand: 20px;
+  --tree-glyph: 18px;
   --sheet-width: 480px;
-  --border-width: 1px;
-  --closed-opacity: 0.4;
+  --sheet-tall: 600px;
+  --sheet-tall-phone: 660px;
+  --sheet-grip: 26px;
+  --handle-w: 40px;
+  --handle-h: 5px;
+  --dash-w: 22px;
+  --photo: 76px;
+  /* The day's photo in a row of «Сегодня» (drawn from M6 on). */
+  --photo-thumb-w: 56px;
+  --photo-thumb-h: 40px;
+  --menu-min: 260px;
+  --menu-max-h: 480px;
+  --timeline-date: 4.5em;
+  --stepper-value: 64px;
+  --tip-max: 260px;
+  /* The panel's title at rest: lines before "…". */
+  --title-lines: 3;
+  /* A goal's title in the sidebar: lines before "…". */
+  --sidebar-title-lines: 2;
+  --toast-max: 440px;
+  --toast-bottom-phone: 112px;
   --minimap-w: 152px;
   --minimap-h: 96px;
   /* Width kept free on the map's right for the minimap and zoom (zoom bar is the wider). */
   --map-corner: 232px;
+  --grid: 20px;
 
-  /* Motion */
+  /* ------------------------------------------------- the map (PixiJS reads these) */
+  /* No cards: a glyph, a title and a mono line on paper. Sizes are the slots of the layout. */
+  --map-root-w: 220px;
+  --map-root-h: 132px;
+  --map-result-w: 236px;
+  --map-result-h: 44px;
+  --map-step-w: 224px;
+  --map-step-h: 38px;
+  --map-folder-h: 28px;
+  --map-col-gap: 64px;
+  --map-row-gap: 18px;
+  --map-orbit-room: 34px;
+  --map-label-room: 0px;
+  --map-caption-room: 0px;
+  --map-glyph: 20px;
+  --map-glyph-gap: 10px;
+  --map-edge: 1.15px;
+  --map-edge-path: 1.35px;
+  --map-glyph-line: 1.65px;
+  --map-select-pad: 8px;
+  --map-select-radius: 10px;
+  --map-pill-h: 36px;
+  --map-meta-gap: 3px;
+  --map-reason-pad: 8px;
+  --map-orbit-dot: 3.5px;
+  /* The first view fits the whole tree while words stay this large or larger. */
+  --map-open-scale: 0.75;
+  --map-open-scale-phone: 0.7;
+  --map-outside-alpha: 0.15;
+  --map-drag-alpha: 0.85;
+
+  /* ------------------------------------------------ states and motion */
+  --disabled-opacity: 0.5;
+  --press-scale: 0.9;
+  --toast-shift: 8px;
   --sheet-ms: 240ms;
   --check-ms: 150ms;
   --toast-ms: 200ms;
+  --recache-ms: 160ms;
+  --zoom-ms: 300ms;
+  --zoom-step-ms: 160ms;
+  --pan-ms: 200ms;
 
   /* Names used by the screens that stage B will redo; mapped onto v2 tokens. */
   --color-bg: var(--bg);
@@ -137,6 +300,5 @@
   --font-weight-normal: 400;
   --font-weight-strong: 650;
   --radius-l: var(--radius-card);
-  --border-dashed: 1px dashed var(--color-dropped);
-  --shadow: 0 2px 10px rgb(23 32 28 / 12%);
+  --shadow: none;
 }

@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, Match, onCleanup, onMount, Show, Switch } from 'solid-js';
+import { createEffect, createSignal, For, Match, Show, Switch } from 'solid-js';
 import type { ClosedStatus, GoalNode, Id, Node, Weekday } from '../../core/model';
 import { allowedStatuses, needsCountConfirmation } from '../../core/rules';
 import { weeklyRule } from '../../core/todo';
@@ -173,51 +173,70 @@ function report(result: { ok: boolean; error?: { message: string } }) {
   if (!result.ok && result.error) pushToast({ text: result.error.message });
 }
 
+/**
+ * The title of the panel. At rest: at most three lines, then "…", the full
+ * title in the tooltip. A click (or Enter on it) turns it into a field that
+ * grows with the text; Enter saves, Esc puts it back.
+ */
 function TitleInput(props: { node: Node }) {
   const app = useApp();
+  const [editing, setEditing] = createSignal(false);
   const save = (value: string) => {
     if (value.trim() !== '' && value.trim() !== props.node.title) {
       void app.commands.rename(props.node.id, value).then(report);
     }
   };
-  let field!: HTMLTextAreaElement;
-  /** A long title wraps onto more lines instead of running out of the panel. */
+  let field: HTMLTextAreaElement | undefined;
   const grow = () => {
+    if (!field) return;
     field.style.height = 'auto';
     field.style.height = `${field.scrollHeight}px`;
   };
   createEffect(() => {
+    if (!editing() || !field) return;
     field.value = props.node.title;
     grow();
-  });
-  onMount(() => {
-    const resize = new ResizeObserver(grow);
-    resize.observe(field);
-    onCleanup(() => resize.disconnect());
+    field.focus();
+    field.select();
   });
   return (
-    <textarea
-      ref={field}
-      class="item-panel__title"
-      rows={1}
-      aria-label={strings.panel.title}
-      onInput={grow}
-      onKeyDown={(e) => {
-        // One line of text: Enter saves, as before.
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          e.currentTarget.blur();
-        }
-        if (e.key === 'Escape') {
-          e.currentTarget.value = props.node.title;
-          e.currentTarget.blur();
-        }
-      }}
-      onBlur={(e) => {
-        const value = e.currentTarget.value.replace(/\s*\n\s*/g, ' ');
-        save(value);
-      }}
-    />
+    <Show
+      when={editing()}
+      fallback={
+        <button
+          type="button"
+          class="item-panel__title item-panel__title--view"
+          title={props.node.title}
+          aria-label={strings.panel.rename(props.node.title)}
+          onClick={() => setEditing(true)}
+        >
+          <span class="item-panel__title-text">{props.node.title}</span>
+        </button>
+      }
+    >
+      <textarea
+        ref={field}
+        class="item-panel__title"
+        rows={1}
+        aria-label={strings.panel.title}
+        onInput={grow}
+        onKeyDown={(e) => {
+          // One line of text: Enter saves.
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            e.currentTarget.blur();
+          }
+          if (e.key === 'Escape') {
+            e.currentTarget.value = props.node.title;
+            e.currentTarget.blur();
+          }
+        }}
+        onBlur={(e) => {
+          save(e.currentTarget.value.replace(/\s*\n\s*/g, ' '));
+          setEditing(false);
+        }}
+      />
+    </Show>
   );
 }
 
