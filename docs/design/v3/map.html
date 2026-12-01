@@ -1,0 +1,1380 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>maptA · Экран «Карта» · 1440×900</title>
+
+  <!-- Кириллические шрифты: книжная антиква Literata, основной гротеск Golos Text и моноширинный IBM Plex Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Literata:ital,opsz,wght@0,7..72,400..600;1,7..72,400&display=swap"
+    rel="stylesheet"
+  />
+
+  <style>
+    /* ==========================================================================
+       1. СБРОС, ТАБЛИЧНЫЕ ЦИФРЫ И ДИЗАЙН-ТОКЕНЫ СИСТЕМЫ maptA
+       ========================================================================== */
+    :root {
+      --backdrop: #E5E1D7;
+      --paper-main: #FAF8F5;
+      --paper-tinted: #F4F0E8;
+      --paper-pill: #F2EEE6;
+
+      --ink-primary: #171614;
+      --ink-secondary: #5C5852;
+      --ink-muted: #8F8B84;
+      --ink-failed: #6E5649;
+
+      --accent: #254496;
+      --accent-wash: #EEF2FA;
+      --accent-border: rgba(37, 68, 150, 0.28);
+
+      --sienna: #A85A26;
+      --sienna-wash: rgba(168, 90, 38, 0.08);
+      --sienna-line: #D6B49E;
+
+      --hairline: rgba(23, 22, 20, 0.09);
+      --hairline-strong: rgba(23, 22, 20, 0.16);
+      --curve-default: #CFC9BE;
+      --curve-dashed: #D0C9BC;
+
+      --font-serif: 'Literata', Georgia, serif;
+      --font-sans: 'Golos Text', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'IBM Plex Mono', monospace;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+      font-variant-numeric: tabular-nums lining-nums;
+    }
+
+    body {
+      background-color: var(--backdrop);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      padding: 36px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Скрытые нативные чекбоксы для интерактивных переключений без JS */
+    .sr-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* ==========================================================================
+       2. ДЕСКТОПНОЕ ОКНО 1440×900px (БЕЗ ТЕНЕЙ, ТОЛЬКО 1PX HAIRLINE)
+       ========================================================================== */
+    .desktop-artboard {
+      width: 1440px;
+      height: 900px;
+      background-color: var(--paper-main);
+      border: 1px solid rgba(23, 22, 20, 0.14);
+      border-radius: 14px;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 248px 852px 340px;
+      grid-template-rows: 900px;
+      flex-shrink: 0;
+    }
+
+    /* ==========================================================================
+       3. ЛЕВАЯ ПАНЕЛЬ: СПИСОК ЦЕЛЕЙ И ГРАММАТИКА ФОРМ (248px)
+       ========================================================================== */
+    .left-pane {
+      width: 248px;
+      height: 900px;
+      background-color: var(--paper-tinted);
+      border-right: 1px solid var(--hairline);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .left-top-header {
+      height: 56px;
+      padding: 0 18px;
+      border-bottom: 1px solid var(--hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand-wordmark {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+    }
+
+    /* Тихий переключатель «Сегодня / Карта» */
+    .mode-switch {
+      display: inline-flex;
+      align-items: center;
+      background-color: rgba(23, 22, 20, 0.05);
+      border: 1px solid var(--hairline);
+      border-radius: 6px;
+      padding: 2px;
+    }
+
+    .mode-tab {
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 500;
+      line-height: 1;
+      padding: 5px 8px;
+      border-radius: 4px;
+      color: var(--ink-secondary);
+      text-decoration: none;
+      cursor: default;
+    }
+
+    .mode-tab--active {
+      background-color: var(--paper-main);
+      color: var(--ink-primary);
+      border: 1px solid var(--hairline);
+    }
+
+    /* Список целей */
+    .goals-nav {
+      padding: 18px 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .goal-nav-item {
+      position: relative;
+      padding: 13px 18px 13px 20px;
+      border-bottom: 1px solid var(--hairline);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      transition: background-color 0.16s ease;
+    }
+
+    .goal-nav-item:first-child {
+      border-top: 1px solid var(--hairline);
+    }
+
+    .goal-nav-item:hover {
+      background-color: rgba(23, 22, 20, 0.025);
+    }
+
+    .goal-nav-item--active {
+      background-color: var(--accent-wash);
+    }
+
+    .goal-nav-item--active::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 2.5px;
+      background-color: var(--accent);
+    }
+
+    .goal-nav-title {
+      font-family: var(--font-serif);
+      font-size: 16px;
+      font-weight: 500;
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+      color: var(--ink-primary);
+    }
+
+    .goal-nav-item--active .goal-nav-title {
+      color: var(--accent);
+    }
+
+    .goal-nav-meta {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    .goal-nav-item--active .goal-nav-meta {
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    /* Нижняя легенда форм и кнопка новой цели */
+    .left-footer {
+      padding: 16px 18px 20px;
+      border-top: 1px solid var(--hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .shape-legend {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .shape-legend-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+
+    .new-goal-btn {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--hairline-strong);
+      background-color: transparent;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .new-goal-btn:hover {
+      background-color: rgba(23, 22, 20, 0.035);
+      border-color: rgba(23, 22, 20, 0.28);
+    }
+
+    /* ==========================================================================
+       4. ЦЕНТРАЛЬНАЯ ПАНЕЛЬ: ДЕРЕВО КАРТЫ СЛЕВА НАПРАВО (852×900px)
+       ========================================================================== */
+    .center-pane {
+      width: 852px;
+      height: 900px;
+      background-color: var(--paper-main);
+      background-image: radial-gradient(rgba(23, 22, 20, 0.075) 1px, transparent 1px);
+      background-size: 24px 24px;
+      background-position: 12px 12px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .map-topbar {
+      height: 56px;
+      padding: 0 28px;
+      background-color: rgba(250, 248, 245, 0.88);
+      border-bottom: 1px solid var(--hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .map-breadcrumb {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .map-breadcrumb strong {
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .map-controls-meta {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    /* Рабочее полотно карты 852 × 844px */
+    .map-workspace {
+      width: 852px;
+      height: 844px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .map-wires-svg {
+      position: absolute;
+      inset: 0;
+      width: 852px;
+      height: 844px;
+      pointer-events: none;
+      display: block;
+    }
+
+    /* --------------------------------------------------------------------------
+       КОРЕНЬ ЦЕЛИ (x=36, y=344)
+       -------------------------------------------------------------------------- */
+    .map-root-node {
+      position: absolute;
+      left: 36px;
+      top: 344px;
+      width: 148px;
+    }
+
+    .root-counter-row {
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+    }
+
+    .root-counter-big {
+      font-family: var(--font-serif);
+      font-size: 56px;
+      font-weight: 500;
+      line-height: 0.94;
+      letter-spacing: -0.03em;
+      color: var(--ink-primary);
+    }
+
+    .root-counter-total {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--ink-secondary);
+    }
+
+    .root-goal-title {
+      margin-top: 10px;
+      font-family: var(--font-serif);
+      font-size: 20px;
+      font-weight: 500;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+    }
+
+    .root-sub-meta {
+      margin-top: 5px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    /* --------------------------------------------------------------------------
+       СВЁРНУТАЯ ГРУППА «Сделано · 23» (x=284, y=74)
+       -------------------------------------------------------------------------- */
+    .map-collapsed-pill {
+      position: absolute;
+      left: 284px;
+      top: 74px;
+      height: 36px;
+      padding: 0 13px 0 11px;
+      background-color: var(--paper-pill);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 99px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: border-color 0.16s ease, background-color 0.16s ease;
+    }
+
+    .map-collapsed-pill:hover {
+      border-color: rgba(23, 22, 20, 0.3);
+      background-color: #ECE7DD;
+    }
+
+    .collapsed-pill-label {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+
+    /* --------------------------------------------------------------------------
+       УЗЛЫ ВЕТОК (БЕЗ КАРТОЧЕК И ТЕНЕЙ, СТРОГАЯ ОПТИЧЕСКАЯ ГЕОМЕТРИЯ)
+       -------------------------------------------------------------------------- */
+    .map-node {
+      position: absolute;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .node-glyph-slot {
+      width: 20px;
+      height: 20px;
+      margin-top: 1px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .node-body {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .node-title {
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 1.32;
+      letter-spacing: -0.01em;
+      color: var(--ink-primary);
+    }
+
+    .node-meta {
+      margin-top: 3px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.35;
+      color: var(--ink-secondary);
+    }
+
+    /* Ветка 1: Результат «Прочитать „Записки из подполья“» (x=284, y=184) */
+    .node-branch-1 {
+      left: 284px;
+      top: 184px;
+      width: 232px;
+    }
+
+    /* Дочерний узел 1.1: Сделан (x=572, y=148) */
+    .node-child-1a {
+      left: 572px;
+      top: 148px;
+      width: 230px;
+    }
+
+    .node-child-1a .node-title {
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--ink-muted);
+      text-decoration: line-through;
+      text-decoration-thickness: 1px;
+      text-decoration-color: rgba(143, 139, 132, 0.55);
+    }
+
+    /* Дочерний узел 1.2: Следующий шаг (x=572, y=220), интерактивный CSS-чекбокс */
+    .node-child-1b {
+      left: 572px;
+      top: 220px;
+      width: 244px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .node-child-1b .node-title {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      transition: color 0.16s ease;
+    }
+
+    .node-child-1b .node-meta {
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    .child-step-fill {
+      fill: transparent;
+      transition: fill 0.18s ease;
+    }
+
+    .child-step-dot {
+      opacity: 1;
+      transition: opacity 0.14s ease;
+    }
+
+    .child-step-check {
+      opacity: 0;
+      transition: opacity 0.18s ease;
+    }
+
+    .node-child-1b:has(.sr-input:checked) .child-step-fill {
+      fill: var(--accent);
+    }
+
+    .node-child-1b:has(.sr-input:checked) .child-step-dot {
+      opacity: 0;
+    }
+
+    .node-child-1b:has(.sr-input:checked) .child-step-check {
+      opacity: 1;
+    }
+
+    .node-child-1b:has(.sr-input:checked) .node-title {
+      color: var(--ink-muted);
+      text-decoration: line-through;
+      text-decoration-thickness: 1px;
+    }
+
+    /* Ветка 2: ВЫБРАННАЯ ПРИВЫЧКА «Чтение 30 минут» (x=284, y=366) */
+    .node-branch-2-selected {
+      left: 272px;
+      top: 332px;
+      width: 288px;
+      padding: 10px 14px 12px 12px;
+      background-color: var(--accent-wash);
+      border: 1px solid var(--accent-border);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    /* Ряд из 7 точек последних дней над заголовком привычки */
+    .habit-dots-bar {
+      padding-left: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .habit-dots-week {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .habit-day-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .habit-day-lbl {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      line-height: 1;
+      color: var(--ink-secondary);
+    }
+
+    .habit-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      border: 1.25px solid var(--accent);
+      background-color: transparent;
+      display: block;
+    }
+
+    .habit-dot--done {
+      background-color: var(--accent);
+    }
+
+    .habit-dots-count {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--accent);
+    }
+
+    .node-selected-main {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .node-branch-2-selected .node-title {
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .node-branch-2-selected .node-meta {
+      color: #365094;
+    }
+
+    /* Ветка 3: Результат «Книжный клуб 14 декабря» (x=284, y=544) */
+    .node-branch-3 {
+      left: 284px;
+      top: 544px;
+      width: 236px;
+    }
+
+    .node-doc-inline {
+      margin-top: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-secondary);
+    }
+
+    /* Дочерний узел 3.1: Шаг (x=572, y=548) */
+    .node-child-3a {
+      left: 572px;
+      top: 548px;
+      width: 236px;
+    }
+
+    .node-child-3a .node-title {
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--ink-primary);
+    }
+
+    /* Ветка 4: Не получилось «Читать по 2 часа перед сном» (x=284, y=696) */
+    .node-branch-4-failed {
+      left: 284px;
+      top: 696px;
+      width: 274px;
+    }
+
+    .node-branch-4-failed .node-title {
+      color: var(--ink-failed);
+    }
+
+    .node-sienna-reason {
+      margin-top: 5px;
+      padding-left: 8px;
+      border-left: 1.5px solid var(--sienna);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      line-height: 1.35;
+      color: var(--sienna);
+    }
+
+    /* ==========================================================================
+       5. ПРАВАЯ ПАНЕЛЬ: ИНСПЕКТОР ВЫБРАННОЙ ВЕТКИ (340px)
+       ========================================================================== */
+    .right-pane {
+      width: 340px;
+      height: 900px;
+      background-color: var(--paper-tinted);
+      border-left: 1px solid var(--hairline);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .inspector-scroll {
+      padding: 20px 24px 24px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .inspector-type-header {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+    }
+
+    .inspector-title {
+      margin-top: 8px;
+      font-family: var(--font-serif);
+      font-size: 24px;
+      font-weight: 500;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+    }
+
+    /* Интерактивный переключатель «Сделано сегодня, 1 декабря» */
+    .today-done-toggle {
+      margin-top: 18px;
+      padding: 11px 13px;
+      border-radius: 8px;
+      border: 1px solid var(--hairline-strong);
+      background-color: var(--paper-main);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.16s ease, background-color 0.16s ease;
+    }
+
+    .today-done-toggle:has(.sr-input:checked) {
+      border-color: var(--accent-border);
+      background-color: var(--accent-wash);
+    }
+
+    .toggle-sq-box {
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      border: 1.5px solid var(--ink-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background-color 0.16s ease, border-color 0.16s ease;
+    }
+
+    .today-done-toggle:has(.sr-input:checked) .toggle-sq-box {
+      background-color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .toggle-sq-check {
+      opacity: 0;
+      transition: opacity 0.16s ease;
+    }
+
+    .today-done-toggle:has(.sr-input:checked) .toggle-sq-check {
+      opacity: 1;
+    }
+
+    .today-done-label {
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .today-done-toggle:has(.sr-input:checked) .today-done-label {
+      color: var(--accent);
+    }
+
+    /* Секции правой панели */
+    .inspector-section {
+      margin-top: 24px;
+      padding-top: 18px;
+      border-top: 1px solid var(--hairline);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .inspector-section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .inspector-section-label {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .inspector-section-mono {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+    }
+
+    /* Интерактивные кнопки дней недели (пн — вс) */
+    .weekday-pills-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+    }
+
+    .weekday-pill {
+      height: 34px;
+      border-radius: 6px;
+      border: 1px solid var(--hairline-strong);
+      background-color: var(--paper-main);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+    }
+
+    .weekday-pill:has(.sr-input:checked) {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #FAF8F5;
+      font-weight: 500;
+    }
+
+    /* Синхронизированная лента последних 7 дней (25 ноя — 1 дек) */
+    .history-strip-box {
+      margin-top: 14px;
+      padding: 11px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--hairline);
+      background-color: var(--paper-main);
+    }
+
+    .history-strip-meta {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-secondary);
+      margin-bottom: 9px;
+    }
+
+    .history-strip-dots {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+
+    .history-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .history-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent);
+      background-color: transparent;
+    }
+
+    .history-dot--done {
+      background-color: var(--accent);
+    }
+
+    .history-day-name {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--ink-muted);
+    }
+
+    /* Заметка и иллюстрация книжного разворота в стиле Apple Journal */
+    .editorial-note-text {
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      line-height: 1.52;
+      color: var(--ink-primary);
+    }
+
+    .journal-attachment {
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .journal-spread-art {
+      width: 100%;
+      height: 108px;
+      border-radius: 8px;
+      overflow: hidden;
+      background-color: #EAE3D5;
+    }
+
+    .journal-spread-caption {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-secondary);
+    }
+
+    /* Подвал правой панели */
+    .inspector-footer {
+      padding: 14px 24px 18px;
+      border-top: 1px solid var(--hairline);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================
+       ДЕСКТОПНЫЙ ЭКРАН «КАРТА» · 1440 × 900 PX
+       ======================================================================== -->
+  <div class="desktop-artboard" role="application" aria-label="maptA — Карта цели «100 книг»">
+
+    <!-- ======================================================================
+         1. ЛЕВАЯ ПАНЕЛЬ: СПИСОК ЦЕЛЕЙ (248px)
+         ====================================================================== -->
+    <aside class="left-pane" aria-label="Цели">
+      <div>
+        <div class="left-top-header">
+          <span class="brand-wordmark">maptA</span>
+          <nav class="mode-switch" aria-label="Режим просмотра">
+            <span class="mode-tab">Сегодня</span>
+            <span class="mode-tab mode-tab--active">Карта</span>
+          </nav>
+        </div>
+
+        <div class="goals-nav" role="list">
+          <!-- Активная цель: 100 книг -->
+          <div class="goal-nav-item goal-nav-item--active" role="listitem" aria-current="page">
+            <span class="goal-nav-title">100 книг</span>
+            <span class="goal-nav-meta">23 / 100</span>
+          </div>
+
+          <!-- Бинарная цель: Полумарафон (без счётчика) -->
+          <div class="goal-nav-item" role="listitem">
+            <span class="goal-nav-title">Полумарафон</span>
+            <span class="goal-nav-meta">весна</span>
+          </div>
+
+          <!-- Второстепенная цель: Английский C1 -->
+          <div class="goal-nav-item" role="listitem">
+            <span class="goal-nav-title">Английский C1</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="left-footer">
+        <div class="shape-legend" aria-label="Типы узлов">
+          <div class="shape-legend-row">
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <circle cx="10" cy="10" r="7.5" stroke="#5C5852" stroke-width="1.65" />
+            </svg>
+            <span>Шаг — круг</span>
+          </div>
+          <div class="shape-legend-row">
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M10 2L18 10L10 18L2 10Z" stroke="#5C5852" stroke-width="1.65" stroke-linejoin="round" />
+            </svg>
+            <span>Результат — ромб</span>
+          </div>
+          <div class="shape-legend-row">
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <rect x="2.5" y="2.5" width="15" height="15" rx="4.5" stroke="#5C5852" stroke-width="1.65" />
+              <path d="M6.5 8.3C6.5 7.3 7.3 6.5 8.3 6.5H13.2M13.2 6.5L11.7 5M13.2 6.5L11.7 8" stroke="#5C5852" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M13.5 11.7C13.5 12.7 12.7 13.5 11.7 13.5H6.8M6.8 13.5L8.3 12M6.8 13.5L8.3 15" stroke="#5C5852" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>Привычка — квадрат</span>
+          </div>
+        </div>
+
+        <button type="button" class="new-goal-btn">+ Новая цель</button>
+      </div>
+    </aside>
+
+    <!-- ======================================================================
+         2. ЦЕНТРАЛЬНАЯ ПАНЕЛЬ: ДЕРЕВО КАРТЫ (852 × 900px)
+         ====================================================================== -->
+    <main class="center-pane" aria-label="Карта пути цели «100 книг»">
+      <header class="map-topbar">
+        <div class="map-breadcrumb">
+          <strong>100 книг</strong>
+          <span>·</span>
+          <span>карта пути</span>
+        </div>
+        <div class="map-controls-meta">100% · вся карта</div>
+      </header>
+
+      <div class="map-workspace">
+        <!-- SVG-слой тонких кривых Безье и направляющего меридиана (точные пиксельные координаты) -->
+        <svg class="map-wires-svg" viewBox="0 0 852 844" fill="none" aria-hidden="true">
+          <!-- Тонкий вертикальный меридиан между корнем и ветками (x=196) -->
+          <line x1="196" y1="48" x2="196" y2="796" stroke="rgba(23, 22, 20, 0.08)" stroke-width="1" />
+          <circle cx="196" cy="382" r="3" fill="#FAF8F5" stroke="#8F8B84" stroke-width="1.25" />
+
+          <!-- Кривая к свёрнутой группе «Сделано · 23» (от (196, 382) к (284, 92)) -->
+          <path
+            d="M 196 382 C 236 382, 232 92, 284 92"
+            stroke="#D0C9BC"
+            stroke-width="1.15"
+            stroke-dasharray="3.5 3.5"
+          />
+
+          <!-- Кривая к Ветке 1 «Прочитать Записки из подполья» (от (196, 382) к (282, 195)) -->
+          <path
+            d="M 196 382 C 238 382, 238 195, 282 195"
+            stroke="#CFC9BE"
+            stroke-width="1.15"
+          />
+
+          <!-- Ветвление от Ветки 1 (x=514, y=195) к Дочернему шагу 1.1 (сделан, x=570, y=158) -->
+          <path
+            d="M 514 195 C 542 195, 542 158, 570 158"
+            stroke="#D5CFC4"
+            stroke-width="1.1"
+          />
+
+          <!-- Ветвление от Ветки 1 (x=514, y=195) к Дочернему шагу 1.2 (следующий, акцент индиго, x=570, y=230) -->
+          <path
+            d="M 514 195 C 542 195, 542 230, 570 230"
+            stroke="#254496"
+            stroke-width="1.25"
+          />
+
+          <!-- Непрерывная акцентная кривая от корня (196, 382) к ВЫБРАННОЙ привычке (272, 382) -->
+          <path
+            d="M 196 382 L 272 382"
+            stroke="#254496"
+            stroke-width="1.35"
+          />
+
+          <!-- Пунктирный мост индиго от выбранной привычки (560, 382) прямо в правый инспектор (852, 382) -->
+          <line
+            x1="560"
+            y1="382"
+            x2="852"
+            y2="382"
+            stroke="#254496"
+            stroke-width="1.25"
+            stroke-dasharray="4 4"
+          />
+          <circle cx="849" cy="382" r="2.75" fill="#254496" />
+
+          <!-- Кривая к Ветке 3 «Книжный клуб 14 декабря» (от (196, 382) к (282, 555)) -->
+          <path
+            d="M 196 382 C 238 382, 238 555, 282 555"
+            stroke="#CFC9BE"
+            stroke-width="1.15"
+          />
+
+          <!-- Ветвление от Ветки 3 (x=514, y=555) к Дочернему шагу 3.1 (x=570, y=558) -->
+          <path
+            d="M 514 555 C 542 555, 542 558, 570 558"
+            stroke="#CFC9BE"
+            stroke-width="1.15"
+          />
+
+          <!-- Пунктирная кривая сиены к Ветке 4 «Читать по 2 часа перед сном» (от (196, 382) к (282, 707)) -->
+          <path
+            d="M 196 382 C 236 382, 234 707, 282 707"
+            stroke="#D6B49E"
+            stroke-width="1.15"
+            stroke-dasharray="4 3.5"
+          />
+        </svg>
+
+        <!-- КОРЕНЬ ДЕРЕВА (x=36, y=344) -->
+        <section class="map-root-node" aria-label="Корень цели">
+          <div class="root-counter-row">
+            <span class="root-counter-big">23</span>
+            <span class="root-counter-total">из 100</span>
+          </div>
+          <h1 class="root-goal-title">100 книг</h1>
+          <div class="root-sub-meta">4 активные ветки</div>
+        </section>
+
+        <!-- СВЁРНУТАЯ ГРУППА «Сделано · 23» (x=284, y=74) -->
+        <div class="map-collapsed-pill" role="button" tabindex="0" aria-label="Свёрнутая группа: Сделано 23">
+          <svg width="22" height="14" viewBox="0 0 22 14" fill="none" aria-hidden="true">
+            <circle cx="6" cy="7" r="4.5" fill="#D5CFC4" stroke="#FAF8F5" stroke-width="1.2" />
+            <circle cx="11" cy="7" r="4.5" fill="#B8B2A7" stroke="#FAF8F5" stroke-width="1.2" />
+            <circle cx="16" cy="7" r="4.5" fill="#8F8B84" stroke="#FAF8F5" stroke-width="1.2" />
+          </svg>
+          <span class="collapsed-pill-label">Сделано · 23</span>
+        </div>
+
+        <!-- ВЕТКА 1: РЕЗУЛЬТАТ «Прочитать „Записки из подполья“» (x=284, y=184) -->
+        <div class="map-node node-branch-1">
+          <span class="node-glyph-slot" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+              <path d="M10 1.8L18.2 10L10 18.2L1.8 10Z" fill="#FAF8F5" stroke="#254496" stroke-width="1.65" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <div class="node-body">
+            <div class="node-title">Прочитать «Записки из подполья»</div>
+            <div class="node-meta">+1 к цели · 1 из 2 шагов</div>
+          </div>
+        </div>
+
+        <!-- ДОЧЕРНИЙ ШАГ 1.1: СДЕЛАН (x=572, y=148) -->
+        <div class="map-node node-child-1a">
+          <span class="node-glyph-slot" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+              <circle cx="9" cy="9" r="7.5" fill="#8F8B84" />
+              <path d="M5.6 9.2L7.9 11.5L12.5 6.7" stroke="#FAF8F5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <div class="node-body">
+            <div class="node-title">Часть I: Подполье</div>
+          </div>
+        </div>
+
+        <!-- ДОЧЕРНИЙ ШАГ 1.2: СЛЕДУЮЩИЙ ПО ПОРЯДКУ (x=572, y=220, кликабельный CSS-чекбокс) -->
+        <label class="map-node node-child-1b">
+          <input type="checkbox" class="sr-input" />
+          <span class="node-glyph-slot" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+              <circle class="child-step-fill" cx="9" cy="9" r="7.5" stroke="#254496" stroke-width="1.6" />
+              <circle class="child-step-dot" cx="9" cy="9" r="2.2" fill="#254496" />
+              <path class="child-step-check" d="M5.6 9.2L7.9 11.5L12.5 6.7" stroke="#FAF8F5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span class="node-body">
+            <span class="node-title">Часть II: По поводу мокрого снега</span>
+            <span class="node-meta">сегодня · далее</span>
+          </span>
+        </label>
+
+        <!-- ВЕТКА 2: ВЫБРАННАЯ ПРИВЫЧКА «Чтение 30 минут» (x=272, y=332) -->
+        <div class="node-branch-2-selected" role="group" aria-label="Выбранная ветка: Чтение 30 минут">
+          <!-- 7 точек последних дней над веткой (4 отмечены индиго, 3 открыты) -->
+          <div class="habit-dots-bar">
+            <div class="habit-dots-week" aria-label="4 из 7 дней выполнены">
+              <span class="habit-day-col">
+                <span class="habit-day-lbl">пн</span>
+                <i class="habit-dot habit-dot--done"></i>
+              </span>
+              <span class="habit-day-col">
+                <span class="habit-day-lbl">вт</span>
+                <i class="habit-dot"></i>
+              </span>
+              <span class="habit-day-col">
+                <span class="habit-day-lbl">ср</span>
+                <i class="habit-dot habit-dot--done"></i>
+              </span>
+              <span class="habit-day-col">
+                <span class="habit-day-lbl">чт</span>
+                <i class="habit-dot"></i>
+              </span>
+              <span class="habit-day-col">
+                <span class="habit-day-lbl">пт</span>
+                <i class="habit-dot habit-dot--done"></i>
+              </span>
+              <span class="habit-day-col">
+                <span class="habit-day-lbl">сб</span>
+                <i class="habit-dot"></i>
+              </span>
+              <span class="habit-day-col">
+                <span class="habit-day-lbl">вс</span>
+                <i class="habit-dot habit-dot--done"></i>
+              </span>
+            </div>
+            <span class="habit-dots-count">4 из 7</span>
+          </div>
+
+          <div class="node-selected-main">
+            <span class="node-glyph-slot" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                <rect x="2" y="2" width="16" height="16" rx="5" fill="#254496" />
+                <path d="M6.4 8.2C6.4 7.1 7.2 6.3 8.3 6.3H13.5M13.5 6.3L11.8 4.7M13.5 6.3L11.8 7.9" stroke="#FAF8F5" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M13.6 11.8C13.6 12.9 12.8 13.7 11.7 13.7H6.5M6.5 13.7L8.2 12.1M6.5 13.7L8.2 15.3" stroke="#FAF8F5" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+            <div class="node-body">
+              <div class="node-title">Чтение 30 минут</div>
+              <div class="node-meta">пн/ср/пт · сегодня готово</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ВЕТКА 3: РЕЗУЛЬТАТ «Книжный клуб 14 декабря» (x=284, y=544) -->
+        <div class="map-node node-branch-3">
+          <span class="node-glyph-slot" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+              <path d="M10 1.8L18.2 10L10 18.2L1.8 10Z" fill="#FAF8F5" stroke="#171614" stroke-width="1.65" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <div class="node-body">
+            <div class="node-title">Книжный клуб 14 декабря</div>
+            <div class="node-meta">14 дек · +1 к цели</div>
+            <div class="node-doc-inline">
+              <svg width="12" height="13" viewBox="0 0 13 14" fill="none" aria-hidden="true">
+                <path d="M2.25 1.5H7.8L10.75 4.45V12.5H2.25V1.5Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
+                <path d="M7.5 1.6V4.7H10.6" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
+                <path d="M4.5 7.5H8.5M4.5 9.8H7.3" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" />
+              </svg>
+              <span>конспект-к-встрече.pdf</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ДОЧЕРНИЙ ШАГ 3.1: ОТКРЫТ (x=572, y=548) -->
+        <div class="map-node node-child-3a">
+          <span class="node-glyph-slot" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+              <circle cx="9" cy="9" r="7.5" fill="#FAF8F5" stroke="#171614" stroke-width="1.5" />
+            </svg>
+          </span>
+          <div class="node-body">
+            <div class="node-title">Выписать три тезиса по финалу</div>
+          </div>
+        </div>
+
+        <!-- ВЕТКА 4: НЕ ПОЛУЧИЛОСЬ «Читать по 2 часа перед сном» (x=284, y=696, сиена #A85A26) -->
+        <div class="map-node node-branch-4-failed">
+          <span class="node-glyph-slot" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+              <circle cx="10" cy="10" r="8" fill="rgba(168, 90, 38, 0.10)" stroke="#A85A26" stroke-width="1.65" />
+              <path d="M6.8 10H13.2" stroke="#A85A26" stroke-width="1.75" stroke-linecap="round" />
+            </svg>
+          </span>
+          <div class="node-body">
+            <div class="node-title">Читать по 2 часа перед сном</div>
+            <div class="node-sienna-reason">не получилось · вырубался после пар</div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ======================================================================
+         3. ПРАВАЯ ПАНЕЛЬ: ИНСПЕКТОР ВЫБРАННОЙ ВЕТКИ (340px)
+         ====================================================================== -->
+    <aside class="right-pane" aria-label="Свойства выбранной ветки">
+      <div class="inspector-scroll">
+        <div class="inspector-type-header">
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <rect x="2.2" y="2.2" width="15.6" height="15.6" rx="4.5" stroke="#254496" stroke-width="1.65" />
+            <path d="M6.4 8.2C6.4 7.1 7.2 6.3 8.3 6.3H13.5M13.5 6.3L11.8 4.7M13.5 6.3L11.8 7.9" stroke="#254496" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M13.6 11.8C13.6 12.9 12.8 13.7 11.7 13.7H6.5M6.5 13.7L8.2 12.1M6.5 13.7L8.2 15.3" stroke="#254496" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>привычка · выбранная ветка</span>
+        </div>
+
+        <h2 class="inspector-title">Чтение 30 минут</h2>
+
+        <!-- Интерактивный чекбокс «Сделано сегодня, 1 декабря» -->
+        <label class="today-done-toggle">
+          <input type="checkbox" class="sr-input" checked />
+          <span class="toggle-sq-box" aria-hidden="true">
+            <svg class="toggle-sq-check" width="11" height="9" viewBox="0 0 11 9" fill="none">
+              <path d="M1.5 4.6L4.1 7.2L9.5 1.6" stroke="#FAF8F5" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span class="today-done-label">Сделано сегодня, 1 декабря</span>
+        </label>
+
+        <!-- Секция: Дни недели + 7-дневная лента -->
+        <section class="inspector-section" aria-label="Дни недели">
+          <div class="inspector-section-head">
+            <span class="inspector-section-label">Дни недели</span>
+            <span class="inspector-section-mono">пн · ср · пт</span>
+          </div>
+
+          <div class="weekday-pills-grid">
+            <label class="weekday-pill">
+              <input type="checkbox" class="sr-input" checked />
+              <span>пн</span>
+            </label>
+            <label class="weekday-pill">
+              <input type="checkbox" class="sr-input" />
+              <span>вт</span>
+            </label>
+            <label class="weekday-pill">
+              <input type="checkbox" class="sr-input" checked />
+              <span>ср</span>
+            </label>
+            <label class="weekday-pill">
+              <input type="checkbox" class="sr-input" />
+              <span>чт</span>
+            </label>
+            <label class="weekday-pill">
+              <input type="checkbox" class="sr-input" checked />
+              <span>пт</span>
+            </label>
+            <label class="weekday-pill">
+              <input type="checkbox" class="sr-input" />
+              <span>сб</span>
+            </label>
+            <label class="weekday-pill">
+              <input type="checkbox" class="sr-input" />
+              <span>вс</span>
+            </label>
+          </div>
+
+          <!-- Синхронизированная лента последних 7 дней (25 ноя — 1 дек) -->
+          <div class="history-strip-box">
+            <div class="history-strip-meta">
+              <span>25 ноя — 1 дек</span>
+              <span>4 из 7</span>
+            </div>
+            <div class="history-strip-dots">
+              <div class="history-cell">
+                <i class="history-dot history-dot--done" title="25 ноя · сделано"></i>
+                <span class="history-day-name">пн</span>
+              </div>
+              <div class="history-cell">
+                <i class="history-dot" title="26 ноя"></i>
+                <span class="history-day-name">вт</span>
+              </div>
+              <div class="history-cell">
+                <i class="history-dot history-dot--done" title="27 ноя · сделано"></i>
+                <span class="history-day-name">ср</span>
+              </div>
+              <div class="history-cell">
+                <i class="history-dot" title="28 ноя"></i>
+                <span class="history-day-name">чт</span>
+              </div>
+              <div class="history-cell">
+                <i class="history-dot history-dot--done" title="29 ноя · сделано"></i>
+                <span class="history-day-name">пт</span>
+              </div>
+              <div class="history-cell">
+                <i class="history-dot" title="30 ноя"></i>
+                <span class="history-day-name">сб</span>
+              </div>
+              <div class="history-cell">
+                <i class="history-dot history-dot--done" title="1 дек · сделано"></i>
+                <span class="history-day-name">вс</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Секция: Заметка и фото книжного разворота со «Сегодня» -->
+        <section class="inspector-section" aria-label="Заметка">
+          <div class="inspector-section-head">
+            <span class="inspector-section-label">Заметка</span>
+            <span class="inspector-section-mono">1 дек</span>
+          </div>
+
+          <p class="editorial-note-text">
+            Читаю с утра до пар, пока голова свежая. Дошёл до середины второй части «Записок из подполья» — монолог в трактире держит в напряжении.
+          </p>
+
+          <figure class="journal-attachment">
+            <div class="journal-spread-art" aria-hidden="true">
+              <svg width="292" height="108" viewBox="0 0 292 108" fill="none">
+                <defs>
+                  <radialGradient id="deskLampSpread" cx="0.82" cy="0.16" r="0.88">
+                    <stop offset="0%" stop-color="#F7E2B6" />
+                    <stop offset="52%" stop-color="#E8DAC0" />
+                    <stop offset="100%" stop-color="#D2C6B0" />
+                  </radialGradient>
+                </defs>
+                <rect width="292" height="108" fill="url(#deskLampSpread)" />
+                <!-- Тень переплёта на столе -->
+                <path d="M36 92C78 88 118 90 146 95C174 90 214 88 256 92V96C214 92 174 94 146 99C118 94 78 92 36 96V92Z" fill="rgba(23, 22, 20, 0.10)" />
+                <!-- Раскрытый книжный разворот -->
+                <path d="M38 18C78 13 118 16 146 25C174 16 214 13 254 18V89C214 84 174 87 146 95C118 87 78 84 38 89V18Z" fill="#FAF7F0" />
+                <path d="M146 25V95" stroke="#C8BDAA" stroke-width="1.2" />
+                <!-- Левая страница -->
+                <path d="M56 32H128M56 41H124M56 50H130M56 59H126M56 68H116" stroke="#9B9284" stroke-width="1.6" stroke-linecap="round" />
+                <!-- Подчёркнутая карандашом / чернилами строка -->
+                <path d="M56 62.5H126" stroke="#254496" stroke-width="2" stroke-linecap="round" />
+                <!-- Правая страница -->
+                <path d="M164 32H234M164 41H236M164 50H228M164 59H235M164 68H220" stroke="#9B9284" stroke-width="1.6" stroke-linecap="round" />
+                <text x="218" y="80" fill="#8F8B84" font-family="IBM Plex Mono, monospace" font-size="8.5">114</text>
+              </svg>
+            </div>
+            <figcaption class="journal-spread-caption">стр. 114 · фото со «Сегодня»</figcaption>
+          </figure>
+        </section>
+      </div>
+
+      <footer class="inspector-footer">
+        <span>ветка цели «100 книг»</span>
+        <span>#04</span>
+      </footer>
+    </aside>
+
+  </div>
+
+</body>
+</html>
