@@ -122,9 +122,9 @@ export function branchDays(snapshot: Snapshot, nodeId: Id): number {
   return days.size;
 }
 
-/** Steps and results inside, done and all, for "1 из 3". */
+/** Direct child steps and results, done and all, for "1 из 3"; deeper ones do not count. */
 function insideCount(snapshot: Snapshot, id: Id): { done: number; total: number } {
-  const inside = descendants(snapshot, id).filter(
+  const inside = children(snapshot, id).filter(
     (n) => !n.removed && (n.type === 'task' || n.type === 'leading'),
   );
   const done = inside.filter((n) => n.type !== 'link' && n.status === 'done').length;

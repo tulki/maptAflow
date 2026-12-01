@@ -95,7 +95,8 @@ describe('row look', () => {
   it('writes the line on the right', () => {
     const t = books();
     const s = t.w.snapshot;
-    expect(rowMeta(s, t.war, t.w.today)).toEqual({ text: 'Результат +1 · 1 из 3' });
+    // Only direct children count: "Том 1" and "Том 2", not "Главы 6–10" inside "Том 2".
+    expect(rowMeta(s, t.war, t.w.today)).toEqual({ text: 'Результат +1 · 1 из 2' });
     expect(rowMeta(s, t.anna, t.w.today)).toEqual({ text: 'Результат +1' });
     expect(rowMeta(s, t.tom2, t.w.today)).toEqual({ text: '1 шаг' });
     expect(rowMeta(s, t.ch, t.w.today)).toBeUndefined();
