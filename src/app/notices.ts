@@ -15,6 +15,8 @@ export type NoticeBody =
   | { kind: 'leadingNotCounted'; node: Id; leading: Id[] }
   /** Saving to the browser failed; the data stays in memory until "Повторить". */
   | { kind: 'saveFailed'; message: string }
+  /** "Скрыто · Вернуть" after hiding a node (TZ §7.4). */
+  | { kind: 'removed'; node: Id }
   /** Summary after "Загрузить копию" (TZ §7.11). */
   | { kind: 'merged'; summary: MergeSummary };
 
