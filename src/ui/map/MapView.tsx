@@ -42,6 +42,8 @@ import { layoutSizes, readTheme } from './theme';
 
 const DRAG_START = 6;
 const DOUBLE_MS = 320;
+/** Room left around an item pulled into view, px. */
+const REVEAL_MARGIN = 16;
 
 /**
  * «Карта» (docs/design/v2 §5): the goal's tree on a canvas. Selection is the
@@ -177,18 +179,24 @@ export function MapView(props: {
     return true;
   }
 
+  /**
+   * Bring an item into view only when it is not wholly on screen (cut by an
+   * edge, or left under the panel that has just narrowed the map), with the
+   * smallest pan; an item already in view never moves the map.
+   */
   function reveal(key: string) {
     const item = layout().byKey.get(key);
     if (!item) return;
     const v = view();
-    const target = ensureVisible(
-      cam,
-      { x: item.x, y: item.y - 40, w: item.w, h: item.h + 40 },
-      v.w,
-      v.h,
-      48,
-    );
+    const box = { x: item.x, y: item.y, w: item.w, h: item.h };
+    if (shows(cam, box, v.w, v.h)) return;
+    const target = ensureVisible(cam, box, v.w, v.h, REVEAL_MARGIN);
     if (target.x !== cam.x || target.y !== cam.y) animateTo(target, metrics.panMs);
+  }
+
+  /** After the selection: once the panel has opened and the map has its new width. */
+  function revealAfterLayout(key: string) {
+    requestAnimationFrame(() => requestAnimationFrame(() => reveal(key)));
   }
 
   // ------------------------------------------------------------------ set up
@@ -351,7 +359,7 @@ export function MapView(props: {
     on(
       () => props.selected,
       (id) => {
-        if (ready() && id) reveal(id);
+        if (ready() && id) revealAfterLayout(id);
       },
       { defer: true },
     ),
