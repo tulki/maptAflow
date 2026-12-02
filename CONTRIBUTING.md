@@ -22,8 +22,22 @@ The maintainer reviews every pull request and may ask for changes. That is norma
 
 ## Project setup
 
-The stack is Rust + Tauri (desktop), SolidJS (UI), PixiJS (tree rendering) and SQLite (local storage).
-See `docs/tech.md` for details.
+The stack is TypeScript, SolidJS (UI), PixiJS (the map canvas), Dexie (IndexedDB) and Vite; the app is a PWA with no backend.
+You need Node.js ≥ 22.12.
+
+```bash
+npm ci            # install dependencies
+npm run dev       # local dev server
+npm test          # Vitest
+npm run lint      # ESLint + Prettier
+npm run build     # production build
+```
+
+Before you open a pull request, run `npm run typecheck && npm test && npm run lint`.
+CI runs typecheck, lint, tests and the build on every pull request; `main` is deployed to GitHub Pages.
+Dependabot keeps npm packages and GitHub Actions up to date.
+
+Read `CLAUDE.md` for the layers of the code, and `docs/` for the model (`docs/design/model-ru.md`), the file format (`docs/format/SPEC.md`) and the specification (`docs/app/TZ.md`).
 
 ## Rules
 

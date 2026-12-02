@@ -35,31 +35,14 @@ describe('map layout', () => {
     expect(ch.x).toBeGreaterThan(tom2.x);
     expect(l.byKey.has(t.hidden)).toBe(false);
     expect(war.parent).toBe(t.goal);
-    expect(l.kids.get(t.goal)).toEqual([t.war, t.pages, `done:${t.goal}`]);
+    expect(l.kids.get(t.goal)).toEqual([t.war, t.pages, t.anna]);
   });
 
-  it('folds done results and unfolds them on request', () => {
+  it('never overlaps items', () => {
     const t = books();
-    const folded = layoutTree(t.w.snapshot, t.goal);
-    expect(folded.byKey.get(`done:${t.goal}`)).toMatchObject({ ids: [t.anna], open: false });
-    expect(folded.byKey.has(t.anna)).toBe(false);
-    const open = layoutTree(t.w.snapshot, t.goal, { unfolded: new Set([t.goal]) });
-    expect(open.byKey.has(t.anna)).toBe(true);
-    expect(open.byKey.get(`done:${t.goal}`)?.open).toBe(true);
-  });
-
-  it('never overlaps items and keeps room for the orbit of habits', () => {
-    const t = books();
-    const l = layoutTree(t.w.snapshot, t.goal, { next: t.ch, addUnder: t.war });
+    const l = layoutTree(t.w.snapshot, t.goal, { addUnder: t.war });
     for (const a of l.items)
       for (const b of l.items) if (a !== b) expect(overlap(a, b)).toBe(false);
-    const war = l.byKey.get(t.war)!;
-    const pages = l.byKey.get(t.pages)!;
-    expect(war).toMatchObject({ orbit: false, caption: true });
-    expect(pages.orbit).toBe(true);
-    // Room above the habit for its orbit: the item above it ends earlier.
-    const warBand = l.subtree.get(t.war)!;
-    expect(pages.y - (warBand.y + warBand.h)).toBeGreaterThanOrEqual(SIZE.rowGap + SIZE.orbit - 1);
     expect(l.byKey.get(`add:${t.war}`)).toMatchObject({ kind: 'add', parent: t.war });
   });
 

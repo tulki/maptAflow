@@ -1,63 +1,75 @@
 import { describe, expect, it } from 'vitest';
 import * as cmd from '../../core/commands';
 import { World } from '../../core/test-utils';
-import { dayName, faceOf, glyphOf, metaOf } from './look';
+import { faceOf, glyphOf, glyphWords, hasCounter, kindOf, metaOf } from './look';
 
-function tree() {
+function tree(target = 100) {
   const w = new World();
-  const goal = w.goal('100 книг', 100);
+  const goal = w.goal('100 книг', target);
   const book = w.add(goal, 'leading', 'Записки из подполья');
-  const part1 = w.add(book, 'task', 'Часть I');
-  const part2 = w.add(book, 'task', 'Часть II');
+  const part = w.add(book, 'task', 'Часть I');
   const habit = w.add(goal, 'repeat', 'Чтение 30 минут');
   const folder = w.add(goal, 'note', 'Клуб');
-  const late = w.add(goal, 'task', 'Читать по 2 часа');
-  w.run((c) => cmd.close(c, part1, 'done'));
+  const late = w.add(goal, 'leading', 'Улисс');
+  const dropped = w.add(goal, 'leading', 'Одиссея');
+  w.run((c) => cmd.setWeight(c, book, 3));
+  w.run((c) => cmd.close(c, part, 'done'));
   w.run((c) => cmd.close(c, late, 'failed', 'вырубался после пар'));
-  return { w, goal, book, part1, part2, habit, folder, late };
+  w.run((c) => cmd.close(c, dropped, 'dropped', 'не сейчас'));
+  return { w, goal, book, part, habit, folder, late, dropped };
 }
 
 describe('node look', () => {
-  it('gives the type as a shape and the status as a state', () => {
+  it('has two kinds below a goal: old steps, habits and folders are пункты', () => {
     const t = tree();
     const s = t.w.snapshot;
-    expect(glyphOf(s.byId[t.part2]!)).toEqual({ shape: 'circle', state: 'open' });
-    expect(glyphOf(s.byId[t.part2]!, true)).toEqual({ shape: 'circle', state: 'next' });
-    expect(glyphOf(s.byId[t.part1]!)).toEqual({ shape: 'circle', state: 'done' });
-    expect(glyphOf(s.byId[t.book]!)).toEqual({ shape: 'diamond', state: 'open' });
-    expect(glyphOf(s.byId[t.habit]!)).toEqual({ shape: 'square', state: 'open' });
-    expect(glyphOf(s.byId[t.late]!)).toEqual({ shape: 'circle', state: 'failed' });
-    expect(glyphOf(s.byId[t.folder]!).shape).toBe('none');
-    t.w.run((c) => cmd.close(c, t.folder, 'done'));
-    expect(glyphOf(t.w.snapshot.byId[t.folder]!)).toEqual({ shape: 'circle', state: 'done' });
-  });
-
-  it('sets what counts in Literata, the process in Golos, folders as a label', () => {
-    const t = tree();
-    const s = t.w.snapshot;
-    expect(faceOf(s.byId[t.goal]!)).toBe('count');
+    expect(kindOf(s.byId[t.goal]!)).toBe('goal');
+    expect(kindOf(s.byId[t.book]!)).toBe('result');
+    for (const id of [t.part, t.habit, t.folder]) expect(kindOf(s.byId[id]!)).toBe('item');
     expect(faceOf(s.byId[t.book]!)).toBe('count');
-    expect(faceOf(s.byId[t.part2]!)).toBe('text');
     expect(faceOf(s.byId[t.habit]!)).toBe('text');
-    expect(faceOf(s.byId[t.folder]!)).toBe('folder');
   });
 
-  it('writes the mono line: weight and steps, "далее", the reason of a failure', () => {
+  it('draws a пункт neutral whatever its old status; a result open, done or failed', () => {
     const t = tree();
     const s = t.w.snapshot;
-    expect(metaOf(s, t.book)).toEqual({ text: '+1 к цели · 1 из 2 шагов', tone: 'plain' });
-    expect(metaOf(s, t.part2, true)).toEqual({ text: 'далее', tone: 'accent' });
-    expect(metaOf(s, t.late)).toEqual({
-      text: 'не получилось · вырубался после пар',
+    expect(glyphOf(s.byId[t.part]!)).toEqual({ shape: 'circle', state: 'open' });
+    expect(glyphOf(s.byId[t.habit]!, true)).toEqual({ shape: 'circle', state: 'day' });
+    expect(glyphOf(s.byId[t.book]!)).toEqual({ shape: 'diamond', state: 'open' });
+    expect(glyphOf(s.byId[t.late]!)).toEqual({ shape: 'diamond', state: 'failed' });
+    // An old «передумал» is shown as an open result.
+    expect(glyphOf(s.byId[t.dropped]!)).toEqual({ shape: 'diamond', state: 'open' });
+    t.w.run((c) => cmd.close(c, t.book, 'done'));
+    const done = glyphOf(t.w.snapshot.byId[t.book]!, true);
+    expect(done).toEqual({ shape: 'diamond', state: 'done' });
+    expect(glyphWords(done)).toBe('готово');
+    expect(glyphWords({ shape: 'circle', state: 'open' })).toBeUndefined();
+  });
+
+  it('writes a result’s share only when the goal counts', () => {
+    const counting = tree(100);
+    expect(hasCounter(counting.w.snapshot, counting.book)).toBe(true);
+    expect(metaOf(counting.w.snapshot, counting.book)).toEqual({
+      text: '+3 к цели',
+      tone: 'plain',
+    });
+    expect(metaOf(counting.w.snapshot, counting.part)).toBeUndefined();
+    const binary = tree(1);
+    expect(hasCounter(binary.w.snapshot, binary.goal)).toBe(false);
+    expect(metaOf(binary.w.snapshot, binary.book)).toBeUndefined();
+    expect(metaOf(binary.w.snapshot, binary.late)).toEqual({
+      text: 'не вышло · вырубался после пар',
       tone: 'signal',
     });
-    expect(metaOf(s, t.part2)).toBeUndefined();
-    expect(metaOf(s, t.habit)).toBeUndefined();
-    expect(metaOf(s, t.goal)).toBeUndefined();
   });
 
-  it('names the day of the week', () => {
-    expect(dayName('2026-12-01')).toBe('вт');
-    expect(dayName('2026-11-29')).toBe('вс');
+  it('shows the day’s marks in day view: ×N and the first line', () => {
+    const t = tree();
+    const s = t.w.snapshot;
+    expect(metaOf(s, t.part, { count: 2, text: 'утром' })).toEqual({
+      text: '×2 · утром',
+      tone: 'accent',
+    });
+    expect(metaOf(s, t.book, { count: 1 })).toEqual({ text: '×1', tone: 'accent' });
   });
 });

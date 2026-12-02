@@ -1,98 +1,94 @@
 /**
- * The visual language of a node (docs/design/v3/README.md), one source for the
- * map, the list and «Сегодня»: the type gives the shape and the typeface, the
- * status gives the colour. Pure; tested in Node.
+ * What a node looks like and what it is in the interface (docs/design/v3,
+ * simplified UI): two kinds below a goal — «пункт» (circle) and «результат»
+ * (diamond). Steps, habits, folders and links of older files are shown as
+ * пункты. A пункт has no status on screen; a result is open, done or
+ * failed. One source for the map and the list. Pure; tested in Node.
  */
-import type { Id, LocalDate, Node, Snapshot } from '../../core/model';
-import { children } from '../../core/tree';
-import { scheduleDays } from '../describe';
-import { shortDate } from '../format';
+import type { Id, Node, Snapshot } from '../../core/model';
+import { goalOf } from '../../core/tree';
 import { strings } from '../strings';
-import { scheduleShort } from './tree';
+import type { DayMark } from '../days/days';
 
-/** Step — circle, result — diamond, habit — rounded square; an open folder has none. */
-export type GlyphShape = 'circle' | 'diamond' | 'square' | 'none';
+/** goal — the root; result — `leading`; item — everything else. */
+export type Kind = 'goal' | 'result' | 'item';
+
+export function kindOf(node: Node): Kind {
+  if (node.type === 'goal') return 'goal';
+  if (node.type === 'leading') return 'result';
+  return 'item';
+}
 
 /**
- * Open — outline; next — outline in the accent with a dot; done — filled with
- * a check; failed — sienna with a dash; dropped — grey.
+ * Does the goal count? A goal with a target above 1 shows its counter and the
+ * share of each result; a goal of 1 shows no numbers of progress anywhere.
  */
-export type GlyphState = 'open' | 'next' | 'done' | 'failed' | 'dropped';
+export function hasCounter(snapshot: Snapshot, nodeId: Id): boolean {
+  const goal = goalOf(snapshot, nodeId);
+  return goal !== null && goal.target > 1;
+}
 
-/** What counts toward the goal is set in Literata; the process in Golos; folders in Golos medium, secondary ink. */
-export type Face = 'count' | 'text' | 'folder';
+/** Пункт — circle, result — diamond. */
+export type GlyphShape = 'circle' | 'diamond';
+
+/**
+ * Open — outline; day — marked on the day shown (indigo outline with a dot);
+ * done — a result made, filled with a check; failed — sienna with a dash.
+ */
+export type GlyphState = 'open' | 'day' | 'done' | 'failed';
+
+/** Results and the goal are set in Literata; пункты in Golos. */
+export type Face = 'count' | 'text';
 
 export interface Glyph {
   shape: GlyphShape;
   state: GlyphState;
 }
 
-export function glyphOf(node: Node, next = false): Glyph {
-  const status = node.type === 'link' ? 'active' : node.status;
-  let shape: GlyphShape = 'circle';
-  if (node.type === 'leading') shape = 'diamond';
-  else if (node.type === 'repeat') shape = 'square';
-  // A folder shows a glyph only once closed: its status needs a sign too.
-  else if (node.type === 'note' || node.type === 'link')
-    shape = status === 'active' ? 'none' : 'circle';
-  if (status === 'done' || status === 'failed' || status === 'dropped')
-    return { shape, state: status };
-  return { shape, state: next ? 'next' : 'open' };
+/**
+ * A пункт is always neutral; a result shows done or failed (an old «передумал»
+ * is shown as open). `day` wins only over the open state.
+ */
+export function glyphOf(node: Node, day = false): Glyph {
+  if (kindOf(node) !== 'result' || node.type === 'link') {
+    return { shape: 'circle', state: day ? 'day' : 'open' };
+  }
+  if (node.status === 'done') return { shape: 'diamond', state: 'done' };
+  if (node.status === 'failed') return { shape: 'diamond', state: 'failed' };
+  return { shape: 'diamond', state: day ? 'day' : 'open' };
 }
 
 export function faceOf(node: Node): Face {
-  if (node.type === 'leading' || node.type === 'goal') return 'count';
-  if (node.type === 'note') return 'folder';
-  return 'text';
+  return kindOf(node) === 'item' ? 'text' : 'count';
 }
 
 export interface MetaLine {
   text: string;
-  /** "далее" in the accent; a failure in sienna with a line on its left. */
+  /** The day's marks in the accent; a failure in sienna with a line on its left. */
   tone: 'plain' | 'accent' | 'signal';
 }
 
-/** Direct child steps and results: "1 из 2 шагов". */
-function inside(snapshot: Snapshot, id: Id): { done: number; total: number } {
-  const kids = children(snapshot, id).filter(
-    (n) => !n.removed && (n.type === 'task' || n.type === 'leading'),
-  );
-  return {
-    done: kids.filter((n) => n.type !== 'link' && n.status === 'done').length,
-    total: kids.length,
-  };
-}
-
-/** The mono line under a node's title on the map, if it has one. */
-export function metaOf(snapshot: Snapshot, id: Id, next = false): MetaLine | undefined {
+/**
+ * The short line under (map) or beside (list) a node's title: the day's marks
+ * in day view («×2 · first line of the note»); else a failed result's reason,
+ * or its share of the counter («+3 к цели») when the goal counts.
+ */
+export function metaOf(snapshot: Snapshot, id: Id, day?: DayMark): MetaLine | undefined {
   const node = snapshot.byId[id];
-  if (!node || node.type === 'link' || node.type === 'goal') return undefined;
-  if (node.status === 'failed')
+  if (!node) return undefined;
+  if (day) return { text: strings.look.day(day.count, day.text), tone: 'accent' };
+  if (node.type !== 'leading') return undefined;
+  if (node.status === 'failed') {
     return { text: strings.look.failed(node.reason ?? ''), tone: 'signal' };
-  if (node.status === 'dropped')
-    return { text: strings.look.dropped(node.reason ?? ''), tone: 'plain' };
-  if (next) return { text: strings.look.next, tone: 'accent' };
-  if (node.type === 'leading') {
-    const head = strings.look.counts(node.weight ?? 1);
-    const { done, total } = inside(snapshot, id);
-    return {
-      text: total > 0 ? `${head} · ${strings.look.steps(done, total)}` : head,
-      tone: 'plain',
-    };
   }
-  if (node.type === 'repeat') {
-    const days = scheduleDays(node.repeat);
-    return days.length > 0 ? { text: scheduleShort(days), tone: 'plain' } : undefined;
-  }
-  if (node.type === 'task' && node.status === 'active' && node.due) {
-    return { text: strings.list.due(shortDate(node.due)), tone: 'plain' };
-  }
+  if (hasCounter(snapshot, id))
+    return { text: strings.look.counts(node.weight ?? 1), tone: 'plain' };
   return undefined;
 }
 
-/** Day name for the orbit row: `пн`. */
-export function dayName(date: LocalDate): string {
-  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
-  const index = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
-  return strings.look.days[index] ?? '';
+/** For screen readers: what a glyph that is only a picture says. */
+export function glyphWords(glyph: Glyph): string | undefined {
+  if (glyph.state === 'done') return strings.look.status.done;
+  if (glyph.state === 'failed') return strings.look.status.failed;
+  return undefined;
 }

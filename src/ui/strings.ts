@@ -2,7 +2,7 @@
  * Every user-facing string of the app (Russian now, English later).
  * Plain strings and small functions for counts and names; no markup.
  */
-import type { ClosedStatus, NodeType, RuleCode, Weekday } from '../core/model';
+import type { ClosedStatus, NodeType, RuleCode, RuleError, Weekday } from '../core/model';
 
 const MONTHS_SHORT = [
   'янв',
@@ -52,8 +52,25 @@ export function plural(n: number, one: string, few: string, many: string): strin
   return many;
 }
 
+/**
+ * The names of the two kinds below a goal. «Пункт» is a working word: rename
+ * it here (and only here) with all its forms.
+ */
+const ITEM = {
+  one: 'пункт',
+  One: 'Пункт',
+  gen: 'пункта',
+  acc: 'пункт',
+};
+const RESULT = {
+  one: 'результат',
+  One: 'Результат',
+};
+
 export const strings = {
   appName: 'maptA',
+
+  names: { item: ITEM, result: RESULT },
 
   common: {
     save: 'Сохранить',
@@ -71,32 +88,20 @@ export const strings = {
     time: (hh: string, mm: string) => `${hh}:${mm}`,
   },
 
+  /**
+   * Types as the interface names them: two kinds below a goal. Steps, habits
+   * and folders of older files are пункты.
+   */
   types: {
     goal: 'Цель',
-    task: 'Шаг',
-    leading: 'Результат',
-    repeat: 'Привычка',
-    note: 'Папка',
-    link: 'Ссылка',
+    task: ITEM.One,
+    leading: RESULT.One,
+    repeat: ITEM.One,
+    note: ITEM.One,
+    link: ITEM.One,
   } satisfies Record<NodeType, string>,
 
-  status: {
-    active: 'открыто',
-    done: 'сделано',
-    failed: 'не получилось',
-    dropped: 'передумал',
-    closedWithAncestor: 'закрыто вместе с веткой',
-    removed: 'скрыто',
-  },
-
-  /** Status icons, so that state never depends on colour alone (TZ §8). */
   icons: {
-    active: '○',
-    done: '✓',
-    failed: '✕',
-    dropped: '—',
-    closedWithAncestor: '·',
-    removed: '·',
     back: '‹',
   },
 
@@ -124,7 +129,7 @@ export const strings = {
     targetLabel: 'Счётчик до, число',
     less: 'Меньше',
     more: 'Больше',
-    targetHint: 'Для «найти работу» поставьте 1.',
+    targetHint: 'Для «найти работу» поставьте 1 — тогда цифр не будет.',
     examples: 'Или как у других',
     examplesList: [
       { criterion: '10 официальных забегов', target: 10 },
@@ -138,7 +143,7 @@ export const strings = {
     create: 'Создать цель',
   },
 
-  /** What a goal shows by its title (ui/goal/badge.ts). Nothing for an open binary goal. */
+  /** What a goal shows by its title (ui/goal/badge.ts). Nothing for an open goal without a counter. */
   badge: {
     of: (points: number, target: number) => `${points} из ${target}`,
     ofTarget: (target: number) => `из ${target}`,
@@ -149,77 +154,94 @@ export const strings = {
     closedOn: (status: string, date: string) => `${status} · ${date}`,
   },
 
-  /** Computer layout (docs/design/v2 §5). */
   sidebar: {
     label: 'Цели',
     newGoal: '+ Новая цель',
-    today: 'Сегодня',
     data: 'Данные и копии',
     passed: (n: number) => `Пройденное · ${n}`,
     empty: 'Целей пока нет.',
   },
 
+  home: {
+    title: 'maptA',
+    text: 'Дневник, где дни лежат вокруг целей.',
+    noGoals: 'Целей пока нет. Начните с одной.',
+    newGoal: 'Новая цель',
+  },
+
   goal: {
     views: 'Вид',
-    viewNames: { list: 'Список', map: 'Карта', history: 'История', ai: 'Для ИИ' },
-    soon: (view: string) => `«${view}» — скоро.`,
+    viewNames: { list: 'Список', map: 'Карта', ai: 'Для ИИ' },
     subtitle: (why: string | undefined, criterion: string) =>
       [why ? `«${why}»` : '', criterion].filter(Boolean).join(' · '),
     counter: (points: number) => `${points}`,
     of: (target: number) => `из ${target}`,
     reopen: 'Открыть снова',
-    next: 'Дальше:',
-    noNext: 'Открытых шагов нет.',
-    notFound: 'Такой цели нет — возможно, она скрыта.',
+    select: (title: string) => `Цель «${title}»: открыть панель`,
+    notFound: 'Такой цели нет — возможно, она удалена.',
+  },
+
+  /** The date above the map and the list (day view). */
+  day: {
+    label: 'День',
+    prev: 'Предыдущий день',
+    next: 'Следующий день',
+    show: (date: string) => `${date}: показать отметки дня`,
+    hide: (date: string) => `${date}: выключить вид дня`,
+  },
+
+  /** Lines of the days that tell how a result closed. */
+  days: {
+    done: '✓ Готово',
+    failed: (reason?: string) => (reason ? `Не вышло: ${reason}` : 'Не вышло'),
   },
 
   list: {
-    label: 'Пункты цели',
-    add: '+ Добавить шаг',
-    addLabel: (parent: string) => `Добавить шаг в «${parent}»`,
-    inputLabel: 'Название шага',
+    label: `${ITEM.One}ы цели`,
+    add: `+ Добавить ${ITEM.acc}`,
+    addLabel: (parent: string) => `Добавить ${ITEM.acc} в «${parent}»`,
+    inputLabel: `Название ${ITEM.gen}`,
     inputHint: 'Enter — следующий, Tab — внутрь предыдущего, Shift+Tab — выше, Esc — отмена',
-    done: (n: number) => `Сделано · ${n}`,
-    unfold: 'развернуть',
-    fold: 'свернуть',
     mark: (title: string) => `Отметить «${title}»`,
-    unmark: (title: string) => `Снять отметку «${title}»`,
-    result: (weight: number) => `Результат +${weight}`,
-    ofInside: (done: number, total: number) => `${done} из ${total}`,
-    everyDay: 'каждый день',
-    steps: (n: number) => `${n} ${plural(n, 'шаг', 'шага', 'шагов')}`,
-    due: (date: string) => `срок ${date}`,
-    failed: (reason: string) => `не получилось: «${reason}»`,
-    dropped: (reason: string) => `передумал: «${reason}»`,
-    cantNest: 'Сюда шаг не вложить.',
+    cantNest: `Сюда ${ITEM.acc} не вложить.`,
   },
 
   panel: {
-    item: 'Пункт',
+    item: ITEM.One,
+    result: RESULT.One,
     goal: 'Цель',
-    label: (title: string) => `Пункт «${title}»`,
+    label: (title: string) => `Панель: «${title}»`,
+    close: 'Закрыть панель',
     title: 'Название',
     rename: (title: string) => `Название: ${title}. Изменить`,
     kind: 'Что это',
-    counts: 'Засчитывается в цель',
+    kinds: { item: ITEM.One, result: RESULT.One },
+    counts: 'Вклад в счётчик цели',
     lessWeight: 'Меньше',
     moreWeight: 'Больше',
+    mark: 'Отметить',
+    note: 'Что запомнилось',
+    notePlaceholder: 'Что запомнилось — можно пропустить',
+    noteSaved: 'Сохранено',
     days: 'Дни',
-    due: 'Срок',
-    today: 'На сегодня',
-    planned: 'Уже на сегодня',
-    markDay: 'Отметить день',
+    noDays: 'Отметок пока нет.',
+    dayLabel: (date: string) => `${date}: показать этот день`,
+    lineEdit: ', изменить строку',
+    removed: (title: string) => `${title} (удалён)`,
+    aboutGoal: 'Критерий и счётчик',
     notes: 'Заметки',
     notesEmpty: 'нет',
     docs: 'Документы',
-    path: 'Путь ветки',
-    pathDays: (n: number) => `${n} ${plural(n, 'день', 'дня', 'дней')}`,
-    closeOther: 'Не получилось или передумал',
-    closeGoalOther: 'Не получилось или отпустить',
+    resultDone: 'Готово',
+    resultFailed: 'Не вышло',
+    goalDone: 'Пройдено',
+    goalLetGo: 'Отпустить',
     reopen: 'Открыть снова',
+    closed: 'Закрыт',
     notReached: (points: number, target: number) =>
-      `Счётчик ${points} из ${target}: «Сделано» станет доступно, когда дойдёт до цели. Можно изменить счётчик.`,
-    remove: 'Скрыть',
+      `Счётчик ${points} из ${target}: «Пройдено» станет доступно, когда дойдёт до цели. Можно изменить счётчик.`,
+    notReachedNoCounter: '«Пройдено» станет доступно, когда будет готов результат.',
+    remove: 'Удалить',
     criterion: 'Как поймёшь, что дошёл',
     target: 'Счётчик до',
     why: 'Зачем',
@@ -227,11 +249,9 @@ export const strings = {
   },
 
   node: {
-    everyDay: 'Каждый день',
-    due: 'Срок',
     countTitle: 'Засчитать?',
     countText: (title: string, weight: number) =>
-      `«${title}» уже сделан. Если сделать его результатом, к счётчику цели прибавится +${weight}.`,
+      `«${title}» уже готов. Если сделать его результатом, к счётчику цели прибавится +${weight}.`,
     countYes: 'Засчитать',
     countNo: 'Не засчитывать',
     docs: 'Документы',
@@ -245,32 +265,13 @@ export const strings = {
       string
     >,
     untitled: 'Без названия',
-    path: 'Путь',
-    noPath: 'Пока пусто.',
-  },
-
-  timeline: {
-    created: 'Создана',
-    status: (to: string, reason?: string) => (reason ? `${to}: «${reason}»` : to),
-    reopened: 'Открыта снова',
-    renamed: (to: string) => `Переименована в «${to}»`,
-    moved: (to: string) => `Перенесена в «${to}»`,
-    movedLoose: 'Вынесена из дерева',
-    type: (to: string) => `Тип: ${to}`,
-    removed: 'Скрыта',
-    restored: 'Восстановлена',
-    mark: (entries: number) =>
-      `Отметка · ${entries} ${plural(entries, 'подход', 'подхода', 'подходов')}`,
-    markToward: (entries: number, toward: string) =>
-      `Отметка · ${entries} ${plural(entries, 'подход', 'подхода', 'подходов')} → «${toward}»`,
-    markFrom: (from: string) => `Работа через «${from}»`,
   },
 
   notices: {
     label: 'Уведомления',
     dismiss: 'Скрыть уведомление',
     reopened: (titles: string[]) =>
-      `Снова ${titles.length > 1 ? 'открыты' : 'открыта'}: ${titles.join(', ')}`,
+      `Снова ${titles.length > 1 ? 'открыты' : 'открыт'}: ${titles.join(', ')}`,
     closedAlong: (n: number) => `Вместе закрыто: ${n}`,
     leadingNotCounted: (n: number) =>
       `Внутри ${n} ${plural(n, 'открытый результат', 'открытых результата', 'открытых результатов')} — ${plural(n, 'он не засчитается', 'они не засчитаются', 'они не засчитаются')}.`,
@@ -280,15 +281,14 @@ export const strings = {
       `Копия загружена: добавлено ${added} ${plural(added, 'событие', 'события', 'событий')}, конфликтов: ${conflicts}.`,
     mergedCycles: (n: number) => `Пропущено переносов по кругу: ${n}.`,
     mergedViolations: (n: number) => `Требуют внимания: ${n} — посмотрите в «Данных».`,
-    mergedRevive: (n: number) =>
-      `Скрытое получило новое с другой копии: ${n} — можно восстановить в «Данных».`,
+    mergedRevive: (n: number) => `Удалённое получило новое с другой копии: ${n}.`,
     mergedFileIssues: (n: number) => `В файле пропущено записей: ${n}.`,
-    hidden: 'Скрыто',
+    removed: 'Удалено',
     undo: 'Вернуть',
   },
 
   data: {
-    title: 'Данные и настройки',
+    title: 'Данные и копии',
     where: 'Где хранятся данные',
     inBrowser: 'В этом браузере (IndexedDB). Сервера нет, аккаунтов нет.',
     persisted: 'Браузер обещал не удалять данные.',
@@ -299,115 +299,30 @@ export const strings = {
     loadCopy: 'Загрузить копию',
     loadHint: 'Копия сливается с данными здесь: ничего не теряется.',
     badFile: 'Это не файл maptA (.mapta).',
-    lastMerge: 'Последняя загрузка',
-    hiddenTitle: 'Скрытое',
-    hiddenNodes: 'Ноды',
-    hiddenMarks: 'Отметки',
-    noHidden: 'Скрытого нет.',
-    restore: 'Восстановить',
-    markLine: (node: string, date: string) => `«${node}» — ${date}`,
     issues: 'Требует внимания',
-    settings: 'Настройки',
-    orbit: 'Орбита дней',
-    orbitDays: (n: number) => `${n} дней`,
     events: (n: number) => `Событий в журнале: ${n}`,
-  },
-
-  /** «Сегодня» v2 (docs/design/v2 §4). */
-  today: {
-    title: 'Сегодня',
-    progressLabel: (title: string, points: number, target: number) =>
-      `${title}: ${points} из ${target}`,
-    empty: 'На сегодня ничего — и это нормально.',
-    noGoals: 'Целей пока нет.',
-    newGoal: 'Новая цель',
-    add: 'Добавить на сегодня',
-    menu: 'Меню: цели, данные',
-    menuData: 'Данные и копии',
-    menuGoals: 'Карты целей',
-    mark: (title: string) => `Отметить «${title}»`,
-    unmark: (title: string) => `Снять отметку «${title}»`,
-    markedToday: (title: string) => `«${title}»: день отмечен`,
-    details: (title: string) => `Отметка: «${title}»`,
-    doneAt: (time: string) => `Сделано в ${time}`,
-    atTime: (time: string) => `в ${time}`,
-    toward: (title: string) => `→ ${title}`,
-    dueToday: 'срок сегодня',
-    dueWas: (date: string) => `срок был ${date}`,
-    back: '‹ Сегодня',
   },
 
   /** Plashki (docs/design/v2 §2, rule 5). */
   toast: {
     undo: 'Отменить',
-    done: (title: string) => `Готово: ${title}`,
-    planned: (title: string) => `На сегодня: ${title}`,
-    created: (title: string) => `Добавлено: ${title}`,
-    markedDay: (date: string) => `Отмечено: ${date}`,
+    marked: (title: string) => `Отмечено: ${title}`,
     closed: (title: string) => `Закрыто: ${title}`,
     reopened: (title: string) => `Открыто снова: ${title}`,
     goalCreated: (title: string) => `Новая цель: ${title}`,
+    copied: 'Скопировано',
+    copyFailed: 'Не получилось скопировать — выделите текст и скопируйте вручную.',
   },
 
-  addSheet: {
-    title: 'Добавить на сегодня',
-    search: 'Найти или создать',
-    found: 'Уже есть в целях',
-    next: 'Дальше в целях',
-    nothing: 'Ничего не нашлось.',
-    plan: 'На сегодня',
-    planned: 'уже на сегодня',
-    planLabel: (title: string) => `На сегодня: «${title}»`,
-    create: 'Или создать новый шаг',
-    newTitle: (title: string) => `«${title}»`,
-    toGoal: 'В цель',
-    createHint:
-      'Шаг ляжет в корень цели и сразу на сегодня. Разложить по веткам можно потом, на компьютере.',
-    submit: 'Создать и добавить',
-  },
-
-  markSheet: {
-    date: (date: string) => `Сегодня, ${date}`,
-    partOfDay: { night: 'Ночью', morning: 'Утром', day: 'Днём', evening: 'Вечером' },
-    entry: (part: string, time: string) => `${part}, ${time}`,
-    notMarked: 'Ещё не отмечено',
-    note: 'Заметка',
-    photo: 'Фото',
-    photoSoon: 'Фото можно будет добавить в следующей версии.',
-    toward: 'На что работало',
-    towardNone: 'не выбрано',
-    towardTitle: 'На что работало',
-    otherDay: 'Отметить другой день',
-    otherDayLabel: 'День',
-    otherDaySubmit: 'Отметить',
-    clearDue: (date: string) => `Убрать срок (был ${date})`,
-    closeItem: 'Закрыть пункт…',
-    again: 'Ещё раз сегодня',
-    done: 'Готово',
-    back: 'Назад',
-  },
-
-  closeSheet: {
-    leadingWarning: (n: number) =>
-      `Внутри ${n} ${plural(n, 'открытый результат', 'открытых результата', 'открытых результатов')} — ${plural(n, 'он не засчитается', 'они не засчитаются', 'они не засчитаются')}.`,
-    title: (node: string) => `Закрыть «${node}»`,
-    status: 'Чем закончилось',
-    labels: { done: 'Сделано', failed: 'Не получилось', dropped: 'Передумал' } satisfies Record<
-      ClosedStatus,
-      string
-    >,
-    closeLabel: 'Закрыть',
-    letGo: 'Отпустить',
+  /** The reason sheet: «Не вышло» of a result, «Отпустить» of a goal. */
+  reasonSheet: {
+    failedTitle: (title: string) => `Не вышло: «${title}»`,
+    letGoTitle: (title: string) => `Отпустить цель «${title}»`,
     reason: 'Почему?',
-    reasonHint:
-      'Хватит одного слова. Причина останется в истории — это не обнуление, а след поиска.',
-    openInside: (n: number) => `Внутри ещё открыто · ${n}`,
-    closesAlong: 'закроется вместе',
-    keep: 'Оставить ↑',
-    kept: 'Останется ↑',
-    keepLabel: (title: string) => `Оставить «${title}» открытым, поднять выше`,
+    reasonHint: 'Одной строкой. Причина останется в днях цели — это не обнуление, а след поиска.',
     cancel: 'Отмена',
-    submit: 'Закрыть',
+    failedSubmit: 'Не вышло',
+    letGoSubmit: 'Отпустить',
   },
 
   sheet: {
@@ -416,29 +331,42 @@ export const strings = {
 
   /** The node's mono line and glyph words (ui/goal/look.ts, docs/design/v3). */
   look: {
-    next: 'далее',
     counts: (weight: number) => `+${weight} к цели`,
-    steps: (done: number, total: number) =>
-      `${done} из ${total} ${plural(total, 'шага', 'шагов', 'шагов')}`,
-    failed: (reason: string) => `не получилось · ${reason}`,
-    dropped: (reason: string) => `передумал · ${reason}`,
-    days: ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'],
+    failed: (reason: string) => `не вышло · ${reason}`,
+    day: (count: number, text?: string) => (text ? `×${count} · ${text}` : `×${count}`),
     /** For screen readers, next to a glyph that is only a picture. */
-    status: { done: 'сделано', failed: 'не получилось', dropped: 'передумал' } satisfies Record<
-      ClosedStatus,
-      string
-    >,
+    status: { done: 'готово', failed: 'не вышло' },
+  },
+
+  /** «Для ИИ»: the goal as plain text (ui/ai/aiText.ts). */
+  ai: {
+    title: 'Для ИИ',
+    hint: 'Дерево цели и все отметки по датам — вставьте в разговор с ИИ.',
+    copy: 'Скопировать',
+    goal: 'Цель',
+    criterion: 'Критерий',
+    counter: 'Счётчик',
+    why: 'Зачем',
+    state: 'Состояние',
+    tree: 'Дерево:',
+    marks: 'Отметки по датам:',
+    empty: '(пусто)',
+    result: 'результат',
+    weight: (n: number) => `+${n} к цели`,
+    done: 'готово',
+    failed: (reason: string) => `не вышло: «${reason}»`,
+    closed: (reason: string) => (reason ? `закрыт: «${reason}»` : 'закрыт'),
+    goalItself: 'Цель',
+    removed: (title: string) => `${title} (удалён)`,
   },
 
   /** «Карта» (docs/design/v2 §5). */
   map: {
-    label: (goal: string) => `Карта цели «${goal}». Стрелки — ходить, Enter — новый пункт рядом.`,
+    label: (goal: string) => `Карта цели «${goal}». Стрелки — ходить, Пробел — отметить.`,
     selected: (title: string) => `Выбрано: ${title}`,
     crumbs: 'Путь к ветке',
-    next: 'дальше',
-    addStep: '+ шаг',
+    addStep: `+ ${ITEM.one}`,
     addKey: 'Enter',
-    done: (n: number) => `Сделано · ${n}`,
     zoomOut: 'Отдалить',
     zoomIn: 'Приблизить',
     zoomReset: (percent: number) => `${percent}%`,
@@ -448,28 +376,28 @@ export const strings = {
     keys: 'Клавиши',
     keysHint: 'Вопросительный знак — список клавиш.',
     keyList: [
+      { key: 'Пробел', label: 'отметить' },
       { key: 'Enter', label: 'сосед' },
       { key: 'Tab', label: 'внутрь' },
-      { key: 'Пробел', label: 'отметить' },
       { key: '↑↓←→', label: 'ходить' },
       { key: '2×клик / Shift+Enter', label: 'войти' },
-      { key: 'Esc', label: 'назад' },
+      { key: 'Esc', label: 'снять выбор, назад' },
       { key: '?', label: 'клавиши' },
     ],
-    tipDate: (weekday: string, date: string) => `${weekday}, ${date}`,
-    tipEmpty: 'Отметок нет',
-    tipVia: (title: string) => `через «${title}»`,
-    tipPhoto: 'фото',
     moved: (title: string, parent: string) => `«${title}» теперь в «${parent}»`,
-    back: '‹ Сегодня',
-    phoneTitle: 'Карта',
     loading: 'Рисую карту…',
   },
 
-  /** Messages of rule refusals come from core; this is only for unexpected ones. */
-  errors: {
-    unknown: 'Не получилось.',
-  } as Record<'unknown', string> & Partial<Record<RuleCode, string>>,
+  /**
+   * Refusals: core words them; a few speak of types the interface no longer
+   * names (habits, steps) and are said here instead.
+   */
+  refusals: {
+    parentIsRepeat: `Внутрь этого ${ITEM.gen} ничего не добавить: в старом файле это привычка, она всегда без вложенных.`,
+    leadingInsideLeading: 'Внутри результата другой результат не засчитывается.',
+    leadingContainsLeading: 'Внутри уже есть результаты — они и засчитываются.',
+    repeatWithChildren: `Так нельзя: внутри этого ${ITEM.gen} что-то есть.`,
+  } as Partial<Record<RuleCode, string>>,
 
   pwa: {
     offlineReady: 'Приложение готово работать без интернета.',
@@ -477,3 +405,8 @@ export const strings = {
 };
 
 export type Strings = typeof strings;
+
+/** The words of a refusal for the screen. */
+export function refusalText(error: RuleError): string {
+  return strings.refusals[error.code] ?? error.message;
+}

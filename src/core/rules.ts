@@ -334,13 +334,10 @@ export function canRestore(snapshot: Snapshot, id: Id): RuleResult {
   return node.removed ? OK : fail('notRemoved', `Пункт ${quote(node.title)} не скрыт.`);
 }
 
-/** Any node except `goal`, in any status, any date (T1, T6). */
+/** Any node, the goal included, in any status, any date (T1, T6). */
 export function canMark(snapshot: Snapshot, nodeId: Id, date: LocalDate): RuleResult {
   const node = liveNode(snapshot, nodeId);
   if (isResult(node)) return node;
-  if (node.type === 'goal') {
-    return fail('markOnGoal', 'Цель не отмечается — отмечайте шаги и привычки внутри неё.');
-  }
   return isLocalDate(date) ? OK : fail('badDate', 'Неверная дата.');
 }
 
@@ -444,10 +441,9 @@ export function validate(snapshot: Snapshot): Violation[] {
   for (const mark of Object.values(snapshot.marks)) {
     const key = `${mark.node}/${mark.date}`;
     byPair.set(key, [...(byPair.get(key) ?? []), mark.id]);
-    const onGoal = [mark.node, mark.toward].some(
-      (id) => id !== undefined && snapshot.byId[id]?.type === 'goal',
-    );
-    if (onGoal) add('markOnGoal', [mark.id], 'Отметка стоит на цели.');
+    if (mark.toward !== undefined && snapshot.byId[mark.toward]?.type === 'goal') {
+      add('towardGoal', [mark.id], 'Отметка работает на саму цель.');
+    }
   }
   for (const ids of byPair.values()) {
     if (ids.length > 1) add('oneMarkPerDay', ids, 'Две отметки на один пункт в один день.');

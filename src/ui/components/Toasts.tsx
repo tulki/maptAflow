@@ -12,7 +12,9 @@ import { dismissToast, TOAST_MS, toasts, type ToastAction } from '../toasts';
  */
 export function Toasts(props: { notices?: boolean }) {
   const app = useApp();
-  const notices = () => (props.notices ? app.notices.list() : []);
+  // Пункты have no status on screen: what "closed along" with a result is not told.
+  const notices = () =>
+    props.notices ? app.notices.list().filter((n) => n.kind !== 'closedAlong') : [];
   return (
     <section class="toasts" aria-label={strings.notices.label} aria-live="polite">
       <For each={notices()}>{(notice) => <NoticeToast notice={notice} />}</For>

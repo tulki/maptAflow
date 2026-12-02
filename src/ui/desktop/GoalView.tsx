@@ -1,25 +1,32 @@
-import { For, Show, createSignal, lazy } from 'solid-js';
+import { createMemo, For, Show, createSignal, lazy } from 'solid-js';
 import type { GoalNode, Id } from '../../core/model';
-import { nextStep } from '../../core/todo';
-import { today, useApp } from '../context';
+import { goalText } from '../ai/aiText';
+import { useApp } from '../context';
+import { dayMark } from '../days/days';
+import { shownDay } from '../days/dayView';
 import { navigate } from '../router';
 import { strings } from '../strings';
 import { goalBadge } from '../goal/badge';
+import { metaOf } from '../goal/look';
 import { pushToast } from '../toasts';
+import { DayBar } from './DayBar';
 /** The map and PixiJS load only when a map is opened. */
 const MapView = lazy(() => import('../map/MapView').then((m) => ({ default: m.MapView })));
 import { TreeList } from './TreeList';
 
-export type GoalViewName = 'list' | 'map' | 'history' | 'ai';
-const VIEWS: GoalViewName[] = ['list', 'map', 'history', 'ai'];
+export type GoalViewName = 'list' | 'map' | 'ai';
+const VIEWS: GoalViewName[] = ['list', 'map', 'ai'];
 
 /** Chosen view; the same for every goal during the visit. */
 const [view, setView] = createSignal<GoalViewName>('list');
 
-/** Open a view from outside, e.g. the phone menu's "Открыть карту". */
+/** Open a view from outside, e.g. a `#/map/<id>` link. */
 export { setView as showGoalView };
 
-/** "Список · Карта · История · Для ИИ". */
+const select = (id: Id) => navigate({ name: 'node', id }, { replace: true });
+const deselect = (goalId: Id) => navigate({ name: 'goal', id: goalId }, { replace: true });
+
+/** "Список · Карта · Для ИИ". */
 function Tabs() {
   return (
     <div class="tabs" role="tablist" aria-label={strings.goal.views}>
@@ -43,88 +50,89 @@ function Tabs() {
 }
 
 /**
- * The middle column (docs/design/v2 §5): goal title, "зачем" and criterion,
- * the view switch, the counter and "Дальше: …", then the chosen view.
+ * The middle column: goal title (a click selects the goal), "зачем" and
+ * criterion, the view switch, the counter when the goal counts, the date of
+ * day view, then the chosen view.
  */
-export function GoalView(props: { goal: GoalNode; selected: Id }) {
-  const app = useApp();
-  const counter = () => {
-    const b = goalBadge(app.store.snapshot(), props.goal.id, app.store.progress(props.goal.id));
-    return b.kind === 'counter' ? b : undefined;
-  };
-  const next = () => nextStep(app.store.snapshot(), props.goal.id, today());
-  const subtitle = () =>
-    strings.goal.subtitle(props.goal.why?.split('\n')[0], props.goal.criterion);
-
+export function GoalView(props: { goal: GoalNode; selected?: Id }) {
   return (
     <Show
       when={view() !== 'map'}
       fallback={<MapLayoutView goal={props.goal} selected={props.selected} />}
     >
-      <main class="goal-view">
-        <header class="goal-view__head">
-          <div>
-            <h1 class="goal-view__title">{props.goal.title}</h1>
-            <Show when={subtitle()}>
-              <p class="goal-view__sub">{subtitle()}</p>
-            </Show>
-          </div>
-          <Tabs />
-        </header>
-
-        <ClosedGoal goal={props.goal} />
-
-        <div class="goal-view__progress">
-          <Show when={counter()}>
-            {(b) => (
-              <>
-                <span class="goal-view__count">
-                  {strings.goal.counter(b().points)}
-                  <span class="goal-view__of">{strings.goal.of(b().target)}</span>
-                </span>
-                <span class="bar bar--wide" aria-hidden="true">
-                  <span class="bar__fill" style={{ width: `${Math.round(b().ratio * 100)}%` }} />
-                </span>
-              </>
-            )}
-          </Show>
-          <Show when={next()} fallback={<span class="goal-view__next">{strings.goal.noNext}</span>}>
-            {(id) => (
-              <span class="goal-view__next">
-                {strings.goal.next}{' '}
-                <button
-                  type="button"
-                  class="goal-view__next-link"
-                  onClick={() => navigate({ name: 'node', id: id() }, { replace: true })}
-                >
-                  {app.store.snapshot().byId[id()]?.title}
-                </button>
-              </span>
-            )}
-          </Show>
-        </div>
-
-        <section id="goal-view-panel" role="tabpanel" aria-labelledby={`tab-${view()}`}>
-          <Show
-            when={view() === 'list'}
-            fallback={
-              <p class="goal-view__soon">{strings.goal.soon(strings.goal.viewNames[view()])}</p>
-            }
-          >
-            <TreeList
-              goalId={props.goal.id}
-              selected={props.selected}
-              onSelect={(id) => navigate({ name: 'node', id }, { replace: true })}
-            />
-          </Show>
-        </section>
-      </main>
+      <PageView goal={props.goal} selected={props.selected} />
     </Show>
   );
 }
 
-/** «Карта»: a slim bar over a canvas filling the column (docs/design/v2 screens/desktop-map.png). */
-function MapLayoutView(props: { goal: GoalNode; selected: Id }) {
+function PageView(props: { goal: GoalNode; selected?: Id }) {
+  const app = useApp();
+  const counter = () => {
+    const b = goalBadge(app.store.snapshot(), props.goal.id, app.store.progress(props.goal.id));
+    return b.kind === 'counter' ? b : undefined;
+  };
+  const subtitle = () =>
+    strings.goal.subtitle(props.goal.why?.split('\n')[0], props.goal.criterion);
+  const day = () => {
+    const date = shownDay();
+    const mark = date ? dayMark(app.store.snapshot(), props.goal.id, date) : undefined;
+    return mark ? metaOf(app.store.snapshot(), props.goal.id, mark) : undefined;
+  };
+  return (
+    <main class="goal-view">
+      <header class="goal-view__head">
+        <div>
+          <h1 class="goal-view__title">
+            <button
+              type="button"
+              class="goal-view__title-button"
+              classList={{
+                'goal-view__title-button--selected': props.selected === props.goal.id,
+                'goal-view__title-button--day': day() !== undefined,
+              }}
+              aria-label={strings.goal.select(props.goal.title)}
+              aria-current={props.selected === props.goal.id ? 'true' : undefined}
+              onClick={() => select(props.goal.id)}
+            >
+              {props.goal.title}
+            </button>
+          </h1>
+          <Show when={day()}>{(m) => <p class="goal-view__day">{m().text}</p>}</Show>
+          <Show when={subtitle()}>
+            <p class="goal-view__sub">{subtitle()}</p>
+          </Show>
+        </div>
+        <Tabs />
+      </header>
+
+      <ClosedGoal goal={props.goal} />
+
+      <Show when={view() === 'list' && counter()}>
+        {(b) => (
+          <div class="goal-view__progress">
+            <span class="goal-view__count">
+              {strings.goal.counter(b().points)}
+              <span class="goal-view__of">{strings.goal.of(b().target)}</span>
+            </span>
+            <span class="bar bar--wide" aria-hidden="true">
+              <span class="bar__fill" style={{ width: `${Math.round(b().ratio * 100)}%` }} />
+            </span>
+          </div>
+        )}
+      </Show>
+
+      <section id="goal-view-panel" role="tabpanel" aria-labelledby={`tab-${view()}`}>
+        <Show when={view() === 'list'} fallback={<AiView goal={props.goal} />}>
+          <DayBar />
+          <TreeList goalId={props.goal.id} selected={props.selected} onSelect={select} />
+        </Show>
+      </section>
+    </main>
+  );
+}
+
+/** «Карта»: a slim bar over a canvas filling the column. */
+function MapLayoutView(props: { goal: GoalNode; selected?: Id }) {
   let crumbs!: HTMLDivElement;
   return (
     <main class="goal-view goal-view--map">
@@ -132,6 +140,7 @@ function MapLayoutView(props: { goal: GoalNode; selected: Id }) {
         <h1 class="visually-hidden">{props.goal.title}</h1>
         {/* The map puts its breadcrumbs here. */}
         <div ref={crumbs} class="map-bar__crumbs" />
+        <DayBar />
         <Tabs />
       </header>
       <Show when={props.goal.status !== 'active'}>
@@ -149,17 +158,40 @@ function MapLayoutView(props: { goal: GoalNode; selected: Id }) {
           crumbsHost={crumbs}
           goalId={props.goal.id}
           selected={props.selected}
-          onSelect={(id) => navigate({ name: 'node', id }, { replace: true })}
+          onSelect={select}
+          onDeselect={() => deselect(props.goal.id)}
         />
       </section>
     </main>
   );
 }
 
-/**
- * A closed goal (docs/design/v2.1): its tree is drawn as usual; above it a quiet
- * plaque "Пройдено · 1 декабря" with "Открыть снова".
- */
+/** «Для ИИ»: the goal as plain text and "Скопировать". */
+function AiView(props: { goal: GoalNode }) {
+  const app = useApp();
+  const text = createMemo(() => goalText(app.store.snapshot(), props.goal.id, app.store.events()));
+  const copy = () => {
+    const done = () => pushToast({ text: strings.toast.copied });
+    const failed = () => pushToast({ text: strings.toast.copyFailed });
+    if (!navigator.clipboard) return failed();
+    navigator.clipboard.writeText(text()).then(done, failed);
+  };
+  return (
+    <div class="ai-view">
+      <div class="ai-view__head">
+        <p class="ai-view__hint">{strings.ai.hint}</p>
+        <button type="button" class="pill pill--accent" onClick={copy}>
+          {strings.ai.copy}
+        </button>
+      </div>
+      <pre class="ai-view__text" tabindex="0" aria-label={strings.ai.title}>
+        {text()}
+      </pre>
+    </div>
+  );
+}
+
+/** A closed goal: its tree as usual, above it "Пройдено · 1 декабря" with "Открыть снова". */
 function ClosedGoal(props: { goal: GoalNode }) {
   const app = useApp();
   const badge = () => goalBadge(app.store.snapshot(), props.goal.id);

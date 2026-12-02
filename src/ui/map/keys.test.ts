@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as cmd from '../../core/commands';
 import { World } from '../../core/test-utils';
 import { layoutTree } from './layout';
-import { spaceAction, step } from './keys';
+import { step } from './keys';
 
 describe('map keys', () => {
   it('walks the tree with arrows', () => {
@@ -25,29 +25,12 @@ describe('map keys', () => {
     expect(step(l, 'nope', 'ArrowUp')).toBe('nope');
   });
 
-  it('skips "Сделано · N" when going right', () => {
+  it('goes right onto a done result too: nothing is folded', () => {
     const w = new World();
     const goal = w.goal();
     const done = w.add(goal, 'leading', 'Сделанный');
     w.run((c) => cmd.close(c, done, 'done'));
     const l = layoutTree(w.snapshot, goal);
-    expect(step(l, goal, 'ArrowRight')).toBe(goal);
-  });
-
-  it('marks with Space: steps toggle, results and habits once a day', () => {
-    const w = new World();
-    const goal = w.goal();
-    const t = w.add(goal, 'task', 'Шаг');
-    const h = w.add(goal, 'repeat', 'Привычка');
-    const f = w.add(goal, 'note', 'Папка');
-    expect(spaceAction(w.snapshot, t, w.today)).toBe('close');
-    w.run((c) => cmd.close(c, t, 'done'));
-    expect(spaceAction(w.snapshot, t, w.today)).toBe('reopen');
-    expect(spaceAction(w.snapshot, h, w.today)).toBe('mark');
-    w.run((c) => cmd.markDone(c, h, {}));
-    expect(spaceAction(w.snapshot, h, w.today)).toBe('none');
-    expect(spaceAction(w.snapshot, f, w.today)).toBe('none');
-    expect(spaceAction(w.snapshot, goal, w.today)).toBe('none');
-    expect(spaceAction(w.snapshot, 'nope', w.today)).toBe('none');
+    expect(step(l, goal, 'ArrowRight')).toBe(done);
   });
 });

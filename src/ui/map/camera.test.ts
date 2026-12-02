@@ -55,6 +55,14 @@ describe('map camera', () => {
     const big = opening({ x: 0, y: 0, w: 3000, h: 900 }, root, 1000, 800, 40);
     expect(big.scale).toBe(0.9);
     expect(toScreen(big, 0, 440)).toEqual({ x: 40, y: 400 });
+    // Fitted like «Вписать» down to 50%; a bigger tree opens at 75% with the root on the left.
+    const mid = { x: 0, y: 0, w: 1400, h: 900 };
+    expect(opening(mid, root, 1000, 800, 40, 0.5, 100, 0.75)).toEqual(
+      fit(mid, 1000, 800, 40, 1, 100),
+    );
+    expect(
+      opening({ x: 0, y: 0, w: 4000, h: 900 }, root, 1000, 800, 40, 0.5, 100, 0.75).scale,
+    ).toBe(0.75);
   });
 
   it('keeps the bottom free when asked and tells whether a rect is on screen', () => {

@@ -257,9 +257,13 @@
   --map-meta-gap: 3px;
   --map-reason-pad: 8px;
   --map-orbit-dot: 3.5px;
-  /* The first view fits the whole tree while words stay this large or larger. */
-  --map-open-scale: 0.75;
-  --map-open-scale-phone: 0.7;
+  /*
+   * The first view is the one of «Вписать» (the minimap's corner kept free)
+   * while words stay at least this large; a bigger tree opens with its goal
+   * on the left at the second scale.
+   */
+  --map-open-scale: 0.5;
+  --map-open-left-scale: 0.75;
   --map-outside-alpha: 0.15;
   --map-drag-alpha: 0.85;
 

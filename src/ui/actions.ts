@@ -2,7 +2,7 @@
 import type { App } from '../app';
 import type { AppCommandResult } from '../app/commands';
 import type { MaptaEvent } from '../core/model';
-import { strings } from './strings';
+import { refusalText, strings } from './strings';
 import { pushToast } from './toasts';
 import { runUndo, undoSteps } from './undo';
 
@@ -19,7 +19,7 @@ export async function withUndo(app: App, text: string, steps: Step[]): Promise<A
     const result = await step(events);
     if (!result.ok) {
       if (events.length > 0) await runUndo(app.commands, undoSteps(before, events));
-      pushToast({ text: result.error.message });
+      pushToast({ text: refusalText(result.error) });
       return result;
     }
     events.push(...result.events);
@@ -39,4 +39,18 @@ export async function withUndo(app: App, text: string, steps: Step[]): Promise<A
 /** A tick that is felt (README §6): `navigator.vibrate(10)` where available. */
 export function buzz(): void {
   if (typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate(10);
+}
+
+/**
+ * The main action (simplified UI, item 5): a new mark on the node today, with
+ * its own time; several a day are fine. `note` is the optional line.
+ */
+export async function markNode(app: App, id: string, note?: string): Promise<AppCommandResult> {
+  const title = app.store.snapshot().byId[id]?.title ?? '';
+  const options = note && note.trim() !== '' ? { note } : {};
+  const result = await withUndo(app, strings.toast.marked(title), [
+    () => app.commands.markDone(id, options),
+  ]);
+  if (result.ok) buzz();
+  return result;
 }

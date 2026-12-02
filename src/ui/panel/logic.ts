@@ -1,30 +1,43 @@
-/** The item panel on a computer (docs/design/v2 §5). Pure; tested in Node. */
-import { DEFAULT_WEIGHT, type Id, type NodeType, type Snapshot } from '../../core/model';
-import { allowedStatuses, canSetType } from '../../core/rules';
-import { closePreview } from '../../core/state';
+/** The panel of a goal, a result or a пункт. Pure; tested in Node. */
+import { DEFAULT_WEIGHT, type Id, type Snapshot } from '../../core/model';
+import { hasLeading, progress } from '../../core/progress';
+import { canSetType } from '../../core/rules';
+import { kindOf } from '../goal/look';
 import { strings } from '../strings';
-import { closeOptions } from '../sheets/close';
 
-export type EditableType = Exclude<NodeType, 'goal' | 'link'>;
+/** The two kinds the switch offers and the type each one writes. */
+export type PanelKind = 'item' | 'result';
+const TYPE_OF = { item: 'task', result: 'leading' } as const;
 
-export const EDITABLE_TYPES: readonly EditableType[] = ['task', 'leading', 'repeat', 'note'];
-
-export interface TypeOption {
-  type: EditableType;
+export interface KindOption {
+  kind: PanelKind;
+  type: (typeof TYPE_OF)[PanelKind];
   label: string;
   selected: boolean;
   /** Why it cannot be chosen, from the rules (shown as a tooltip). */
   reason?: string;
 }
 
-/** "Шаг / Результат / Привычка / Папка" with unavailable ones and their reasons. */
-export function typeOptions(snapshot: Snapshot, id: Id): TypeOption[] {
+/**
+ * "Пункт / Результат". A step, habit, folder or link of an older file is a
+ * пункт and stays what it is until «Результат» is chosen; «Пункт» on a result
+ * makes it a step (`task`).
+ */
+export function kindOptions(snapshot: Snapshot, id: Id): KindOption[] {
   const node = snapshot.byId[id];
   if (!node || node.type === 'goal' || node.type === 'link') return [];
-  return EDITABLE_TYPES.map((type) => {
-    const check = canSetType(snapshot, id, type);
-    const option: TypeOption = { type, label: strings.types[type], selected: node.type === type };
-    if (!check.ok) option.reason = check.error.message;
+  const current = kindOf(node);
+  return (['item', 'result'] as const).map((kind) => {
+    const option: KindOption = {
+      kind,
+      type: TYPE_OF[kind],
+      label: strings.panel.kinds[kind],
+      selected: current === kind,
+    };
+    if (!option.selected) {
+      const check = canSetType(snapshot, id, TYPE_OF[kind]);
+      if (!check.ok) option.reason = strings.refusals[check.error.code] ?? check.error.message;
+    }
     return option;
   });
 }
@@ -35,27 +48,22 @@ export function stepWeight(weight: number | undefined, delta: number): number {
 }
 
 /**
- * The main button at the bottom of the panel: close as done at once, or open
- * the closing sheet when something inside would close along or done is not
- * allowed yet.
+ * The closing buttons at the bottom of the panel. A пункт has none. A result:
+ * «Готово» and «Не вышло» (with a reason). A goal: «Пройдено» and «Отпустить»
+ * (with a reason); «Пройдено» waits for the counter while the goal has
+ * results (C8). Anything closed: «Открыть снова».
  */
-export type DoneAction =
-  | { kind: 'close'; label: string }
-  | { kind: 'sheet'; label: string }
-  /** A goal whose counter has not reached the target (C8). */
-  | { kind: 'blocked'; label: string }
-  | { kind: 'reopen' }
-  | { kind: 'none' };
+export type CloseActions =
+  { kind: 'none' } | { kind: 'reopen' } | { kind: 'result' } | { kind: 'goal'; blocked: boolean };
 
-export function doneAction(snapshot: Snapshot, id: Id): DoneAction {
+export function closeActions(snapshot: Snapshot, id: Id): CloseActions {
   const node = snapshot.byId[id];
-  if (!node || node.type === 'link' || node.removed) return { kind: 'none' };
+  if (!node || node.removed || node.type === 'link') return { kind: 'none' };
+  const kind = kindOf(node);
+  if (kind === 'item') return { kind: 'none' };
   if (node.status !== 'active') return { kind: 'reopen' };
-  const done = closeOptions(snapshot, id).find((o) => o.status === 'done');
-  if (!done || !allowedStatuses(node.type).includes('done')) return { kind: 'none' };
-  if (done.disabled) return { kind: 'blocked', label: done.label };
-  if (closePreview(snapshot, id).open.length > 0) {
-    return { kind: 'sheet', label: done.label };
-  }
-  return { kind: 'close', label: done.label };
+  if (kind === 'result') return { kind: 'result' };
+  const blocked =
+    node.type === 'goal' && hasLeading(snapshot, id) && progress(snapshot, id) < node.target;
+  return { kind: 'goal', blocked };
 }

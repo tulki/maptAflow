@@ -15,6 +15,9 @@ import { AppProvider } from './context';
 
 const app = createRoot(() => createApp({ storage: new IndexedDbStorage() }));
 
+// Browser checks only (dev server): the app, to fill it with sample data.
+if (import.meta.env.DEV) (globalThis as { __mapta_app?: unknown }).__mapta_app = app;
+
 const root = document.getElementById('root');
 if (root) {
   render(

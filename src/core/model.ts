@@ -460,7 +460,6 @@ export type RuleCode =
   | 'goalTypeFixed'
   | 'repeatWithChildren'
   | 'fieldNotForType'
-  | 'markOnGoal'
   | 'towardGoal'
   | 'alreadyPlanned'
   | 'removed'
@@ -476,7 +475,7 @@ export type ViolationCode =
   | 'reason' // D4
   | 'fieldsByType' // D5
   | 'oneMarkPerDay' // D6
-  | 'markOnGoal' // D6
+  | 'towardGoal' // T9: `toward` never points at a goal
   | 'leadingInLeading' // SPEC 6.7 (6), K4
   | 'linkSameTree'; // D7
 

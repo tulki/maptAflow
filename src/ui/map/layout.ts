@@ -1,7 +1,7 @@
 /**
  * Map layout (docs/design/v2 §5 «Карта», 1): the goal on the left, children
  * in columns by depth, siblings stacked, each parent centred on its
- * children. Space above habits is kept for the orbit of days.
+ * children.
  * Pure; tested in Node. World units are CSS pixels at 100%.
  */
 import type { Id, Node, Snapshot } from '../../core/model';
@@ -23,12 +23,6 @@ export interface LayoutSizes {
   colGap: number;
   /** Space between stacked rows. */
   rowGap: number;
-  /** Kept above habits for the 7 dots of the orbit. */
-  orbit: number;
-  /** Kept above the next step for the "дальше" label. */
-  label: number;
-  /** Kept below a result for "1 из 3 внутри". */
-  caption: number;
 }
 
 /** The values of tokens.css (theme.test.ts keeps them equal). */
@@ -42,20 +36,16 @@ export const SIZE: LayoutSizes = {
   folderH: 28,
   colGap: 64,
   rowGap: 18,
-  orbit: 34,
-  label: 0,
-  caption: 0,
 };
 
 /** Width and height of a node by its type. */
 export function sizeOf(sizes: LayoutSizes, node: Node, isRoot: boolean): { w: number; h: number } {
   if (isRoot && node.type === 'goal') return { w: sizes.goalW, h: sizes.goalH };
   if (node.type === 'leading') return { w: sizes.resultW, h: sizes.resultH };
-  if (node.type === 'note') return { w: sizes.stepW, h: sizes.folderH };
   return { w: sizes.stepW, h: sizes.stepH };
 }
 
-export type MapItemKind = 'goal' | 'node' | 'done' | 'add' | 'input';
+export type MapItemKind = 'goal' | 'node' | 'add' | 'input';
 
 export interface Rect {
   x: number;
@@ -65,7 +55,7 @@ export interface Rect {
 }
 
 export interface MapItem extends Rect {
-  /** Unique in the layout: the node ID, or `done:<parent>`, `add:<parent>`, `input:<parent>`. */
+  /** Unique in the layout: the node ID, or `add:<parent>`, `input:<parent>`. */
   key: string;
   kind: MapItemKind;
   /** The node, for `goal` and `node`. */
@@ -73,13 +63,6 @@ export interface MapItem extends Rect {
   /** Key of the item it hangs from; none for the root. */
   parent?: string;
   depth: number;
-  /** Habits: draw the orbit of days above. */
-  orbit: boolean;
-  /** Result with steps inside: a caption below. */
-  caption: boolean;
-  /** For `done`: the folded results and whether they are shown. */
-  ids?: Id[];
-  open?: boolean;
 }
 
 export interface MapEdge {
@@ -103,14 +86,10 @@ export interface MapLayout {
 }
 
 export interface LayoutOptions {
-  /** Parents whose "Сделано · N" is unfolded. */
-  unfolded?: ReadonlySet<Id>;
-  /** A "+ шаг" item after this parent's children. */
+  /** A "+ пункт" item after this parent's children. */
   addUnder?: Id;
   /** The inline input after this parent's children (replaces its "+ шаг"). */
   inputUnder?: Id;
-  /** The next step of the goal: room for the "дальше" label. */
-  next?: Id | null;
   /** Sizes by kind; the defaults are those of tokens.css. */
   sizes?: LayoutSizes;
 }
@@ -121,10 +100,6 @@ interface Draft {
   id?: Id;
   parentKey?: string;
   depth: number;
-  orbit: boolean;
-  caption: boolean;
-  ids?: Id[];
-  open?: boolean;
   w: number;
   h: number;
   top: number;
@@ -136,14 +111,6 @@ interface Draft {
   core: number;
   /** From the top of the band to the first child. */
   offset: number;
-}
-
-const isFoldedDone = (n: Node) => n.type === 'leading' && n.status === 'done';
-
-function hasStepsInside(snapshot: Snapshot, id: Id): boolean {
-  return children(snapshot, id).some(
-    (n) => !n.removed && (n.type === 'task' || n.type === 'leading'),
-  );
 }
 
 function leaf(
@@ -159,8 +126,6 @@ function leaf(
     kind,
     depth,
     parentKey,
-    orbit: false,
-    caption: false,
     w: sizes.stepW,
     h: sizes.stepH,
     top: 0,
@@ -182,19 +147,14 @@ export function layoutTree(snapshot: Snapshot, rootId: Id, options: LayoutOption
     seen.add(node.id);
     const isRoot = depth === 0;
     const kind: MapItemKind = isRoot && node.type === 'goal' ? 'goal' : 'node';
-    // Open habits carry the orbit of days; results show their steps instead.
-    const orbit = node.type === 'repeat' && node.status === 'active';
-    const caption = node.type === 'leading' && hasStepsInside(snapshot, node.id);
     const draft: Draft = {
       key: node.id,
       kind,
       id: node.id,
       depth,
-      orbit,
-      caption,
       ...sizeOf(sizes, node, isRoot),
-      top: (orbit ? sizes.orbit : 0) + (options.next === node.id ? sizes.label : 0),
-      bottom: caption ? sizes.caption : 0,
+      top: 0,
+      bottom: 0,
       kids: [],
       band: 0,
       core: 0,
@@ -202,20 +162,9 @@ export function layoutTree(snapshot: Snapshot, rootId: Id, options: LayoutOption
     };
     if (parentKey !== undefined) draft.parentKey = parentKey;
 
-    const kids = children(snapshot, node.id).filter((n) => !n.removed && !seen.has(n.id));
-    const open = options.unfolded?.has(node.id) ?? false;
-    const done = kids.filter(isFoldedDone);
-    for (const kid of kids) {
-      if (isFoldedDone(kid) && !open) continue;
+    for (const kid of children(snapshot, node.id)) {
+      if (kid.removed || seen.has(kid.id)) continue;
       draft.kids.push(build(kid, depth + 1, node.id));
-    }
-    if (done.length > 0) {
-      draft.kids.push(
-        leaf(sizes, `done:${node.id}`, 'done', depth + 1, node.id, {
-          ids: done.map((n) => n.id),
-          open,
-        }),
-      );
     }
     if (options.inputUnder === node.id) {
       draft.kids.push(leaf(sizes, `input:${node.id}`, 'input', depth + 1, node.id));
@@ -237,7 +186,7 @@ export function layoutTree(snapshot: Snapshot, rootId: Id, options: LayoutOption
   if (!root || root.removed) return empty;
   const tree = build(root, 0);
 
-  // "+ шаг" and the input go after the real children and only add room below
+  // "+ пункт" and the input go after the real children and only add room below
   // them: selecting a node never moves it or its children.
   const isExtra = (d: Draft) => d.kind === 'add' || d.kind === 'input';
   const extraOf = (d: Draft) => (d.kids.some(isExtra) ? sizes.rowGap + sizes.stepH : 0);
@@ -290,13 +239,9 @@ export function layoutTree(snapshot: Snapshot, rootId: Id, options: LayoutOption
       w: d.w,
       h: d.h,
       depth: d.depth,
-      orbit: d.orbit,
-      caption: d.caption,
     };
     if (d.id !== undefined) item.id = d.id;
     if (d.parentKey !== undefined) item.parent = d.parentKey;
-    if (d.ids) item.ids = d.ids;
-    if (d.open !== undefined) item.open = d.open;
     items.push(item);
     byKey.set(item.key, item);
 

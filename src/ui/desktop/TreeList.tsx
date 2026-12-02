@@ -1,43 +1,32 @@
 import { createMemo, createSignal, For, Match, onMount, Show, Switch } from 'solid-js';
-import type { ClosedStatus, Id, MaptaEvent, Node } from '../../core/model';
-import { withUndo } from '../actions';
-import { CheckIcon, Glyph } from '../components/Icons';
-import { glyphOf } from '../goal/look';
-import { today, useApp } from '../context';
+import type { Id, MaptaEvent } from '../../core/model';
+import { markNode } from '../actions';
+import { Glyph } from '../components/Icons';
+import { useApp } from '../context';
+import { dayMark } from '../days/days';
+import { shownDay } from '../days/dayView';
 import { added, indent, outdent, type AddState } from '../goal/inlineAdd';
-import { canHoldSteps, flattenTree, isDimmed, rowIcon, rowMeta, type TreeRow } from '../goal/tree';
-import { strings } from '../strings';
+import { faceOf, glyphOf, glyphWords, kindOf, metaOf } from '../goal/look';
+import { canHoldSteps, flattenTree } from '../goal/tree';
+import { refusalText, strings } from '../strings';
 import { pushToast } from '../toasts';
 
 /**
- * «Список» (docs/design/v2 §5): rows 48px, 32px per level, "+ Добавить шаг"
- * typed in place, done results folded into "Сделано · N".
+ * «Список»: rows with depth, "+ Добавить пункт" typed in place. A click on a
+ * row's glyph marks it today; a click on its title selects it.
  */
-export function TreeList(props: { goalId: Id; selected: Id; onSelect: (id: Id) => void }) {
+export function TreeList(props: { goalId: Id; selected?: Id; onSelect: (id: Id) => void }) {
   const app = useApp();
-  const [unfolded, setUnfolded] = createSignal<ReadonlySet<Id>>(new Set());
   const [adding, setAdding] = createSignal<AddState | null>(null);
   const [draft, setDraft] = createSignal('');
 
   const rows = createMemo(() => {
     const s = app.store.snapshot();
     const addUnder = new Set<Id>([props.goalId]);
-    if (props.selected !== props.goalId && canHoldSteps(s.byId[props.selected])) {
-      addUnder.add(props.selected);
-    }
-    return flattenTree(s, props.goalId, {
-      unfolded: unfolded(),
-      addUnder,
-      inputUnder: adding()?.parent,
-    });
+    const sel = props.selected;
+    if (sel && sel !== props.goalId && canHoldSteps(s.byId[sel])) addUnder.add(sel);
+    return flattenTree(s, props.goalId, { addUnder, inputUnder: adding()?.parent });
   });
-
-  const toggleFold = (parent: Id) => {
-    const next = new Set(unfolded());
-    if (next.has(parent)) next.delete(parent);
-    else next.add(parent);
-    setUnfolded(next);
-  };
 
   const startAdding = (parent: Id) => {
     setDraft('');
@@ -54,7 +43,7 @@ export function TreeList(props: { goalId: Id; selected: Id; onSelect: (id: Id) =
     }
     const result = await app.commands.createNode({ parent: state.parent, title, type: 'task' });
     if (!result.ok) {
-      pushToast({ text: result.error.message });
+      pushToast({ text: refusalText(result.error) });
       return;
     }
     const created = result.events.find((e: MaptaEvent) => e.type === 'node.created');
@@ -81,43 +70,18 @@ export function TreeList(props: { goalId: Id; selected: Id; onSelect: (id: Id) =
   };
 
   return (
-    <ul class="card tree" aria-label={strings.list.label}>
+    <ul class="tree" aria-label={strings.list.label}>
       <For each={rows()}>
         {(row) => (
           <Switch>
             <Match when={row.kind === 'node' && row}>
               {(r) => (
-                <NodeRowV2
+                <NodeRow
                   id={r().id}
-                  goalId={props.goalId}
                   depth={r().depth}
                   selected={r().id === props.selected}
                   onSelect={() => props.onSelect(r().id)}
                 />
-              )}
-            </Match>
-            <Match when={row.kind === 'done' && row}>
-              {(r) => (
-                <li class="tree-row tree-row--done-group" style={depthStyle(r().depth)}>
-                  <button
-                    type="button"
-                    class="tree-row__main"
-                    aria-expanded={(r() as Extract<TreeRow, { kind: 'done' }>).open}
-                    onClick={() => toggleFold(r().parent)}
-                  >
-                    <span class="tree-icon tree-icon--done-soft" aria-hidden="true">
-                      <CheckIcon size={12} />
-                    </span>
-                    <span class="tree-row__title">
-                      {strings.list.done((r() as Extract<TreeRow, { kind: 'done' }>).ids.length)}
-                    </span>
-                    <span class="tree-row__meta">
-                      {(r() as Extract<TreeRow, { kind: 'done' }>).open
-                        ? strings.list.fold
-                        : strings.list.unfold}
-                    </span>
-                  </button>
-                </li>
               )}
             </Match>
             <Match when={row.kind === 'add' && row}>
@@ -144,7 +108,7 @@ export function TreeList(props: { goalId: Id; selected: Id; onSelect: (id: Id) =
                   onInput={setDraft}
                   onKeyDown={onKey}
                   onBlur={() => {
-                    // The input is re-created after each new step: close only when focus left it.
+                    // The input is re-created after each new пункт: close only when focus left it.
                     setTimeout(() => {
                       const focused = document.activeElement;
                       const stillTyping = focused?.classList.contains('tree-row__input') ?? false;
@@ -161,9 +125,6 @@ export function TreeList(props: { goalId: Id; selected: Id; onSelect: (id: Id) =
   );
 }
 
-/** Own status for the row's colour; a link has none. */
-const statusOf = (node: Node) => (node.type === 'link' ? 'active' : node.status);
-
 const depthStyle = (depth: number) => ({ '--depth': String(depth) });
 
 function AddInput(props: {
@@ -177,7 +138,9 @@ function AddInput(props: {
   onMount(() => input.focus());
   return (
     <li class="tree-row tree-row--input" style={depthStyle(props.depth)}>
-      <span class="tree-icon tree-icon--open" aria-hidden="true" />
+      <span class="tree-icon" aria-hidden="true">
+        <Glyph shape="circle" state="open" />
+      </span>
       <input
         ref={input}
         class="tree-row__input"
@@ -195,82 +158,66 @@ function AddInput(props: {
   );
 }
 
-function NodeRowV2(props: {
-  id: Id;
-  goalId: Id;
-  depth: number;
-  selected: boolean;
-  onSelect: () => void;
-}) {
+function NodeRow(props: { id: Id; depth: number; selected: boolean; onSelect: () => void }) {
   const app = useApp();
-  const node = () => app.store.snapshot().byId[props.id] as Node;
-  const icon = () => rowIcon(app.store.snapshot(), props.id);
-  const meta = () => rowMeta(app.store.snapshot(), props.id, today());
-  const glyph = () => glyphOf(node());
-
-  const toggle = async () => {
-    const { id, title } = node();
-    if (icon() === 'done') await app.commands.reopen(id);
-    else await withUndo(app, strings.toast.done(title), [() => app.commands.close(id, 'done')]);
+  const node = () => app.store.snapshot().byId[props.id];
+  const day = () => {
+    const date = shownDay();
+    return date ? dayMark(app.store.snapshot(), props.id, date) : undefined;
   };
+  const glyph = () => {
+    const n = node();
+    return n ? glyphOf(n, day() !== undefined) : undefined;
+  };
+  const meta = () => metaOf(app.store.snapshot(), props.id, day());
 
   return (
-    <li
-      class="tree-row"
-      classList={{
-        'tree-row--selected': props.selected,
-        'tree-row--dim': isDimmed(app.store.snapshot(), props.id, props.goalId),
-        [`tree-row--${node().type}`]: true,
-        [`tree-row--${statusOf(node())}`]: true,
-      }}
-      style={depthStyle(props.depth)}
-    >
-      <Show
-        when={icon() === 'open' || icon() === 'done'}
-        fallback={
-          <span class="tree-icon">
-            <Show when={glyph().shape !== 'none'}>
-              <Glyph shape={glyph().shape} state={glyph().state} />
-            </Show>
-            {/* A glyph that is only a picture: its status is written for screen readers. */}
-            <Show when={statusOf(node()) !== 'active'}>
-              <span class="visually-hidden">
-                {strings.look.status[statusOf(node()) as ClosedStatus]}
-              </span>
-            </Show>
-          </span>
-        }
-      >
-        <button
-          type="button"
-          class="tree-icon tree-icon--button"
-          aria-label={
-            icon() === 'done' ? strings.list.unmark(node().title) : strings.list.mark(node().title)
-          }
-          aria-pressed={icon() === 'done'}
-          onClick={() => void toggle()}
+    <Show when={node()}>
+      {(n) => (
+        <li
+          class="tree-row"
+          classList={{
+            'tree-row--selected': props.selected,
+            'tree-row--day': day() !== undefined,
+            [`tree-row--${kindOf(n())}`]: true,
+            [`tree-row--face-${faceOf(n())}`]: true,
+          }}
+          style={depthStyle(props.depth)}
         >
-          <Glyph shape={glyph().shape} state={glyph().state} />
-        </button>
-      </Show>
-      <button
-        type="button"
-        class="tree-row__main"
-        aria-current={props.selected ? 'true' : undefined}
-        onClick={() => props.onSelect()}
-      >
-        <span class="tree-row__title">{node().title}</span>
-        <Show when={meta()}>
-          {(m) => (
-            <span
-              class="tree-row__meta"
-              classList={{ 'tree-row__meta--signal': m().tone === 'signal' }}
-            >
-              {m().text}
-            </span>
-          )}
-        </Show>
-      </button>
-    </li>
+          <button
+            type="button"
+            class="tree-icon tree-icon--button"
+            aria-label={strings.list.mark(n().title)}
+            onClick={() => void markNode(app, props.id)}
+          >
+            <Glyph shape={glyph()!.shape} state={glyph()!.state} />
+            <Show when={glyphWords(glyph()!)}>
+              {(words) => <span class="visually-hidden">{words()}</span>}
+            </Show>
+          </button>
+          <button
+            type="button"
+            class="tree-row__main"
+            aria-current={props.selected ? 'true' : undefined}
+            onClick={() => props.onSelect()}
+          >
+            <span class="tree-row__title">{n().title}</span>
+            <Show when={meta()}>
+              {(m) => (
+                <span
+                  class="tree-row__meta"
+                  classList={{
+                    'tree-row__meta--signal': m().tone === 'signal',
+                    'tree-row__meta--accent': m().tone === 'accent',
+                  }}
+                >
+                  {m().text}
+                </span>
+              )}
+            </Show>
+          </button>
+        </li>
+      )}
+    </Show>
   );
 }
