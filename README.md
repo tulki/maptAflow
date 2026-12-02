@@ -1,168 +1,73 @@
-⚠️ README is being rewritten. Current plan: docs/app/TZ.md, format: docs/format/SPEC.md
+# maptA
 
-# maptAflow
+A diary where days live around your goals: goals keep the days.
 
-**maptAflow** is a local-first desktop tool for structuring complex goals into executable trees.
+**Live demo:** https://tulki.github.io/maptAflow/
 
-It is not a generic task manager and not a “plan your whole life” app.  
-Its purpose is simpler: reduce strategic and operational noise by moving structured plans out of your head and into a system that can be edited, reviewed, and executed.
+## The idea
 
-## What it is
+Days get lost. A week later it is hard to say what you did for a goal, and a month later it is impossible.
+A goal is a good hook for memory: you remember a day better when you know what it was for.
+maptA keeps every day you spent on a goal — when, on which part of it, and one line about what you remember.
+Days are not stored on their own: they are gathered from the marks around each goal.
 
-maptAflow is a desktop workspace where you build and refine tree-shaped plans.
+## How it works
 
-You take a goal, break it down into branches and leaves, reorganize it when needed, and keep the structure clear enough to act on it later. The model is based on **nodes** and **edges**, where the actual executable units are **leaf nodes**.
+1. **Create a goal** — what you are going for, how you will know you got there, and why. A goal can have a counter ("100 books") or none ("find a job"); without a counter there are no progress numbers anywhere.
+2. **Break it into points and milestones** — on a **map** (a tree drawn left to right) or in a **list**. Points are circles, milestones are diamonds. A milestone can add to the goal's counter.
+3. **Mark a day** — on a point, a milestone or the goal itself: "Mark" in the panel, Space on the map, or a click on the icon in the list. Add one line about what you remember. Several marks a day are fine, each with its own time.
+4. **Look back** — every node's panel lists its days, newest first. The **day view** (← date →) above the map and the list lights up what you marked on that day.
+5. **Export for AI** — the goal's tree and every mark by date as plain text, ready to paste into a conversation.
 
-Typical examples:
+Only milestones ("Done" / "Didn't work out", with a reason) and goals ("Reached" / "Let go") can be closed. Points are never closed: they only collect days. A deleted point keeps its days in its goal.
 
-- finishing a semester
-- organizing a training routine
-- planning a trip
-- breaking down a long technical task
-- keeping several structured life domains in one place
+## Screenshots
 
-## Why it exists
+![The map with the day view on](docs/screenshots/app/map-day-view.png)
 
-Most tools mix planning, editing, prioritization, and execution into one flat interface.  
-maptAflow separates these concerns.
+![The list with a point's panel and its days](docs/screenshots/app/list-panel.png)
 
-The idea is simple:
+## Run locally
 
-- **maptAflow** is where you think, decompose, and restructure
-- **maptAview** is where you later track and execute what was already defined as important
+Requires Node.js ≥ 22.12.
 
-This repository is focused on **maptAflow** — the desktop side of the system.
+```bash
+npm ci
+npm run dev       # local dev server
+npm test          # Vitest
+npm run lint      # ESLint + Prettier
+npm run build     # production build
+```
 
-## Core idea
+`npm run typecheck` runs the TypeScript compiler without emitting files.
 
-A complex goal is easier to manage as a tree than as a flat list.
+## Tech
 
-In maptAflow:
+TypeScript, SolidJS, PixiJS (the map canvas), Dexie (IndexedDB), Vite, PWA (works offline).
+Local-first: no backend, no accounts.
 
-- a file can contain multiple trees
-- all trees live inside one main workspace
-- additional windows act as **optics**, not as separate structures
-- each window is centered around a single root node
-- clicking a node can open a new window centered on that node and its descendants
+## Docs
 
-This makes it possible to inspect the same structure from different points of view without duplicating data.
+- [Model and rules](docs/design/model-ru.md) (Russian) — glossary and data rules.
+- [File format](docs/format/SPEC.md) — the `.mapta` format, the source of truth for data.
+- [Specification](docs/app/TZ.md) (Russian) — what the app does, architecture, screens.
+- [Visual language](docs/design/v3/README.md) (Russian) — paper, ink, type and shapes.
 
-## Model
+## Data & privacy
 
-At the core of maptAflow is a simple tree model.
+Your data stays in your browser (IndexedDB). Nothing is sent anywhere: no analytics, no server.
+You can save a copy as a `.mapta` file and load it on another device; copies merge without losing anything.
+`.mapta` is an open format — a ZIP of readable JSON and Markdown, with JSON Schemas in [`src/format/schema/`](src/format/schema/).
 
-### Node
+## Contributing
 
-A node is the basic unit of structure.
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-Each node has:
+## Team
 
-- a unique ID
-- a title
-- optional internal text/content
-- relationships to parent and child nodes
-- execution-related metadata
-- timestamps and other derived fields for later sorting, sync, and analytics
+- **Tukubayev Kudaibergen** ([tulki](https://github.com/tulki)) — product owner, lead developer
+- **Alikhan Nurlanuly** ([Snappi258](https://github.com/Snappi258)) — UI developer
 
-### Execution rule
+## License
 
-Only **leaf nodes** are directly executable.
-
-Non-leaf nodes are not “done” manually in the same way.  
-Their maturity is derived from the state of their children.
-
-This keeps the model stricter and avoids the usual mess where both a parent task and its subtasks are marked as active at the same time.
-
-## Windows as optics
-
-Windows in maptAflow are not part of the tree itself.  
-They are views over the structure.
-
-This distinction matters:
-
-- the **tree** is the data
-- the **window** is a way to inspect the data
-
-That makes it possible to:
-
-- keep one structure
-- open many focused views
-- navigate large trees without losing context
-- work on different branches independently
-
-## What maptAflow is not
-
-maptAflow is **not**:
-
-- a generic to-do app for everyday trivial tasks
-- an attempt to perfectly model all human work
-- a system optimized for instant mass-market usability
-- a product built around lock-in, retention tricks, or upsell pressure
-
-It is a structured tool for users who are willing to learn a stricter model in exchange for more clarity and control.
-
-## Relationship to maptAview
-
-maptAflow is the authoring environment.
-
-After planning and structuring inside maptAflow, selected task data can be sent to **maptAview**, a lighter web-based execution layer. There, the user does not rebuild the structure again — they simply track, sort, and execute what has already been modeled.
-
-In short:
-
-- **maptAflow** = think and structure
-- **maptAview** = review and execute
-
-## Project goals
-
-The goals of maptAflow are:
-
-- reduce strategic noise
-- reduce operational noise
-- make complex goals easier to inspect
-- keep execution grounded in an explicit structure
-- provide a serious open-source artifact of software design and implementation
-
-## Planned technical direction
-
-The current technical direction of the project includes:
-
-- **Rust + Tauri** for the desktop application
-- **SolidJS** for UI
-- **PixiJS** for graph/tree rendering and interaction
-- **SQLite** for local persistence
-- optional sync/server layer for integration with maptAview
-- future event log and lightweight analytics based on task history
-
-## Planned metadata and analytics
-
-The system is intended to keep more than just current state.
-
-Examples of useful metadata:
-
-- creation time
-- last update time
-- last move/reposition time
-- start time
-- completion time
-
-This opens the door for lightweight analytics such as:
-
-- how long tasks stay inactive
-- how long they stay in progress
-- which branches are actually moving
-- which plans are constantly restructured but never executed
-
-## Status
-
-This project is under active development.
-
-The goal is not to ship a feature-bloated productivity suite, but to build a clean, usable, structurally coherent system and refine it through real use.
-
-## Philosophy
-
-maptAflow is intended to be a free and open tool.
-
-The point is not to squeeze users for money.  
-The point is to build something useful, honest, and technically respectable.
-
-If a hosted sync layer exists in the future, self-hosting should remain possible.
+[MIT](LICENSE)
