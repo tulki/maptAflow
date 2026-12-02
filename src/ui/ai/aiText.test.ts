@@ -16,7 +16,7 @@ describe('«Для ИИ» text', () => {
     w.run((c) => cmd.markDone(c, old, { date: '2026-11-29', note: 'не выспался' }));
     w.run((c) => cmd.remove(c, old));
     w.run((c) => cmd.close(c, war, 'failed', 'не моё'));
-    expect(goalText(w.snapshot, goal)).toBe(
+    expect(goalText(w.snapshot, goal, w.events)).toBe(
       [
         'Цель: Прочитать 100 книг',
         'Критерий: Понятно, когда дошёл',
@@ -31,6 +31,7 @@ describe('«Для ИИ» text', () => {
         '2026-11-30',
         '- Том 1 · 12:00 · 40 страниц',
         '- Цель · 12:00',
+        '- Война и мир · 12:00 · Не вышло: не моё',
         '2026-11-29',
         '- Читать по утрам (удалён) · 12:00 · не выспался',
         '',

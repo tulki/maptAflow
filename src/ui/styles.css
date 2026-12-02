@@ -1932,13 +1932,15 @@ body {
   color: var(--accent);
 }
 
-.days__line-button {
+.days__line-body {
   display: flex;
   align-items: baseline;
+  align-content: center;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  column-gap: var(--space-2);
   width: 100%;
   min-height: var(--touch);
+  margin: 0;
   padding: var(--space-1) 0;
   border: 0;
   border-top: var(--border-width) solid var(--line-soft);
@@ -1947,7 +1949,18 @@ body {
   font-size: var(--fs-small);
   color: var(--ink);
   text-align: left;
+}
+
+.days__line-button {
   cursor: text;
+}
+
+.days__line--done .days__text {
+  color: var(--accent);
+}
+
+.days__line--failed .days__text {
+  color: var(--signal-ink);
 }
 
 .days__time {

@@ -190,6 +190,12 @@ export const strings = {
     hide: (date: string) => `${date}: выключить вид дня`,
   },
 
+  /** Lines of the days that tell how a result closed. */
+  days: {
+    done: '✓ Готово',
+    failed: (reason?: string) => (reason ? `Не вышло: ${reason}` : 'Не вышло'),
+  },
+
   list: {
     label: `${ITEM.One}ы цели`,
     add: `+ Добавить ${ITEM.acc}`,
@@ -220,7 +226,7 @@ export const strings = {
     days: 'Дни',
     noDays: 'Отметок пока нет.',
     dayLabel: (date: string) => `${date}: показать этот день`,
-    lineLabel: (time: string) => `Отметка в ${time}: изменить строку`,
+    lineEdit: ', изменить строку',
     removed: (title: string) => `${title} (удалён)`,
     aboutGoal: 'Критерий и счётчик',
     notes: 'Заметки',

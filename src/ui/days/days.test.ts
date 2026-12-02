@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as cmd from '../../core/commands';
 import { World } from '../../core/test-utils';
-import { dayMark, daysOf, marksOfDay } from './days';
+import { dayMark, daysOf, lineText, marksOfDay } from './days';
 
 function diary() {
   const w = new World();
@@ -58,5 +58,30 @@ describe('days', () => {
     const day = marksOfDay(t.w.snapshot, t.w.today);
     expect([...day.keys()].sort()).toEqual([t.goal, t.serve].sort());
     expect(day.get(t.goal)).toEqual({ count: 1, text: 'думал о цели' });
+  });
+
+  it('reads how a result closed: «✓ Готово» for its mark, «Не вышло: причина» as a line', () => {
+    const w = new World();
+    const goal = w.goal('Теннис', 3);
+    const cup = w.add(goal, 'leading', 'Кубок');
+    const final = w.add(goal, 'leading', 'Финал');
+    w.run((c) => cmd.markDone(c, cup, {}));
+    w.advance(10);
+    w.run((c) => cmd.close(c, cup, 'done'));
+    w.advance(10);
+    w.run((c) => cmd.close(c, final, 'failed', 'травма'));
+    const lines = daysOf(w.snapshot, goal, w.events)[0]!.lines;
+    expect(lines.map((l) => [l.title, l.kind, lineText(l)])).toEqual([
+      ['Кубок', 'mark', undefined],
+      ['Кубок', 'done', '✓ Готово'],
+      ['Финал', 'failed', 'Не вышло: травма'],
+    ]);
+    // Without the log the same mark is a plain one, and the failure is not known.
+    expect(daysOf(w.snapshot, goal)[0]!.lines.map((l) => l.kind)).toEqual(['mark', 'mark']);
+    // A note written on the «Готово» mark later stays with it.
+    const done = lines[1]!;
+    w.run((c) => cmd.editEntry(c, done.mark!, done.entry!, { note: 'в трёх сетах' }));
+    const after = daysOf(w.snapshot, goal, w.events)[0]!.lines[1]!;
+    expect(lineText(after)).toBe('✓ Готово · в трёх сетах');
   });
 });

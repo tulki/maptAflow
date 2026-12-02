@@ -3,12 +3,12 @@
  * every mark by date (date, пункт, time, line). Deleted пункты are left out
  * of the tree but keep their marks. Pure; tested in Node.
  */
-import type { Id, Node, Snapshot } from '../../core/model';
+import type { Id, MaptaEvent, Node, Snapshot } from '../../core/model';
 import { progress } from '../../core/progress';
 import { children } from '../../core/tree';
 import { goalBadge } from '../goal/badge';
 import { hasCounter, kindOf } from '../goal/look';
-import { daysOf } from '../days/days';
+import { daysOf, lineText } from '../days/days';
 import { shortTime } from '../format';
 import { strings } from '../strings';
 
@@ -34,7 +34,11 @@ function treeLines(snapshot: Snapshot, parent: Id, depth: number, counts: boolea
   return out;
 }
 
-export function goalText(snapshot: Snapshot, goalId: Id): string {
+export function goalText(
+  snapshot: Snapshot,
+  goalId: Id,
+  events: readonly MaptaEvent[] = [],
+): string {
   const goal = snapshot.byId[goalId];
   if (!goal || goal.type !== 'goal') return '';
   const counts = hasCounter(snapshot, goalId);
@@ -53,14 +57,15 @@ export function goalText(snapshot: Snapshot, goalId: Id): string {
   out.push(...(tree.length > 0 ? tree : [t.empty]));
 
   out.push('', t.marks);
-  const days = daysOf(snapshot, goalId);
+  const days = daysOf(snapshot, goalId, events);
   if (days.length === 0) out.push(t.empty);
   for (const day of days) {
     out.push(day.date);
     for (const line of day.lines) {
       const title = line.own ? t.goalItself : line.removed ? t.removed(line.title) : line.title;
       const parts = [title, shortTime(line.at)];
-      if (line.text) parts.push(line.text.replace(/\s*\n\s*/g, ' / '));
+      const text = lineText(line);
+      if (text) parts.push(text.replace(/\s*\n\s*/g, ' / '));
       out.push(`- ${parts.join(' · ')}`);
     }
   }

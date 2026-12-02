@@ -4,7 +4,7 @@ import { needsCountConfirmation } from '../../core/rules';
 import { goalOf } from '../../core/tree';
 import { markNode, withUndo } from '../actions';
 import { useApp } from '../context';
-import { daysOf, type DayLine } from '../days/days';
+import { daysOf, lineText, type DayLine } from '../days/days';
 import { showDay } from '../days/dayView';
 import { shortTime, weekdayDate } from '../format';
 import { goalBadge } from '../goal/badge';
@@ -387,11 +387,11 @@ function NoteInput(props: {
  */
 function DaysList(props: { node: Node }) {
   const app = useApp();
-  const days = createMemo(() => daysOf(app.store.snapshot(), props.node.id));
+  const days = createMemo(() => daysOf(app.store.snapshot(), props.node.id, app.store.events()));
   const [editing, setEditing] = createSignal<string | null>(null);
   const save = (line: DayLine, value: string) => {
     setEditing(null);
-    if ((line.text ?? '') === value.trim()) return;
+    if (!line.mark || !line.entry || (line.text ?? '') === value.trim()) return;
     void app.commands.editEntry(line.mark, line.entry, { note: value }).then(report);
   };
   return (
@@ -415,34 +415,35 @@ function DaysList(props: { node: Node }) {
                 <ul class="days__lines">
                   <For each={day.lines}>
                     {(line) => (
-                      <li class="days__line">
+                      <li class="days__line" classList={{ [`days__line--${line.kind}`]: true }}>
                         <Show
-                          when={editing() === line.entry}
+                          when={line.kind !== 'failed'}
                           fallback={
-                            <button
-                              type="button"
-                              class="days__line-button"
-                              aria-label={strings.panel.lineLabel(shortTime(line.at))}
-                              onClick={() => setEditing(line.entry)}
-                            >
-                              <span class="days__time">{shortTime(line.at)}</span>
-                              <Show when={!line.own}>
-                                <span class="days__item">
-                                  {line.removed ? strings.panel.removed(line.title) : line.title}
-                                </span>
-                              </Show>
-                              <Show when={line.text}>
-                                <span class="days__text">{line.text}</span>
-                              </Show>
-                            </button>
+                            <p class="days__line-body">
+                              <LineContent line={line} />
+                            </p>
                           }
                         >
-                          <NoteInput
-                            label={strings.panel.note}
-                            placeholder={strings.panel.notePlaceholder}
-                            value={line.text ?? ''}
-                            onDone={(value) => save(line, value)}
-                          />
+                          <Show
+                            when={line.entry !== undefined && editing() === line.entry}
+                            fallback={
+                              <button
+                                type="button"
+                                class="days__line-body days__line-button"
+                                onClick={() => setEditing(line.entry ?? null)}
+                              >
+                                <LineContent line={line} />
+                                <span class="visually-hidden">{strings.panel.lineEdit}</span>
+                              </button>
+                            }
+                          >
+                            <NoteInput
+                              label={strings.panel.note}
+                              placeholder={strings.panel.notePlaceholder}
+                              value={line.text ?? ''}
+                              onDone={(value) => save(line, value)}
+                            />
+                          </Show>
                         </Show>
                       </li>
                     )}
@@ -454,6 +455,21 @@ function DaysList(props: { node: Node }) {
         </ol>
       </Show>
     </section>
+  );
+}
+
+/** Time, the пункт (when it is not the node itself), and what the line says. */
+function LineContent(props: { line: DayLine }) {
+  return (
+    <>
+      <span class="days__time">{shortTime(props.line.at)}</span>
+      <Show when={!props.line.own}>
+        <span class="days__item">
+          {props.line.removed ? strings.panel.removed(props.line.title) : props.line.title}
+        </span>
+      </Show>
+      <Show when={lineText(props.line)}>{(text) => <span class="days__text">{text()}</span>}</Show>
+    </>
   );
 }
 

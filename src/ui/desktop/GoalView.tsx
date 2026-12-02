@@ -169,7 +169,7 @@ function MapLayoutView(props: { goal: GoalNode; selected?: Id }) {
 /** «Для ИИ»: the goal as plain text and "Скопировать". */
 function AiView(props: { goal: GoalNode }) {
   const app = useApp();
-  const text = createMemo(() => goalText(app.store.snapshot(), props.goal.id));
+  const text = createMemo(() => goalText(app.store.snapshot(), props.goal.id, app.store.events()));
   const copy = () => {
     const done = () => pushToast({ text: strings.toast.copied });
     const failed = () => pushToast({ text: strings.toast.copyFailed });

@@ -2,20 +2,34 @@
  * Days are not stored: they are gathered from marks (model «День»). A node's
  * days are the marks on it and on everything below it — removed nodes
  * included, so a deleted пункт keeps its days in its goal under its own
- * title. Pure; tested in Node.
+ * title. A result's closing is read from the log: the mark that «Готово»
+ * makes (model T4) is a `done` line, and «Не вышло» adds a `failed` line
+ * with its reason. Pure; tested in Node.
  */
-import type { Entry, Id, LocalDate, Mark, Snapshot, Timestamp } from '../../core/model';
+import type { Entry, Id, LocalDate, MaptaEvent, Mark, Snapshot, Timestamp } from '../../core/model';
 import { visibleEntries } from '../../core/state';
+import { localDateOf } from '../../core/time';
 import { descendants } from '../../core/tree';
+import { strings } from '../strings';
+
+/**
+ * `mark` — a mark the person made; `done` — the mark «Готово» made (T4);
+ * `failed` — a result closed as «Не вышло» (no mark, from the log).
+ */
+export type DayLineKind = 'mark' | 'done' | 'failed';
 
 export interface DayLine {
-  mark: Id;
-  entry: Id;
+  kind: DayLineKind;
+  /** The mark and entry of `mark` and `done` lines; `failed` lines have none. */
+  mark?: Id;
+  entry?: Id;
+  /** The entry, or the closing event of a `failed` line: orders lines of one time. */
+  id: Id;
   /** The node the mark is on. */
   node: Id;
   title: string;
   at: Timestamp;
-  /** The person's line: the entry's note (or an older title), if any. */
+  /** The person's line: the entry's note (or an older title); the reason of `failed`. */
   text?: string;
   /** The node itself, not something below it. */
   own: boolean;
@@ -34,6 +48,14 @@ export function entryText(entry: Entry): string | undefined {
   return text === '' ? undefined : text;
 }
 
+/** What a line says: the person's line; «✓ Готово» and «Не вышло: причина» for closings. */
+export function lineText(line: DayLine): string | undefined {
+  if (line.kind === 'done')
+    return line.text ? `${strings.days.done} · ${line.text}` : strings.days.done;
+  if (line.kind === 'failed') return strings.days.failed(line.text);
+  return line.text;
+}
+
 /** First line of an entry's text. */
 export function firstLine(text: string | undefined): string | undefined {
   const line = text?.split('\n')[0]?.trim();
@@ -47,8 +69,16 @@ const liveMarks = (snapshot: Snapshot, nodeId: Id): Mark[] =>
     .map((id) => snapshot.marks[id])
     .filter((m): m is Mark => m !== undefined && !m.removed);
 
-/** Days of a node and everything below it, newest first; lines of a day in time order. */
-export function daysOf(snapshot: Snapshot, nodeId: Id): DayGroup[] {
+/**
+ * Days of a node and everything below it, newest first; lines of a day in
+ * time order. `events` (the log) tell which marks «Готово» made and when a
+ * result was closed as «Не вышло».
+ */
+export function daysOf(
+  snapshot: Snapshot,
+  nodeId: Id,
+  events: readonly MaptaEvent[] = [],
+): DayGroup[] {
   const root = snapshot.byId[nodeId];
   if (!root) return [];
   const nodes = [root, ...descendants(snapshot, nodeId)];
@@ -57,24 +87,51 @@ export function daysOf(snapshot: Snapshot, nodeId: Id): DayGroup[] {
     const parentRemoved = n.parent !== null && removedIds.has(n.parent);
     if (n.removed || (n.id !== nodeId && parentRemoved)) removedIds.add(n.id);
   }
+  const inScope = new Set(nodes.map((n) => n.id));
   const byDate = new Map<LocalDate, DayLine[]>();
+  const push = (date: LocalDate, line: DayLine) => {
+    const lines = byDate.get(date) ?? [];
+    lines.push(line);
+    byDate.set(date, lines);
+  };
+  // «Готово» writes the status and today's entry in one action, with one time.
+  const doneAt = new Set<string>();
+  for (const event of events) {
+    if (event.type !== 'node.status' || !inScope.has(event.target)) continue;
+    if (event.data.to === 'done') doneAt.add(`${event.target}|${event.at}`);
+    const node = snapshot.byId[event.target];
+    if (event.data.to === 'failed' && node?.type === 'leading') {
+      const line: DayLine = {
+        kind: 'failed',
+        id: event.id,
+        node: node.id,
+        title: node.title,
+        at: event.at,
+        own: node.id === nodeId,
+        removed: removedIds.has(node.id),
+      };
+      if (event.data.reason) line.text = event.data.reason;
+      push(localDateOf(event.at), line);
+    }
+  }
   for (const node of nodes) {
     for (const mark of liveMarks(snapshot, node.id)) {
       for (const entry of visibleEntries(mark)) {
+        const text = entryText(entry);
+        const t4 = doneAt.has(`${node.id}|${entry.at}`);
         const line: DayLine = {
+          kind: t4 ? 'done' : 'mark',
           mark: mark.id,
           entry: entry.id,
+          id: entry.id,
           node: node.id,
           title: node.title,
           at: entry.at,
           own: node.id === nodeId,
           removed: removedIds.has(node.id),
         };
-        const text = entryText(entry);
         if (text !== undefined) line.text = text;
-        const lines = byDate.get(mark.date) ?? [];
-        lines.push(line);
-        byDate.set(mark.date, lines);
+        push(mark.date, line);
       }
     }
   }
@@ -82,8 +139,8 @@ export function daysOf(snapshot: Snapshot, nodeId: Id): DayGroup[] {
     .sort(([a], [b]) => cmp(b, a))
     .map(([date, lines]) => ({
       date,
-      // By time, then by entry ID (UUIDv7: the order they were made).
-      lines: lines.sort((a, b) => cmp(a.at, b.at) || cmp(a.entry, b.entry)),
+      // By time, then by ID (UUIDv7: the order they were made).
+      lines: lines.sort((a, b) => cmp(a.at, b.at) || cmp(a.id, b.id)),
     }));
 }
 
