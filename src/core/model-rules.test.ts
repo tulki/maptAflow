@@ -142,7 +142,7 @@ describe('D — data rules', () => {
     expect(rules.validate(s).map((v) => v.code)).toEqual(['fieldsByType']);
   });
 
-  it('D6: one mark per node and date; no mark on a goal', () => {
+  it('D6: one mark per node and date; the goal itself can be marked', () => {
     const w = new World();
     const g = w.goal();
     const r = w.add(g, 'repeat', 'Бег');
@@ -151,14 +151,15 @@ describe('D — data rules', () => {
     const id = markId(r, w.today);
     expect(Object.keys(w.snapshot.marks)).toEqual([id]);
     expect(w.snapshot.marks[id]?.entries).toHaveLength(2);
-    expect(w.attempt((c) => cmd.markDone(c, g))).toMatchObject({ error: { code: 'markOnGoal' } });
-    expect(w.attempt((c) => cmd.planToday(c, g))).toMatchObject({ error: { code: 'markOnGoal' } });
+    w.run((c) => cmd.markDone(c, g));
+    expect(w.snapshot.marks[markId(g, w.today)]?.entries).toHaveLength(1);
     const s = snapshotFrom({
       nodes: [raw({ id: 'g', type: 'goal', target: 1, criterion: 'c' })],
       marks: [
         { id: 'm1', node: 'n', date: '2026-11-30', entries: [] },
         { id: 'm2', node: 'n', date: '2026-11-30', entries: [] },
         { id: 'm3', node: 'g', date: '2026-11-30', entries: [] },
+        { id: 'm4', node: 'n', date: '2026-12-01', toward: 'g', entries: [] },
       ],
     });
     expect(
@@ -166,7 +167,7 @@ describe('D — data rules', () => {
         .validate(s)
         .map((v) => v.code)
         .sort(),
-    ).toEqual(['markOnGoal', 'oneMarkPerDay']);
+    ).toEqual(['oneMarkPerDay', 'towardGoal']);
   });
 
   it('D7: a link leads into another tree', () => {
@@ -867,9 +868,6 @@ describe('wording of messages (docs/design/v2 §3)', () => {
     ).toBe('Внутрь привычки «Бег» ничего не добавить.');
     expect(message(w.attempt((c) => cmd.setType(c, step, 'leading')))).toBe(
       'Внутри результата «Турнир» шаги засчитываются вместе с ним.',
-    );
-    expect(message(w.attempt((c) => cmd.markDone(c, g)))).toBe(
-      'Цель не отмечается — отмечайте шаги и привычки внутри неё.',
     );
     expect(message(w.attempt((c) => cmd.setWeight(c, step, 2)))).toBe(
       'Вес бывает только у типа «результат».',

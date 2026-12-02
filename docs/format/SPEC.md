@@ -98,6 +98,8 @@ Text files MUST be UTF-8 without BOM. JSON MUST be valid RFC 8259 JSON. Markdown
 
 Nothing is ever physically deleted. Nodes, marks and entries carry an optional boolean `removed`. A removed object is hidden everywhere but stays in the file and can be restored.
 
+One exception: the marks of a removed node. The node is hidden from its tree, but its marks that are not removed themselves stay among the days of its goal (they still name the node by `node`, and the node keeps its `title`).
+
 ### 4.4 Unknown fields and extensions
 
 - Readers MUST ignore fields they do not understand.
@@ -250,7 +252,7 @@ The mark ID is a UUIDv5 with namespace `4f4caace-30a8-454b-8335-508af486346e` an
 | Field | Required | Meaning |
 |---|---|---|
 | `id` | MUST | Derived (7.1). |
-| `node` | MUST | The node worked on. MUST NOT be a `goal`. |
+| `node` | MUST | The node worked on. MAY be a `goal`. |
 | `date` | MUST | Local date (4.2). |
 | `toward` | MAY | The node this work served. MUST NOT be a `goal`. |
 | `entries` | MUST | Array, possibly empty. |
