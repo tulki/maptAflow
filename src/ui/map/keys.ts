@@ -1,9 +1,7 @@
 /**
- * Keyboard on the map (docs/design/v2 §5 «Карта», 5): arrows walk the tree,
- * Space marks. Pure; tested in Node.
+ * Keyboard on the map (docs/design/v2 §5 «Карта», 5): arrows walk the tree.
+ * Pure; tested in Node.
  */
-import type { Id, LocalDate, Snapshot } from '../../core/model';
-import { liveMark } from '../today/logic';
 import type { MapItem, MapLayout } from './layout';
 
 export type Arrow = 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown';
@@ -28,23 +26,4 @@ export function step(layout: MapLayout, from: string, key: Arrow): string {
   const i = column.findIndex((it) => it.key === from);
   const next = column[key === 'ArrowUp' ? i - 1 : i + 1];
   return next ? next.key : from;
-}
-
-/** What Space does on a node: a step is ticked or opened again; a result or habit marks today once. */
-export type SpaceAction = 'close' | 'reopen' | 'mark' | 'none';
-
-export function spaceAction(snapshot: Snapshot, id: Id, today: LocalDate): SpaceAction {
-  const node = snapshot.byId[id];
-  if (!node || node.removed) return 'none';
-  if (node.type === 'task') {
-    if (node.status === 'active') return 'close';
-    return node.status === 'done' ? 'reopen' : 'none';
-  }
-  if (node.type === 'repeat' || node.type === 'leading') {
-    if (node.status !== 'active') return 'none';
-    const mark = liveMark(snapshot, id, today);
-    const marked = mark ? mark.entries.some((e) => !e.removed) : false;
-    return marked ? 'none' : 'mark';
-  }
-  return 'none';
 }

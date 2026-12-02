@@ -53,7 +53,7 @@ export function NewGoalWindow(props: { onClose: () => void }) {
     const goal = result.events.find((e: MaptaEvent) => e.type === 'node.created');
     pushToast({ text: strings.toast.goalCreated(d.title.trim()) });
     close();
-    if (goal) navigate({ name: 'node', id: goal.target });
+    if (goal) navigate({ name: 'goal', id: goal.target });
   };
 
   return (

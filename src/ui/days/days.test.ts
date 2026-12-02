@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import * as cmd from '../../core/commands';
+import { World } from '../../core/test-utils';
+import { dayMark, daysOf, marksOfDay } from './days';
+
+function diary() {
+  const w = new World();
+  const goal = w.goal('Теннис', 1);
+  const serve = w.add(goal, 'task', 'Подача');
+  const wall = w.add(serve, 'task', 'Об стенку');
+  const run = w.add(goal, 'repeat', 'Бег');
+  w.run((c) => cmd.markDone(c, serve, { note: 'вторая подача\nпошла' }));
+  w.advance(60);
+  w.run((c) => cmd.markDone(c, serve, {}));
+  w.run((c) => cmd.markDone(c, goal, { note: 'думал о цели' }));
+  w.run((c) => cmd.markDone(c, wall, { date: '2026-11-28', title: 'старый заголовок' }));
+  w.run((c) => cmd.markDone(c, run, { date: '2026-11-29' }));
+  return { w, goal, serve, wall, run };
+}
+
+describe('days', () => {
+  it('gathers the days of a node and everything below, newest first', () => {
+    const t = diary();
+    const days = daysOf(t.w.snapshot, t.goal);
+    expect(days.map((d) => d.date)).toEqual(['2026-11-30', '2026-11-29', '2026-11-28']);
+    const today = days[0]!;
+    expect(today.lines.map((l) => [l.title, l.own, l.text])).toEqual([
+      ['Подача', false, 'вторая подача\nпошла'],
+      ['Подача', false, undefined],
+      ['Теннис', true, 'думал о цели'],
+    ]);
+    // An older entry's title is its line.
+    expect(days[2]!.lines[0]!.text).toBe('старый заголовок');
+    expect(daysOf(t.w.snapshot, t.serve).map((d) => d.date)).toEqual(['2026-11-30', '2026-11-28']);
+  });
+
+  it('keeps the days of a deleted пункт in its goal, under its title', () => {
+    const t = diary();
+    t.w.run((c) => cmd.remove(c, t.serve));
+    const lines = daysOf(t.w.snapshot, t.goal).flatMap((d) => d.lines);
+    const wall = lines.find((l) => l.title === 'Об стенку')!;
+    expect(wall.removed).toBe(true);
+    expect(lines.filter((l) => l.title === 'Подача').every((l) => l.removed)).toBe(true);
+    expect(lines.find((l) => l.title === 'Бег')!.removed).toBe(false);
+  });
+
+  it('leaves out removed marks and entries', () => {
+    const t = diary();
+    const mark = Object.values(t.w.snapshot.marks).find((m) => m.node === t.run)!;
+    t.w.run((c) => cmd.removeMark(c, mark.id));
+    expect(daysOf(t.w.snapshot, t.goal).map((d) => d.date)).toEqual(['2026-11-30', '2026-11-28']);
+  });
+
+  it('counts a node’s own marks of a day: ×N and the first line', () => {
+    const t = diary();
+    expect(dayMark(t.w.snapshot, t.serve, t.w.today)).toEqual({ count: 2, text: 'вторая подача' });
+    expect(dayMark(t.w.snapshot, t.wall, t.w.today)).toBeUndefined();
+    const day = marksOfDay(t.w.snapshot, t.w.today);
+    expect([...day.keys()].sort()).toEqual([t.goal, t.serve].sort());
+    expect(day.get(t.goal)).toEqual({ count: 1, text: 'думал о цели' });
+  });
+});

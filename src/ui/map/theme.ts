@@ -53,7 +53,7 @@ const NUMBERS = {
   orbitDot: '--map-orbit-dot',
   outsideAlpha: '--map-outside-alpha',
   openScale: '--map-open-scale',
-  openScalePhone: '--map-open-scale-phone',
+  openLeftScale: '--map-open-left-scale',
   dragAlpha: '--map-drag-alpha',
   hairline: '--hairline',
   lineStrong: '--line-strong',
@@ -131,8 +131,5 @@ export function layoutSizes(m: Metrics): LayoutSizes {
     folderH: m.folderH,
     colGap: m.colGap,
     rowGap: m.rowGap,
-    orbit: m.orbit,
-    label: m.label,
-    caption: m.caption,
   };
 }

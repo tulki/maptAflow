@@ -12,7 +12,7 @@ export function noticeText(notice: NoticeBody, title: (id: Id) => string): strin
     case 'leadingNotCounted':
       return strings.notices.leadingNotCounted(notice.leading.length);
     case 'removed':
-      return `${strings.notices.hidden}: ${title(notice.node)}`;
+      return `${strings.notices.removed}: ${title(notice.node)}`;
     case 'saveFailed':
       return strings.notices.saveFailed;
     case 'merged': {

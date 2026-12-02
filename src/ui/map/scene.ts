@@ -13,15 +13,14 @@ import {
   Text,
   TextStyle,
 } from 'pixi.js';
-import type { Id, LocalDate, Node, Snapshot } from '../../core/model';
+import type { Id, Node, Snapshot } from '../../core/model';
 import { strings } from '../strings';
 import type { Camera } from './camera';
 import { dashes, roundedRectPoints } from './dash';
+import type { DayMark } from '../days/days';
 import type { GoalBadge } from '../goal/badge';
-import { dayName, faceOf, glyphOf, metaOf, type Glyph } from '../goal/look';
-import { isDimmed } from '../goal/tree';
+import { faceOf, glyphOf, metaOf, type Glyph } from '../goal/look';
 import { curve, isInside, type MapItem, type MapLayout } from './layout';
-import { DOT, orbitDots, type OrbitDay } from './orbit';
 import type { MapTheme, Metrics, Palette } from './theme';
 
 extensions.add(CullerPlugin);
@@ -29,9 +28,8 @@ extensions.add(CullerPlugin);
 export interface SceneModel {
   layout: MapLayout;
   snapshot: Snapshot;
-  today: LocalDate;
-  next: Id | null;
-  orbits: Map<string, OrbitDay[]>;
+  /** Day view: the nodes marked on the day shown (empty when day view is off). */
+  day: ReadonlyMap<Id, DayMark>;
   /** What the goal card writes under its title (ui/goal/badge.ts). */
   badge: GoalBadge;
 }
@@ -53,11 +51,6 @@ export const LABEL_MIN_SCALE = 0.45;
 /** The goal's title may take two lines under a counter, three when it stands alone. */
 const ROOT_LINES = 2;
 const ROOT_LINES_ALONE = 3;
-
-/** The arrows of a habit, in the 20px box of the mockups (docs/design/v3). */
-const REPEAT =
-  'M6.4 8.2C6.4 7.1 7.2 6.3 8.3 6.3H13.5M13.5 6.3L11.8 4.7M13.5 6.3L11.8 7.9' +
-  'M13.6 11.8C13.6 12.9 12.8 13.7 11.7 13.7H6.5M6.5 13.7L8.2 12.1M6.5 13.7L8.2 15.3';
 
 export class MapScene {
   readonly app: Application;
@@ -84,8 +77,6 @@ export class MapScene {
 
   private readonly palette: Palette;
   private readonly m: Metrics;
-  /** The root the muted colours were drawn for (see `isDimmed`). */
-  private drawnRoot: string | undefined;
 
   private constructor(
     app: Application,
@@ -207,7 +198,6 @@ export class MapScene {
   /** Rebuild every node from the model. */
   render(model: SceneModel): void {
     this.model = model;
-    this.drawnRoot = this.viewRoot(model, this.current);
     for (const child of this.dragLayer.removeChildren()) child.destroy({ children: true });
     for (const child of this.nodes.removeChildren()) child.destroy({ children: true });
     for (const child of this.labels.removeChildren()) child.destroy({ children: true });
@@ -228,22 +218,11 @@ export class MapScene {
     this.setOverlay(this.current);
   }
 
-  /** The root of the view: the branch entered, or the goal (the first item). */
-  private viewRoot(model: SceneModel, overlay: Overlay): string | undefined {
-    const { layout } = model;
-    return layout.byKey.get(overlay.focus ?? '')?.id ?? layout.items[0]?.id;
-  }
-
   setOverlay(overlay: Overlay): void {
     const wasDragging = this.current.drag !== undefined;
     this.current = overlay;
     const model = this.model;
     if (!model) return;
-    // Muted colours depend on the root of the view: entering a branch redraws the cards.
-    if (!overlay.drag && !wasDragging && this.viewRoot(model, overlay) !== this.drawnRoot) {
-      this.render(model);
-      return;
-    }
     // Dragging moves a card every frame: draw live, cache again on drop.
     if (overlay.drag && this.cachedScale) {
       this.content.cacheAsTexture(false);
@@ -299,10 +278,10 @@ export class MapScene {
     g.clear();
     const box = (key: string | undefined, fill: number | null, line: number, width: number) => {
       const item = key ? layout.byKey.get(key) : undefined;
-      if (!item || (item.kind !== 'node' && item.kind !== 'done')) return;
+      if (!item || (item.kind !== 'node' && item.kind !== 'goal')) return;
       const drag = overlay.drag?.key === key ? overlay.drag : undefined;
       const pad = m.selectPad;
-      const top = item.orbit ? m.orbit - pad / 2 : 0;
+      const top = 0;
       const shape = g.roundRect(
         item.x - pad + (drag?.dx ?? 0),
         item.y - pad - top + (drag?.dy ?? 0),
@@ -470,35 +449,25 @@ export class MapScene {
    * colour. Drawn in a `size` box centred on (cx, cy); paths follow the 20px
    * box of the mockups.
    */
-  private glyph(
-    g: Graphics,
-    c: Container,
-    glyph: Glyph,
-    cx: number,
-    cy: number,
-    muted: boolean,
-  ): void {
+  private glyph(g: Graphics, glyph: Glyph, cx: number, cy: number): void {
     const p = this.palette;
-    const size = this.m.glyph;
-    const k = size / 20;
+    const k = this.m.glyph / 20;
     const line = this.m.glyphLine;
     const { shape, state } = glyph;
-    if (shape === 'none') return;
     let fill = p.paper;
-    let stroke = muted ? p.ink3 : p.ink;
-    if (state === 'next') stroke = p.accent;
-    if (state === 'done') fill = stroke = muted ? p.ink3 : p.accent;
+    let stroke = p.ink;
+    if (state === 'day') stroke = p.accent;
+    if (state === 'done') fill = stroke = p.accent;
     if (state === 'failed') {
       fill = p.signalSoft;
       stroke = p.signal;
     }
-    if (state === 'dropped') stroke = p.ink3;
 
     if (shape === 'circle') g.circle(cx, cy, 8 * k);
-    else if (shape === 'diamond') {
+    else {
       const r = 8.2 * k;
       g.poly([cx, cy - r, cx + r, cy, cx, cy + r, cx - r, cy]);
-    } else g.roundRect(cx - 8 * k, cy - 8 * k, 16 * k, 16 * k, 4.5 * k);
+    }
     g.fill(fill).stroke({ width: line, color: stroke, join: 'round' });
 
     const at = (x: number, y: number): [number, number] => [cx + (x - 10) * k, cy + (y - 10) * k];
@@ -511,22 +480,9 @@ export class MapScene {
       g.moveTo(...at(6.8, 10))
         .lineTo(...at(13.2, 10))
         .stroke({ width: line, color: p.signal, cap: 'round' });
-    } else if (state === 'next' && shape === 'circle') {
+    } else if (state === 'day') {
       g.circle(cx, cy, 2.2 * k).fill(p.accent);
-    } else if (shape === 'square') {
-      c.addChild(this.repeat(cx, cy, size, state === 'next' ? p.accent : stroke));
     }
-  }
-
-  /** The two arrows of a habit, inside its square. */
-  private repeat(cx: number, cy: number, size: number, color: number): Graphics {
-    const hex = `#${color.toString(16).padStart(6, '0')}`;
-    const g = new Graphics().svg(
-      `<svg viewBox="0 0 20 20"><path d="${REPEAT}" fill="none" stroke="${hex}" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-    );
-    g.scale.set(size / 20);
-    g.position.set(cx - size / 2, cy - size / 2);
-    return g;
   }
 
   private drawItem(item: MapItem, model: SceneModel): { shape: Container; label: Container } {
@@ -542,7 +498,7 @@ export class MapScene {
     const cy = y + h / 2;
 
     if (item.kind === 'goal') {
-      // The root: no card. A big counter in Literata, "из 100" in mono, the title under it.
+      // The root: no card. A big counter in Literata when the goal counts, the title under it.
       const node = model.snapshot.byId[item.id as Id] as Node;
       const badge = model.badge;
       const parts: Container[] = [];
@@ -563,23 +519,30 @@ export class MapScene {
       }
       const big = badge.kind !== 'counter';
       const size = big ? m.fsTitle : m.fsRoot;
+      const day = model.day.get(node.id);
       const title = this.text(
         this.wrap(node.title, size, m.fwRoot, w, fonts.count, big ? ROOT_LINES_ALONE : ROOT_LINES),
         size,
-        p.ink,
+        day ? p.accent : p.ink,
         m.fwRoot,
         fonts.count,
       );
       title.style.lineHeight = size * m.lhTitle;
       parts.push(title);
+      const lines: { text: string; colour: number }[] = [];
       if (badge.kind === 'closed') {
         const colour =
           badge.status === 'failed' ? p.signalInk : badge.status === 'done' ? p.accent : p.ink2;
+        lines.push({ text: badge.text, colour });
+      }
+      const meta = day ? metaOf(model.snapshot, node.id, day) : undefined;
+      if (meta) lines.push({ text: meta.text, colour: p.accent });
+      for (const line of lines) {
         parts.push(
           this.text(
-            this.fit(badge.text, m.fsMeta, m.fwItem, w, fonts.mono),
+            this.fit(line.text, m.fsMeta, m.fwItem, w, fonts.mono),
             m.fsMeta,
-            colour,
+            line.colour,
             m.fwItem,
             fonts.mono,
           ),
@@ -593,34 +556,6 @@ export class MapScene {
         l.addChild(part);
         top += part.height + gap;
       }
-      return { shape: c, label: l };
-    }
-
-    if (item.kind === 'done') {
-      // "Сделано · N": a pill with a stack of three dots.
-      const label = this.text(
-        strings.map.done(item.ids?.length ?? 0),
-        m.fsMeta,
-        p.ink2,
-        m.fwRegular,
-        fonts.mono,
-      );
-      const k = m.glyph / 20;
-      const r = 4.5 * k;
-      const stackW = 2 * r + 10 * k;
-      const pw = m.glyphGap + stackW + m.glyphGap * 0.8 + label.width + m.glyphGap * 1.3;
-      const ph = m.pillH;
-      g.roundRect(x, cy - ph / 2, pw, ph, ph / 2)
-        .fill(p.pill)
-        .stroke({ width: m.hairline, color: p.pillLine });
-      [p.stack1, p.stack2, p.stack3].forEach((colour, i) => {
-        g.circle(x + m.glyphGap + r + i * 5 * k, cy, r)
-          .fill(colour)
-          .stroke({ width: m.hairline, color: p.paper });
-      });
-      label.anchor.set(0, 0.5);
-      label.position.set(x + m.glyphGap + stackW + m.glyphGap * 0.8, cy);
-      l.addChild(label);
       return { shape: c, label: l };
     }
 
@@ -641,22 +576,19 @@ export class MapScene {
 
     // A node of the tree: glyph, title and a mono line, on paper.
     const node = model.snapshot.byId[item.id as Id] as Node;
-    const status = node.type === 'link' ? 'active' : node.status;
-    const muted = isDimmed(model.snapshot, node.id, this.drawnRoot);
-    const next = model.next === node.id;
-    const look = glyphOf(node, next);
+    const day = model.day.get(node.id);
+    const look = glyphOf(node, day !== undefined);
     const face = faceOf(node);
-    const meta = metaOf(model.snapshot, node.id, next);
+    const meta = metaOf(model.snapshot, node.id, day);
 
-    const left = look.shape === 'none' ? 0 : m.glyph + m.glyphGap;
+    const left = m.glyph + m.glyphGap;
     const max = w - left;
-    const size = face === 'count' ? m.fsResult : face === 'folder' ? m.fsFolder : m.fsStep;
-    const weight = face === 'count' ? m.fwResult : face === 'folder' ? m.fwFolder : m.fwStep;
+    const size = face === 'count' ? m.fsResult : m.fsStep;
+    const weight = face === 'count' ? m.fwResult : m.fwStep;
     const family = face === 'count' ? fonts.count : fonts.text;
     let colour = p.ink;
-    if (face === 'folder') colour = p.ink2;
-    if (status === 'done') colour = p.ink2;
-    if (status === 'dropped' || muted) colour = p.ink3;
+    if (look.state === 'done') colour = p.ink2;
+    if (day) colour = p.accent;
 
     const title = this.text(
       this.fit(node.title, size, weight, max, family),
@@ -671,43 +603,19 @@ export class MapScene {
     title.anchor.set(0, 0.5);
     title.position.set(x + left, top + titleH / 2);
     l.addChild(title);
-    this.glyph(g, c, look, x + m.glyph / 2, top + titleH / 2, muted);
-
-    if (face === 'folder') {
-      // A folder is a heading of its group: a hairline carries the way on to its children.
-      const from = x + left + title.width + m.glyphGap;
-      if (from < x + w)
-        g.moveTo(from, cy)
-          .lineTo(x + w, cy)
-          .stroke({ width: m.hairline, color: p.curve });
-    }
-    if (status === 'dropped') {
-      g.moveTo(x + left, top + titleH / 2)
-        .lineTo(x + left + title.width, top + titleH / 2)
-        .stroke({ width: m.hairline, color: p.ink3 });
-    }
+    this.glyph(g, look, x + m.glyph / 2, top + titleH / 2);
 
     if (meta) {
       const signal = meta.tone === 'signal';
+      const accent = meta.tone === 'accent';
       const indent = signal ? m.reasonPad : 0;
-      const metaColour = muted
-        ? p.ink3
-        : signal
-          ? p.signalInk
-          : meta.tone === 'accent'
-            ? p.accent
-            : p.ink2;
+      const metaColour = signal ? p.signalInk : accent ? p.accent : p.ink2;
+      const metaWeight = accent ? m.fwItem : m.fwRegular;
       const line = this.text(
-        this.fit(
-          meta.text,
-          m.fsMeta,
-          meta.tone === 'accent' ? m.fwItem : m.fwRegular,
-          max - indent,
-          fonts.mono,
-        ),
+        this.fit(meta.text, m.fsMeta, metaWeight, max - indent, fonts.mono),
         m.fsMeta,
         metaColour,
-        meta.tone === 'accent' ? m.fwItem : m.fwRegular,
+        metaWeight,
         fonts.mono,
       );
       const metaTop = top + titleH + m.metaGap;
@@ -719,23 +627,6 @@ export class MapScene {
           .lineTo(x + left, metaTop + m.fsMeta * m.lhSnug)
           .stroke({ width: m.lineStrong, color: p.signal });
       }
-    }
-
-    const days = model.orbits.get(item.key);
-    if (item.orbit && days) {
-      // Seven days over the title: names in mono, lit days filled.
-      const dots = orbitDots(item, days.length);
-      days.forEach((day, i) => {
-        const d = dots[i] as { x: number; y: number };
-        const dot = g.circle(d.x, d.y, DOT.r);
-        if (day.lit) dot.fill(p.accent);
-        else
-          dot.fill(p.paper).stroke({ width: m.hairline * 1.25, color: muted ? p.ink3 : p.accent });
-        const name = this.text(dayName(day.date), m.fsMeta, p.ink2, m.fwRegular, fonts.mono);
-        name.anchor.set(0.5, 1);
-        name.position.set(d.x, d.y - DOT.r - m.metaGap);
-        l.addChild(name);
-      });
     }
     return { shape: c, label: l };
   }

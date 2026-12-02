@@ -14,7 +14,7 @@ describe('notice text', () => {
     expect(noticeText({ kind: 'leadingNotCounted', node: 'a', leading: ['b'] }, title)).toMatch(
       /^Внутри 1 открытый результат/,
     );
-    expect(noticeText({ kind: 'removed', node: 'a' }, title)).toBe('Скрыто: «a»');
+    expect(noticeText({ kind: 'removed', node: 'a' }, title)).toBe('Удалено: «a»');
     expect(noticeText({ kind: 'saveFailed', message: 'x' }, title)).toMatch(/^Не получилось/);
     const summary = {
       added: 3,

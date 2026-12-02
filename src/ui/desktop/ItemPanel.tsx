@@ -1,38 +1,39 @@
-import { createEffect, createSignal, For, Match, Show, Switch } from 'solid-js';
-import type { ClosedStatus, GoalNode, Id, Node, Weekday } from '../../core/model';
-import { allowedStatuses, needsCountConfirmation } from '../../core/rules';
-import { weeklyRule } from '../../core/todo';
+import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
+import type { GoalNode, Id, MaptaEvent, Node } from '../../core/model';
+import { needsCountConfirmation } from '../../core/rules';
 import { goalOf } from '../../core/tree';
-import { withUndo } from '../actions';
-import { today, useApp } from '../context';
-import { scheduleDays } from '../describe';
+import { markNode, withUndo } from '../actions';
+import { useApp } from '../context';
+import { daysOf, type DayLine } from '../days/days';
+import { showDay } from '../days/dayView';
+import { shortTime, weekdayDate } from '../format';
 import { goalBadge } from '../goal/badge';
-import { branchDays } from '../goal/tree';
+import { hasCounter, kindOf } from '../goal/look';
 import { stepTarget } from '../goal/newGoal';
 import { Docs } from '../panel/Docs';
-import { doneAction, stepWeight, typeOptions, type EditableType } from '../panel/logic';
-import { Timeline } from '../panel/Timeline';
+import { closeActions, kindOptions, stepWeight, type KindOption } from '../panel/logic';
 import { navigate } from '../router';
-import { CloseSheet } from '../sheets/CloseSheet';
 import { CountSheet } from '../sheets/CountSheet';
-import { strings } from '../strings';
+import { ReasonSheet } from '../sheets/ReasonSheet';
+import { refusalText, strings } from '../strings';
 import { pushToast } from '../toasts';
-import { liveMark } from '../today/logic';
-import { MarkSheet } from '../today/MarkSheet';
 
-const WEEK: Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
-
-type Open = 'notes' | 'docs' | 'path' | null;
+type Open = 'goal' | 'notes' | 'docs' | null;
 type Sheet =
-  | { kind: 'mark' }
-  | { kind: 'close'; initial?: ClosedStatus }
-  | { kind: 'count'; type: EditableType };
+  { kind: 'reason'; status: 'failed' | 'dropped' } | { kind: 'count'; option: KindOption };
+
+/** The entry just made with «Отметить»: its line is asked for at once. */
+interface Fresh {
+  mark: Id;
+  entry: Id;
+}
 
 /**
- * Right column (docs/design/v2 §5): the selected item, or the goal itself.
- * The same as the item sheet on the phone.
+ * The right column: the selected goal, result or пункт. Closed until
+ * something is selected; ✕ and Esc close it. The main action is «Отметить»,
+ * and the node's days are listed under it.
  */
-export function ItemPanel(props: { id: Id }) {
+export function ItemPanel(props: { id: Id; onClose: () => void }) {
   const app = useApp();
   const node = () => app.store.snapshot().byId[props.id] as Node | undefined;
   const [open, setOpen] = createSignal<Open>(null);
@@ -44,46 +45,49 @@ export function ItemPanel(props: { id: Id }) {
       {(n) => (
         <aside class="item-panel" aria-label={strings.panel.label(n().title)}>
           <div>
-            <p class="cap">{n().type === 'goal' ? strings.panel.goal : strings.panel.item}</p>
+            <div class="item-panel__top">
+              <p class="cap">{strings.panel[kindOf(n())]}</p>
+              <button
+                type="button"
+                class="item-panel__close"
+                aria-label={strings.panel.close}
+                onClick={() => props.onClose()}
+              >
+                ✕
+              </button>
+            </div>
             <TitleInput node={n()} />
-            <Show
-              when={
-                n().type !== 'link' &&
-                n().type !== 'goal' &&
-                (n() as { status: string }).status !== 'active'
-              }
-            >
-              <p class="item-panel__status">
-                {strings.panel.status(
-                  strings.status[(n() as { status: 'done' | 'failed' | 'dropped' }).status],
-                  (n() as { reason?: string }).reason,
-                )}
-              </p>
-            </Show>
-            {/* A goal says what the map, the header and the sidebar say (ui/goal/badge.ts). */}
-            <Show when={n().type === 'goal' && goalBadge(app.store.snapshot(), n().id).text}>
-              {(text) => (
-                <p class="item-panel__status">
-                  {strings.panel.status(text(), (n() as { reason?: string }).reason)}
-                </p>
-              )}
-            </Show>
+            <StatusLine node={n()} />
           </div>
 
-          <Show
-            when={n().type === 'goal'}
-            fallback={
-              <ItemFields
-                node={n()}
-                onCount={(type) => setSheet({ kind: 'count', type })}
-                onMark={() => setSheet({ kind: 'mark' })}
-              />
-            }
-          >
-            <GoalFields goal={n() as GoalNode} />
+          <Show when={kindOptions(app.store.snapshot(), n().id).length > 0}>
+            <KindSwitch node={n()} onCount={(option) => setSheet({ kind: 'count', option })} />
           </Show>
+          <Show when={n().type === 'leading' && hasCounter(app.store.snapshot(), n().id)}>
+            <WeightLine node={n()} />
+          </Show>
+          <MarkBox node={n()} />
+          <DaysList node={n()} />
 
           <div class="card card--list item-panel__list">
+            <Show when={n().type === 'goal' && (n() as GoalNode)}>
+              {(goal) => (
+                <>
+                  <button
+                    type="button"
+                    class="list-row"
+                    aria-expanded={open() === 'goal'}
+                    onClick={() => toggle('goal')}
+                  >
+                    {strings.panel.aboutGoal}
+                    <span class="list-row__value list-row__value--clip">{goal().criterion}</span>
+                  </button>
+                  <Show when={open() === 'goal'}>
+                    <GoalFields goal={goal()} />
+                  </Show>
+                </>
+              )}
+            </Show>
             <button
               type="button"
               class="list-row"
@@ -112,49 +116,24 @@ export function ItemPanel(props: { id: Id }) {
             <Show when={open() === 'docs'}>
               <Docs node={n()} />
             </Show>
-            <button
-              type="button"
-              class="list-row"
-              aria-expanded={open() === 'path'}
-              onClick={() => toggle('path')}
-            >
-              {strings.panel.path}
-              <span class="list-row__value">
-                {strings.panel.pathDays(branchDays(app.store.snapshot(), n().id))}
-              </span>
-            </button>
-            <Show when={open() === 'path'}>
-              <Timeline node={n()} />
-            </Show>
           </div>
 
-          <Footer node={n()} onSheet={(initial) => setSheet({ kind: 'close', initial })} />
+          <Footer node={n()} onReason={(status) => setSheet({ kind: 'reason', status })} />
 
           <Switch>
-            <Match when={sheet()?.kind === 'mark'}>
-              <MarkSheet
-                nodeId={n().id}
-                date={today()}
-                onClose={() => setSheet(null)}
-                onCloseItem={() => setSheet({ kind: 'close' })}
-              />
-            </Match>
-            <Match when={sheet()?.kind === 'close' && (sheet() as { initial?: ClosedStatus })}>
+            <Match
+              when={sheet()?.kind === 'reason' && (sheet() as { status: 'failed' | 'dropped' })}
+            >
               {(s) => (
-                <CloseSheet
-                  nodeId={n().id}
-                  initial={s().initial}
-                  onCancel={() => setSheet(null)}
-                  onDone={() => setSheet(null)}
-                />
+                <ReasonSheet nodeId={n().id} status={s().status} onClose={() => setSheet(null)} />
               )}
             </Match>
-            <Match when={sheet()?.kind === 'count' && (sheet() as { type: EditableType })}>
+            <Match when={sheet()?.kind === 'count' && (sheet() as { option: KindOption })}>
               {(s) => (
                 <CountSheet
                   nodeId={n().id}
                   onConfirm={() => {
-                    void app.commands.setType(n().id, s().type).then(report);
+                    void app.commands.setType(n().id, s().option.type).then(report);
                     setSheet(null);
                   }}
                   onClose={() => setSheet(null)}
@@ -169,8 +148,31 @@ export function ItemPanel(props: { id: Id }) {
 }
 
 /** Refusals of the rules go to a plashka. */
-function report(result: { ok: boolean; error?: { message: string } }) {
-  if (!result.ok && result.error) pushToast({ text: result.error.message });
+function report(result: { ok: boolean; error?: { code: string; message: string } }) {
+  if (!result.ok && result.error) {
+    pushToast({ text: refusalText(result.error as Parameters<typeof refusalText>[0]) });
+  }
+}
+
+/** A closed result or goal says how it ended; a пункт never shows a status. */
+function StatusLine(props: { node: Node }) {
+  const app = useApp();
+  const text = (): string | undefined => {
+    const n = props.node;
+    if (n.type === 'goal') {
+      const badge = goalBadge(app.store.snapshot(), n.id);
+      return badge.kind === 'closed' ? strings.panel.status(badge.text, n.reason) : undefined;
+    }
+    if (n.type !== 'leading' || n.status === 'active') return undefined;
+    if (n.status === 'done') return strings.panel.resultDone;
+    if (n.status === 'failed') return strings.panel.status(strings.panel.resultFailed, n.reason);
+    return strings.panel.status(strings.panel.closed, n.reason);
+  };
+  return (
+    <Show when={text()}>
+      <p class="item-panel__status">{text()}</p>
+    </Show>
+  );
 }
 
 /**
@@ -240,143 +242,218 @@ function TitleInput(props: { node: Node }) {
   );
 }
 
-function ItemFields(props: {
-  node: Node;
-  onCount: (type: EditableType) => void;
-  onMark: () => void;
-}) {
+/** "Пункт / Результат". */
+function KindSwitch(props: { node: Node; onCount: (option: KindOption) => void }) {
   const app = useApp();
-  const options = () => typeOptions(app.store.snapshot(), props.node.id);
-  const choose = (type: EditableType) => {
-    if (type === props.node.type) return;
-    if (needsCountConfirmation(app.store.snapshot(), props.node.id, type)) props.onCount(type);
-    else void app.commands.setType(props.node.id, type).then(report);
-  };
-  const planned = () => liveMark(app.store.snapshot(), props.node.id, today()) !== undefined;
-  const plan = () => {
-    const { id, title } = props.node;
-    void withUndo(app, strings.toast.planned(title), [() => app.commands.planToday(id)]);
+  const options = () => kindOptions(app.store.snapshot(), props.node.id);
+  const choose = (option: KindOption) => {
+    if (option.selected) return;
+    const s = app.store.snapshot();
+    // «Засчитать?» only where the counter would move.
+    if (needsCountConfirmation(s, props.node.id, option.type) && hasCounter(s, props.node.id)) {
+      props.onCount(option);
+    } else void app.commands.setType(props.node.id, option.type).then(report);
   };
   return (
-    <>
-      <div class="segmented segmented--panel" role="radiogroup" aria-label={strings.panel.kind}>
-        <For each={options()}>
-          {(option) => (
-            <button
-              type="button"
-              role="radio"
-              class="segmented__item"
-              aria-checked={option.selected}
-              disabled={option.reason !== undefined}
-              title={option.reason}
-              onClick={() => choose(option.type)}
-            >
-              {option.label}
-              <Show when={option.reason}>
-                <span class="visually-hidden">. {option.reason}</span>
-              </Show>
-            </button>
-          )}
-        </For>
-      </div>
+    <div class="segmented segmented--panel" role="radiogroup" aria-label={strings.panel.kind}>
+      <For each={options()}>
+        {(option) => (
+          <button
+            type="button"
+            role="radio"
+            class="segmented__item"
+            aria-checked={option.selected}
+            disabled={option.reason !== undefined}
+            title={option.reason}
+            onClick={() => choose(option)}
+          >
+            {option.label}
+            <Show when={option.reason}>
+              <span class="visually-hidden">. {option.reason}</span>
+            </Show>
+          </button>
+        )}
+      </For>
+    </div>
+  );
+}
 
-      <Switch>
-        <Match when={props.node.type === 'leading' && (props.node as { weight?: number })}>
-          {(n) => (
-            <div class="panel-line">
-              <span>{strings.panel.counts}</span>
-              <span class="stepper">
+/** The share of a result in the goal's counter: «+N». */
+function WeightLine(props: { node: Node }) {
+  const app = useApp();
+  const weight = () => (props.node.type === 'leading' ? (props.node.weight ?? 1) : 1);
+  const set = (delta: number) =>
+    void app.commands.setWeight(props.node.id, stepWeight(weight(), delta)).then(report);
+  return (
+    <div class="panel-line">
+      <span>{strings.panel.counts}</span>
+      <span class="stepper">
+        <button
+          type="button"
+          aria-label={strings.panel.lessWeight}
+          disabled={weight() <= 1}
+          onClick={() => set(-1)}
+        >
+          −
+        </button>
+        <b>+{weight()}</b>
+        <button type="button" aria-label={strings.panel.moreWeight} onClick={() => set(1)}>
+          +
+        </button>
+      </span>
+    </div>
+  );
+}
+
+/** «Отметить», then at once the line «что запомнилось» for that mark (optional). */
+function MarkBox(props: { node: Node }) {
+  const app = useApp();
+  const [fresh, setFresh] = createSignal<Fresh | null>(null);
+  // Another node selected: the question was about the old one.
+  createEffect(() => {
+    void props.node.id;
+    setFresh(null);
+  });
+  const mark = async () => {
+    const result = await markNode(app, props.node.id);
+    if (!result.ok) return;
+    const added = result.events.find((e: MaptaEvent) => e.type === 'mark.entry.added');
+    if (added && added.type === 'mark.entry.added') {
+      setFresh({ mark: added.target, entry: added.data.entry.id });
+    }
+  };
+  const save = (value: string) => {
+    const f = fresh();
+    setFresh(null);
+    if (!f || value.trim() === '') return;
+    void app.commands.editEntry(f.mark, f.entry, { note: value }).then(report);
+  };
+  return (
+    <div class="mark-box">
+      <button type="button" class="pill pill--accent pill--panel" onClick={() => void mark()}>
+        {strings.panel.mark}
+      </button>
+      <Show when={fresh()}>
+        <NoteInput
+          label={strings.panel.note}
+          placeholder={strings.panel.notePlaceholder}
+          value=""
+          onDone={save}
+        />
+      </Show>
+    </div>
+  );
+}
+
+/** One line of text: Enter or leaving the field saves, Esc drops the change. */
+function NoteInput(props: {
+  label: string;
+  placeholder?: string;
+  value: string;
+  onDone: (value: string) => void;
+}) {
+  let done = false;
+  const finish = (value: string) => {
+    if (done) return;
+    done = true;
+    props.onDone(value);
+  };
+  return (
+    <input
+      ref={(el) => queueMicrotask(() => el.focus())}
+      class="text-input text-input--plain mark-box__note"
+      aria-label={props.label}
+      placeholder={props.placeholder}
+      value={props.value}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          finish(e.currentTarget.value);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          finish(props.value);
+        }
+      }}
+      onBlur={(e) => finish(e.currentTarget.value)}
+    />
+  );
+}
+
+/**
+ * The node's days, newest first; under each date the lines of its marks
+ * (time, the пункт below when it is not the node itself, the line). A click
+ * on a date turns day view on at it; a click on a line edits it.
+ */
+function DaysList(props: { node: Node }) {
+  const app = useApp();
+  const days = createMemo(() => daysOf(app.store.snapshot(), props.node.id));
+  const [editing, setEditing] = createSignal<string | null>(null);
+  const save = (line: DayLine, value: string) => {
+    setEditing(null);
+    if ((line.text ?? '') === value.trim()) return;
+    void app.commands.editEntry(line.mark, line.entry, { note: value }).then(report);
+  };
+  return (
+    <section class="days" aria-labelledby="panel-days">
+      <h3 id="panel-days" class="cap">
+        {strings.panel.days}
+      </h3>
+      <Show when={days().length > 0} fallback={<p class="hint">{strings.panel.noDays}</p>}>
+        <ol class="days__list">
+          <For each={days()}>
+            {(day) => (
+              <li class="days__day">
                 <button
                   type="button"
-                  aria-label={strings.panel.lessWeight}
-                  disabled={(n().weight ?? 1) <= 1}
-                  onClick={() =>
-                    void app.commands
-                      .setWeight(props.node.id, stepWeight(n().weight, -1))
-                      .then(report)
-                  }
+                  class="days__date"
+                  aria-label={strings.panel.dayLabel(weekdayDate(day.date))}
+                  onClick={() => showDay(day.date)}
                 >
-                  −
+                  {weekdayDate(day.date)}
                 </button>
-                <b>+{n().weight ?? 1}</b>
-                <button
-                  type="button"
-                  aria-label={strings.panel.moreWeight}
-                  onClick={() =>
-                    void app.commands
-                      .setWeight(props.node.id, stepWeight(n().weight, 1))
-                      .then(report)
-                  }
-                >
-                  +
-                </button>
-              </span>
-            </div>
-          )}
-        </Match>
-        <Match when={props.node.type === 'repeat' && (props.node as { repeat?: string })}>
-          {(n) => {
-            const days = () => scheduleDays(n().repeat);
-            const setDays = (next: Weekday[]) =>
-              void app.commands
-                .setRepeat(
-                  props.node.id,
-                  next.length === 0 ? null : next.length === 7 ? 'FREQ=DAILY' : weeklyRule(next),
-                )
-                .then(report);
-            return (
-              <fieldset class="day-chips">
-                <legend class="panel-label">{strings.panel.days}</legend>
-                <For each={WEEK}>
-                  {(day) => (
-                    <button
-                      type="button"
-                      class="day-chip"
-                      aria-pressed={days().includes(day)}
-                      onClick={() =>
-                        setDays(
-                          days().includes(day) ? days().filter((d) => d !== day) : [...days(), day],
-                        )
-                      }
-                    >
-                      {strings.weekdays[day]}
-                    </button>
-                  )}
-                </For>
-              </fieldset>
-            );
-          }}
-        </Match>
-        <Match when={props.node.type === 'task' && (props.node as { due?: string })}>
-          {(n) => (
-            <label class="panel-line">
-              <span>{strings.panel.due}</span>
-              <span class="panel-line__end">
-                <input
-                  type="date"
-                  class="date-input"
-                  value={n().due ?? ''}
-                  onChange={(e) =>
-                    void app.commands
-                      .setDue(props.node.id, e.currentTarget.value || null)
-                      .then(report)
-                  }
-                />
-              </span>
-            </label>
-          )}
-        </Match>
-      </Switch>
-
-      <div class="panel-actions">
-        <button type="button" class="soft-button" disabled={planned()} onClick={plan}>
-          {planned() ? strings.panel.planned : strings.panel.today}
-        </button>
-        <button type="button" class="soft-button" onClick={() => props.onMark()}>
-          {strings.panel.markDay}
-        </button>
-      </div>
-    </>
+                <ul class="days__lines">
+                  <For each={day.lines}>
+                    {(line) => (
+                      <li class="days__line">
+                        <Show
+                          when={editing() === line.entry}
+                          fallback={
+                            <button
+                              type="button"
+                              class="days__line-button"
+                              aria-label={strings.panel.lineLabel(shortTime(line.at))}
+                              onClick={() => setEditing(line.entry)}
+                            >
+                              <span class="days__time">{shortTime(line.at)}</span>
+                              <Show when={!line.own}>
+                                <span class="days__item">
+                                  {line.removed ? strings.panel.removed(line.title) : line.title}
+                                </span>
+                              </Show>
+                              <Show when={line.text}>
+                                <span class="days__text">{line.text}</span>
+                              </Show>
+                            </button>
+                          }
+                        >
+                          <NoteInput
+                            label={strings.panel.note}
+                            placeholder={strings.panel.notePlaceholder}
+                            value={line.text ?? ''}
+                            onDone={(value) => save(line, value)}
+                          />
+                        </Show>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              </li>
+            )}
+          </For>
+        </ol>
+      </Show>
+    </section>
   );
 }
 
@@ -441,12 +518,16 @@ function NotesField(props: { node: Node }) {
   );
 }
 
-function Footer(props: { node: Node; onSheet: (initial?: ClosedStatus) => void }) {
+function Footer(props: { node: Node; onReason: (status: 'failed' | 'dropped') => void }) {
   const app = useApp();
-  const action = () => doneAction(app.store.snapshot(), props.node.id);
-  const closeNow = () => {
+  const actions = () => closeActions(app.store.snapshot(), props.node.id);
+  const closeDone = () => {
     const { id, title } = props.node;
-    void withUndo(app, strings.toast.closed(title), [() => app.commands.close(id, 'done')]);
+    void withUndo(app, strings.toast.closed(title), [() => app.commands.close(id, 'done')]).then(
+      () => {
+        app.notices.dismissKind('closedAlong');
+      },
+    );
   };
   const reopen = () => {
     const { id, title } = props.node;
@@ -455,55 +536,65 @@ function Footer(props: { node: Node; onSheet: (initial?: ClosedStatus) => void }
       else report(r);
     });
   };
-  const hide = () => {
+  const remove = () => {
     const { id, parent } = props.node;
     const goal = goalOf(app.store.snapshot(), id);
     void app.commands.remove(id).then((r) => {
       if (!r.ok) return report(r);
       app.notices.push({ kind: 'removed', node: id });
-      navigate({ name: 'node', id: parent ?? goal?.id ?? id }, { replace: true });
+      navigate(goal ? { name: 'goal', id: goal.id } : { name: 'node', id: parent ?? id }, {
+        replace: true,
+      });
     });
+  };
+  const notReached = () => {
+    const goal = props.node as GoalNode;
+    return hasCounter(app.store.snapshot(), goal.id)
+      ? strings.panel.notReached(app.store.progress(goal.id), goal.target)
+      : strings.panel.notReachedNoCounter;
   };
   return (
     <div class="item-panel__foot">
       <Switch>
-        <Match when={action().kind !== 'reopen' && action().kind !== 'none'}>
-          <button
-            type="button"
-            class="pill pill--accent pill--panel"
-            disabled={action().kind === 'blocked'}
-            aria-describedby={action().kind === 'blocked' ? 'panel-not-reached' : undefined}
-            onClick={() => (action().kind === 'close' ? closeNow() : props.onSheet('done'))}
-          >
-            {(action() as { label: string }).label}
+        <Match when={actions().kind === 'result'}>
+          <button type="button" class="pill pill--outline pill--panel" onClick={closeDone}>
+            {strings.panel.resultDone}
           </button>
-          <Show when={action().kind === 'blocked' && (props.node as GoalNode)}>
-            {(goal) => (
-              <p id="panel-not-reached" class="item-panel__status">
-                {strings.panel.notReached(app.store.progress(goal().id), goal().target)}
-              </p>
-            )}
-          </Show>
-          <button
-            type="button"
-            class="quiet-link"
-            onClick={() =>
-              props.onSheet(
-                allowedStatuses(props.node.type).includes('failed') ? 'failed' : 'dropped',
-              )
-            }
-          >
-            {props.node.type === 'goal' ? strings.panel.closeGoalOther : strings.panel.closeOther}
+          <button type="button" class="quiet-link" onClick={() => props.onReason('failed')}>
+            {strings.panel.resultFailed}
           </button>
         </Match>
-        <Match when={action().kind === 'reopen'}>
+        <Match when={actions().kind === 'goal' && (actions() as { blocked: boolean })}>
+          {(a) => (
+            <>
+              <button
+                type="button"
+                class="pill pill--outline pill--panel"
+                disabled={a().blocked}
+                aria-describedby={a().blocked ? 'panel-not-reached' : undefined}
+                onClick={closeDone}
+              >
+                {strings.panel.goalDone}
+              </button>
+              <Show when={a().blocked}>
+                <p id="panel-not-reached" class="item-panel__status">
+                  {notReached()}
+                </p>
+              </Show>
+              <button type="button" class="quiet-link" onClick={() => props.onReason('dropped')}>
+                {strings.panel.goalLetGo}
+              </button>
+            </>
+          )}
+        </Match>
+        <Match when={actions().kind === 'reopen'}>
           <button type="button" class="pill pill--outline pill--panel" onClick={reopen}>
             {strings.panel.reopen}
           </button>
         </Match>
       </Switch>
       <Show when={props.node.type !== 'goal' && !props.node.removed}>
-        <button type="button" class="quiet-link" onClick={hide}>
+        <button type="button" class="quiet-link" onClick={remove}>
           {strings.panel.remove}
         </button>
       </Show>

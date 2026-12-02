@@ -6,8 +6,8 @@ import { strings } from '../strings';
 import { goalBadge } from '../goal/badge';
 
 /**
- * Left column (docs/design/v2 §5): "maptA", goals (the open one is a white
- * card with its counter), "+ Новая цель", "Сегодня" and "Данные и копии".
+ * Left column (docs/design/v2 §5): "maptA", goals (the open one with its
+ * counter, when the goal counts), "+ Новая цель" and "Данные и копии".
  */
 export function Sidebar(props: { currentGoal?: Id; onNewGoal: () => void }) {
   const app = useApp();
@@ -41,12 +41,6 @@ export function Sidebar(props: { currentGoal?: Id; onNewGoal: () => void }) {
       </nav>
       <div class="sidebar-v2__foot">
         <a
-          href={hrefOf({ name: 'today' })}
-          aria-current={route().name === 'today' ? 'page' : undefined}
-        >
-          {strings.sidebar.today}
-        </a>
-        <a
           href={hrefOf({ name: 'data' })}
           aria-current={route().name === 'data' ? 'page' : undefined}
         >
@@ -70,7 +64,7 @@ function GoalLink(props: { goal: GoalNode; current: boolean }) {
       <a
         class="goal-link"
         classList={{ 'goal-link--current': props.current }}
-        href={hrefOf({ name: 'node', id: props.goal.id })}
+        href={hrefOf({ name: 'goal', id: props.goal.id })}
         aria-current={props.current ? 'page' : undefined}
       >
         <span class="goal-link__title" title={props.goal.title}>

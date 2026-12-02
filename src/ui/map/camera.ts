@@ -93,8 +93,9 @@ export function viewRect(cam: Camera, viewW: number, viewH: number): Rect {
 }
 
 /**
- * First view of a map: the whole tree if it is readable at `minScale`, else
- * `minScale` with the root on the left, centred on it vertically.
+ * First view of a map: the whole tree as «Вписать» shows it (the `bottom`
+ * band kept free) if it is readable at `minScale`, else `leftScale` with the
+ * root on the left, centred on it vertically.
  */
 export function opening(
   bounds: Rect,
@@ -104,10 +105,11 @@ export function opening(
   pad = 48,
   minScale = 0.9,
   bottom = 0,
+  leftScale = minScale,
 ): Camera {
   const whole = fit(bounds, viewW, viewH, pad, 1, bottom);
   if (whole.scale >= minScale) return whole;
-  const scale = Math.min(1, minScale);
+  const scale = Math.min(1, leftScale);
   return {
     scale,
     x: pad - root.x * scale,

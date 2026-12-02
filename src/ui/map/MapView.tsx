@@ -12,16 +12,15 @@ import {
 import { Portal } from 'solid-js/web';
 import type { Id, MaptaEvent } from '../../core/model';
 import { canMove } from '../../core/rules';
-import { nextStep } from '../../core/todo';
-import { weekdayOf } from '../../core/time';
-import { buzz, withUndo } from '../actions';
-import { today, useApp } from '../context';
+import { markNode, withUndo } from '../actions';
+import { useApp } from '../context';
+import { marksOfDay } from '../days/days';
+import { shownDay } from '../days/dayView';
 import { titleOf } from '../describe';
-import { shortDate } from '../format';
 import { added, indent, outdent, type AddState } from '../goal/inlineAdd';
 import { goalBadge } from '../goal/badge';
 import { canHoldSteps } from '../goal/tree';
-import { strings } from '../strings';
+import { refusalText, strings } from '../strings';
 import { pushToast } from '../toasts';
 import {
   between,
@@ -36,20 +35,13 @@ import {
   zoomAt,
   type Camera,
 } from './camera';
-import { spaceAction, step, type Arrow } from './keys';
+import { step, type Arrow } from './keys';
 import { hitTest, isInside, layoutTree, type MapItem, type Rect } from './layout';
-import { dotAt, orbitDots, orbitFor, photoIndex, towardIndex, type OrbitDay } from './orbit';
 import { MapScene, type SceneModel } from './scene';
 import { layoutSizes, readTheme } from './theme';
 
 const DRAG_START = 6;
 const DOUBLE_MS = 320;
-
-interface Tip {
-  left: number;
-  top: number;
-  day: OrbitDay;
-}
 
 /**
  * «Карта» (docs/design/v2 §5): the goal's tree on a canvas. Selection is the
@@ -57,16 +49,15 @@ interface Tip {
  */
 export function MapView(props: {
   goalId: Id;
-  selected: Id;
+  /** The selected node (the panel is open); none when nothing is selected. */
+  selected?: Id;
   onSelect: (id: Id) => void;
-  /** Phone: a tap opens the item sheet. */
-  onOpen?: (id: Id) => void;
-  touch?: boolean;
+  /** A click on empty canvas, or Esc: nothing selected, the panel closes. */
+  onDeselect: () => void;
   /** Where the breadcrumbs go (the bar above the map); inside the map when absent. */
   crumbsHost?: HTMLElement;
 }) {
   const app = useApp();
-  const date = today();
   let host!: HTMLDivElement;
   let mini!: HTMLCanvasElement;
   let corner: HTMLDivElement | undefined;
@@ -85,47 +76,31 @@ export function MapView(props: {
 
   const [ready, setReady] = createSignal(false);
   const [camTick, setCamTick] = createSignal(0);
-  const [unfolded, setUnfolded] = createSignal<ReadonlySet<Id>>(new Set());
   const [adding, setAdding] = createSignal<AddState | null>(null);
   const [draft, setDraft] = createSignal('');
   // eslint-disable-next-line solid/reactivity -- the first focus is the goal; later set by zooming
   const [focus, setFocus] = createSignal<string>(props.goalId);
   const [hover, setHover] = createSignal<string>();
-  const [tip, setTip] = createSignal<Tip>();
   const [drag, setDrag] = createSignal<{ key: string; dx: number; dy: number }>();
   const [drop, setDrop] = createSignal<{ key: string; ok: boolean }>();
   const [keysOpen, setKeysOpen] = createSignal(false);
   const [treeShown, setTreeShown] = createSignal(false);
 
-  const next = createMemo(() => nextStep(app.store.snapshot(), props.goalId, date));
   const layout = createMemo(() => {
     const s = app.store.snapshot();
-    const sel = s.byId[props.selected];
+    const sel = props.selected ? s.byId[props.selected] : undefined;
     const addUnder =
       !adding() && sel && sel.id !== props.goalId && canHoldSteps(sel) ? sel.id : undefined;
-    return layoutTree(s, props.goalId, {
-      unfolded: unfolded(),
-      addUnder,
-      inputUnder: adding()?.parent,
-      next: next(),
-      sizes,
-    });
+    return layoutTree(s, props.goalId, { addUnder, inputUnder: adding()?.parent, sizes });
   });
 
   const model = createMemo<SceneModel>(() => {
     const s = app.store.snapshot();
-    const l = layout();
-    const indexes = { toward: towardIndex(s), photos: photoIndex(s) };
-    const orbits = new Map<string, OrbitDay[]>();
-    for (const item of l.items) {
-      if (item.id && item.orbit) orbits.set(item.key, orbitFor(s, item.id, date, indexes));
-    }
+    const date = shownDay();
     return {
-      layout: l,
+      layout: layout(),
       snapshot: s,
-      today: date,
-      next: next(),
-      orbits,
+      day: date ? marksOfDay(s, date) : new Map(),
       badge: goalBadge(s, props.goalId, app.store.progress(props.goalId)),
     };
   });
@@ -142,7 +117,6 @@ export function MapView(props: {
     host.style.backgroundSize = `${cell}px ${cell}px`;
     host.style.backgroundPosition = `${next.x}px ${next.y}px`;
     setCamTick(camTick() + 1);
-    setTip(undefined);
     // The minimap is only worth its corner when part of the tree is off screen.
     setTreeShown(shows(next, padded(layout().bounds), host.clientWidth, host.clientHeight));
     drawMini();
@@ -172,14 +146,14 @@ export function MapView(props: {
     for (const el of [corner, keysWrap]) {
       if (el) reserve = Math.max(reserve, top - el.getBoundingClientRect().top);
     }
-    if (mini && mini.offsetHeight === 0 && !props.touch) reserve += minimapRoom;
+    if (mini && mini.offsetHeight === 0) reserve += minimapRoom;
     return reserve;
   };
   const fitTo = (key: string) => {
     const v = view();
-    return fit(padded(focusBox(key)), v.w, v.h, props.touch ? 24 : 56, 1, bottomReserve());
+    return fit(padded(focusBox(key)), v.w, v.h, 56, 1, bottomReserve());
   };
-  /** Room above for orbits and labels of the top row. */
+  /** Room above the top row for its words. */
   const padded = (r: Rect): Rect => ({ x: r.x, y: r.y - 40, w: r.w, h: r.h + 40 });
 
   function zoomBy(factor: number) {
@@ -250,9 +224,10 @@ export function MapView(props: {
               root,
               v.w,
               v.h,
-              props.touch ? 24 : 56,
-              props.touch ? metrics.openScalePhone : metrics.openScale,
+              56,
+              metrics.openScale,
               bottomReserve(),
+              metrics.openLeftScale,
             )
           : fit(padded(l.bounds), v.w, v.h, 56, 1, bottomReserve()),
       );
@@ -273,12 +248,6 @@ export function MapView(props: {
               y: r.top + a.y,
               w: it.w * cam.scale,
               h: it.h * cam.scale,
-              dots: it.orbit
-                ? orbitDots(it).map((d) => {
-                    const s = toScreen(cam, d.x, d.y);
-                    return { x: r.left + s.x, y: r.top + s.y };
-                  })
-                : [],
             };
           }),
         camera: () => cam,
@@ -382,7 +351,7 @@ export function MapView(props: {
     on(
       () => props.selected,
       (id) => {
-        if (ready()) reveal(id);
+        if (ready() && id) reveal(id);
       },
       { defer: true },
     ),
@@ -507,19 +476,16 @@ export function MapView(props: {
   }
 
   function tap(item: MapItem | undefined, touch: boolean) {
-    if (!item) return;
-    // Double tap on a phone; a mouse double click comes as `dblclick` (onDblClick below).
+    // Empty canvas: nothing selected, the panel closes.
+    if (!item) {
+      lastTap = undefined;
+      props.onDeselect();
+      return;
+    }
+    // Double tap on a touch screen; a mouse double click comes as `dblclick` (onDblClick below).
     const now = performance.now();
     const double = touch && lastTap && lastTap.key === item.key && now - lastTap.time < DOUBLE_MS;
     lastTap = { key: item.key, time: now };
-    if (item.kind === 'done') {
-      const parent = item.parent as Id;
-      const set = new Set(unfolded());
-      if (set.has(parent)) set.delete(parent);
-      else set.add(parent);
-      setUnfolded(set);
-      return;
-    }
     if (item.kind === 'add') {
       startAdding({ parent: item.parent as Id });
       return;
@@ -530,29 +496,11 @@ export function MapView(props: {
       return;
     }
     props.onSelect(item.id);
-    if (touch && props.onOpen) props.onOpen(item.id);
   }
 
   function hoverAt(p: { x: number; y: number }) {
     const w = toWorld(cam, p.x, p.y);
-    const m = model();
-    for (const item of m.layout.items) {
-      const days = item.orbit ? m.orbits.get(item.key) : undefined;
-      if (!days) continue;
-      if (w.x < item.x - 10 || w.x > item.x + item.w + 10 || w.y < item.y - 40 || w.y > item.y)
-        continue;
-      const i = dotAt(orbitDots(item, days.length), w.x, w.y, 4 / cam.scale);
-      if (i >= 0) {
-        const dot = orbitDots(item, days.length)[i] as { x: number; y: number };
-        const s = toScreen(cam, dot.x, dot.y);
-        setTip({ left: s.x, top: s.y, day: days[i] as OrbitDay });
-        setHover(undefined);
-        host.style.cursor = 'default';
-        return;
-      }
-    }
-    setTip(undefined);
-    const item = hitTest(m.layout, w.x, w.y);
+    const item = hitTest(layout(), w.x, w.y);
     const key = item && item.kind !== 'input' ? item.key : undefined;
     if (key !== hover()) setHover(key);
     host.style.cursor = key ? 'pointer' : 'grab';
@@ -649,11 +597,13 @@ export function MapView(props: {
 
   async function onKey(e: KeyboardEvent) {
     const s = app.store.snapshot();
-    const sel = props.selected;
-    const item = layout().byKey.get(sel);
+    const selected = props.selected;
+    // Keys act on the selected node; with nothing selected, on the goal.
+    const sel = selected ?? props.goalId;
     if (e.key.startsWith('Arrow')) {
       e.preventDefault();
-      const to = step(layout(), item ? sel : props.goalId, e.key as Arrow);
+      const from = layout().byKey.has(sel) ? sel : props.goalId;
+      const to = step(layout(), from, e.key as Arrow);
       const id = layout().byKey.get(to)?.id;
       if (id) props.onSelect(id);
       return;
@@ -682,21 +632,9 @@ export function MapView(props: {
         return;
       }
       case ' ': {
+        // Space marks the selected node today (the goal itself too).
         e.preventDefault();
-        const action = spaceAction(s, sel, date);
-        const title = s.byId[sel]?.title ?? '';
-        if (action === 'close') {
-          const r = await withUndo(app, strings.toast.done(title), [
-            () => app.commands.close(sel, 'done'),
-          ]);
-          if (r.ok) buzz();
-        } else if (action === 'reopen') await app.commands.reopen(sel);
-        else if (action === 'mark') {
-          const r = await withUndo(app, strings.toast.done(title), [
-            () => app.commands.markDone(sel, {}),
-          ]);
-          if (r.ok) buzz();
-        }
+        if (selected) await markNode(app, selected);
         return;
       }
       case '?':
@@ -704,22 +642,20 @@ export function MapView(props: {
         setKeysOpen(!keysOpen());
         return;
       case 'Escape':
-        if (keysOpen()) {
-          e.preventDefault();
-          setKeysOpen(false);
-          return;
-        }
-        if (back()) e.preventDefault();
+        e.preventDefault();
+        if (keysOpen()) return setKeysOpen(false);
+        if (selected) return props.onDeselect();
+        back();
         return;
       case 'Delete':
       case 'Backspace': {
-        const node = s.byId[sel];
+        const node = selected ? s.byId[selected] : undefined;
         if (!node || node.id === props.goalId) return;
         e.preventDefault();
-        const r = await app.commands.remove(sel);
-        if (!r.ok) return pushToast({ text: r.error.message });
-        app.notices.push({ kind: 'removed', node: sel });
-        props.onSelect(node.parent ?? props.goalId);
+        const r = await app.commands.remove(node.id);
+        if (!r.ok) return pushToast({ text: refusalText(r.error) });
+        app.notices.push({ kind: 'removed', node: node.id });
+        props.onDeselect();
         return;
       }
       case '+':
@@ -755,7 +691,7 @@ export function MapView(props: {
     const oy = (H - (b.h + 40) * k) / 2 - (b.y - 40) * k;
     const p = palette;
     for (const it of l.items) {
-      ctx.fillStyle = hex(it.kind === 'goal' ? p.ink : it.kind === 'done' ? p.stack2 : p.curve);
+      ctx.fillStyle = hex(it.kind === 'goal' ? p.ink : p.curve);
       ctx.fillRect(ox + it.x * k, oy + it.y * k, Math.max(2, it.w * k), Math.max(2, it.h * k));
     }
     miniMap = { k, ox, oy };
@@ -825,10 +761,6 @@ export function MapView(props: {
     return path;
   });
 
-  const tipVia = (day: OrbitDay) => [
-    ...new Set(day.sources.filter((s) => s.via).map((s) => titleOf(app.store.snapshot(), s.via))),
-  ];
-
   const goalTitle = () => titleOf(app.store.snapshot(), props.goalId);
 
   /** The goal's title, then the branches entered; long names end in "…" (full in the tooltip). */
@@ -865,7 +797,6 @@ export function MapView(props: {
     <div
       ref={host}
       class="map"
-      classList={{ 'map--touch': !!props.touch }}
       tabindex="0"
       role="application"
       aria-label={strings.map.label(goalTitle())}
@@ -885,7 +816,6 @@ export function MapView(props: {
       onPointerLeave={() => {
         if (!press) {
           setHover(undefined);
-          setTip(undefined);
         }
       }}
       onKeyDown={(e) => {
@@ -935,61 +865,29 @@ export function MapView(props: {
         {strings.list.inputHint}
       </span>
 
-      <Show when={tip()}>
-        {(t) => (
-          <div
-            class="map__tip"
-            role="tooltip"
-            style={{ left: `${t().left}px`, top: `${t().top}px` }}
-          >
-            <Show when={t().day.photo}>
-              <span class="map__tip-photo">{strings.map.tipPhoto}</span>
-            </Show>
-            <span class="map__tip-text">
-              <b>
-                {strings.map.tipDate(
-                  strings.weekdays[weekdayOf(t().day.date)],
-                  shortDate(t().day.date),
-                )}
-              </b>
-              <Show when={t().day.lit} fallback={<span>{strings.map.tipEmpty}</span>}>
-                <Show when={t().day.note}>
-                  <span>{t().day.note}</span>
-                </Show>
-                <For each={tipVia(t().day)}>
-                  {(title) => <span>{strings.map.tipVia(title)}</span>}
-                </For>
-              </Show>
-            </span>
-          </div>
-        )}
-      </Show>
-
-      <Show when={!props.touch}>
-        {/* Key hints folded into a button in the corner; "?" opens them too. */}
-        <div ref={keysWrap} class="map__ui map__keys-wrap">
-          <Show when={keysOpen()}>
-            <ul id="map-keys" class="map__keys" aria-label={strings.map.keys}>
-              <For each={strings.map.keyList}>
-                {(k) => (
-                  <li>
-                    <kbd>{k.key}</kbd> {k.label}
-                  </li>
-                )}
-              </For>
-            </ul>
-          </Show>
-          <button
-            type="button"
-            class="map__keys-toggle"
-            aria-expanded={keysOpen()}
-            aria-controls="map-keys"
-            onClick={() => setKeysOpen(!keysOpen())}
-          >
-            <kbd>?</kbd> {strings.map.keys}
-          </button>
-        </div>
-      </Show>
+      {/* Key hints folded into a button in the corner; "?" opens them too. */}
+      <div ref={keysWrap} class="map__ui map__keys-wrap">
+        <Show when={keysOpen()}>
+          <ul id="map-keys" class="map__keys" aria-label={strings.map.keys}>
+            <For each={strings.map.keyList}>
+              {(k) => (
+                <li>
+                  <kbd>{k.key}</kbd> {k.label}
+                </li>
+              )}
+            </For>
+          </ul>
+        </Show>
+        <button
+          type="button"
+          class="map__keys-toggle"
+          aria-expanded={keysOpen()}
+          aria-controls="map-keys"
+          onClick={() => setKeysOpen(!keysOpen())}
+        >
+          <kbd>?</kbd> {strings.map.keys}
+        </button>
+      </div>
 
       <div ref={corner} class="map__ui map__corner">
         <canvas
@@ -1030,7 +928,7 @@ export function MapView(props: {
       </div>
 
       <p class="visually-hidden" aria-live="polite">
-        {strings.map.selected(titleOf(app.store.snapshot(), props.selected))}
+        {props.selected ? strings.map.selected(titleOf(app.store.snapshot(), props.selected)) : ''}
       </p>
     </div>
   );
