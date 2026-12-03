@@ -4,17 +4,23 @@ import { Button } from '../components/Button';
 import { useApp } from '../context';
 import { pickAndLoadCopy, saveCopy } from '../copyActions';
 import { removedNodes } from '../data/removed';
+import { wipeSummary } from '../data/wipeSummary';
 import { titleOf } from '../describe';
 import { shortDate } from '../format';
 import { hrefOf } from '../router';
+import { WipeSheet } from '../sheets/WipeSheet';
 import { refusalText, strings } from '../strings';
 import { pushToast } from '../toasts';
 
-/** Data and copies (TZ §7.11), without file binding; «Удалённое» with «Вернуть». */
+/**
+ * Data and copies (TZ §7.9), without file binding; «Удалённое» with «Вернуть»;
+ * «Стереть всё на этом устройстве» last.
+ */
 export function DataScreen() {
   const app = useApp();
   const [persisted] = createResource(isPersisted);
   const [error, setError] = createSignal<string>();
+  const [wiping, setWiping] = createSignal(false);
   const s = () => app.store.snapshot();
   const removed = () => removedNodes(s(), app.store.events());
   const restore = (id: string, title: string) =>
@@ -100,6 +106,18 @@ export function DataScreen() {
             </For>
           </ul>
         </section>
+      </Show>
+
+      <section class="stack" aria-labelledby="data-wipe">
+        <h2 id="data-wipe">{strings.wipe.title}</h2>
+        <p class="hint">{strings.wipe.hint}</p>
+        <div class="row row--wrap">
+          <Button onClick={() => setWiping(true)}>{strings.wipe.open}</Button>
+        </div>
+      </section>
+
+      <Show when={wiping()}>
+        <WipeSheet summary={wipeSummary(s())} onClose={() => setWiping(false)} />
       </Show>
     </main>
   );
