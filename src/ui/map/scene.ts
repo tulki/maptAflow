@@ -578,10 +578,7 @@ export class MapScene {
     const size = face === 'count' ? m.fsResult : m.fsStep;
     const weight = face === 'count' ? m.fwResult : m.fwStep;
     const family = face === 'count' ? fonts.count : fonts.text;
-    let colour = p.ink;
-    // Only the glyph says «counted»; the title dims for an old «Готово» as before.
-    if (node.type === 'leading' && node.status === 'done') colour = p.ink2;
-    if (day) colour = p.accent;
+    const colour = day ? p.accent : p.ink;
 
     const title = this.text(
       this.fit(node.title, size, weight, max, family),

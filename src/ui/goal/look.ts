@@ -94,7 +94,8 @@ export interface MetaLine {
  * «was it on the day shown?»; this line says how many: «×N» when the day has
  * more than one approach, then for a result of a goal with a counter its
  * total — «засчитано 5», «засчитано 3 дек» if once, «· по +3» when the
- * weight is not 1 — in indigo; a failed result's reason in sienna.
+ * weight is not 1 — in indigo; in a goal without a counter only the date
+ * of the last time, «засчитано 3 дек». A failed result's reason in sienna.
  */
 export function metaOf(snapshot: Snapshot, id: Id, day?: DayMark): MetaLine | undefined {
   const node = snapshot.byId[id];
@@ -105,9 +106,13 @@ export function metaOf(snapshot: Snapshot, id: Id, day?: DayMark): MetaLine | un
   if (node.type === 'leading' && node.status === 'failed') {
     parts.push(strings.look.failed(node.reason ?? ''));
     tone = 'signal';
-  } else if (node.type === 'leading' && hasCounter(snapshot, id)) {
+  } else if (node.type === 'leading') {
     const { count, last } = countedOf(snapshot, id);
-    const total = strings.look.counted(count, last && shortDate(last), node.weight ?? 1);
+    const date = last && shortDate(last);
+    // Without a counter no numbers: only the date of the last time.
+    const total = hasCounter(snapshot, id)
+      ? strings.look.counted(count, date, node.weight ?? 1)
+      : date && strings.look.countedOn(date);
     if (total) parts.push(total);
   }
   return parts.length > 0 ? { text: parts.join(' · '), tone } : undefined;

@@ -350,6 +350,8 @@ export const strings = {
       const each = weight === 1 ? '' : `по +${weight}`;
       return [total, each].filter(Boolean).join(' · ');
     },
+    /** Under a counted result of a goal without a counter: no numbers, only the date. */
+    countedOn: (last: string) => `засчитано ${last}`,
     /** For screen readers, next to a glyph that is only a picture. */
     status: { marked: 'есть отметка в этот день', failed: 'не вышло' },
   },

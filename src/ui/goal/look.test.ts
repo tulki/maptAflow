@@ -84,6 +84,14 @@ describe('node look', () => {
     const binary = tree(1);
     expect(hasCounter(binary.w.snapshot, binary.goal)).toBe(false);
     expect(metaOf(binary.w.snapshot, binary.book)).toBeUndefined();
+    // Without a counter: only the date of the last time, no count, no weight.
+    binary.w.run((c) => cmd.markDone(c, binary.book, { date: '2026-11-02' }));
+    binary.w.run((c) => cmd.markDone(c, binary.book, { date: '2026-11-05' }));
+    expect(metaOf(binary.w.snapshot, binary.book)).toEqual({
+      text: 'засчитано 5 ноя',
+      tone: 'accent',
+    });
+    expect(metaOf(binary.w.snapshot, binary.book, { count: 2 })?.text).toBe('×2 · засчитано 5 ноя');
     expect(metaOf(binary.w.snapshot, binary.late)).toEqual({
       text: 'не вышло · вырубался после пар',
       tone: 'signal',
