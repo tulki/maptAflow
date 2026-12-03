@@ -1,7 +1,9 @@
 import { createMemo, For, Show, createSignal, lazy } from 'solid-js';
 import type { GoalNode, Id } from '../../core/model';
+import { planImport, previewLines } from '../ai/aiImport';
 import { goalText } from '../ai/aiText';
-import { useApp } from '../context';
+import { addFromAnswer } from '../actions';
+import { today, useApp } from '../context';
 import { dayMark } from '../days/days';
 import { shownDay } from '../days/dayView';
 import { navigate } from '../router';
@@ -166,27 +168,90 @@ function MapLayoutView(props: { goal: GoalNode; selected?: Id }) {
   );
 }
 
-/** «Для ИИ»: the goal as plain text and "Скопировать". */
+/**
+ * «Для ИИ»: the goal as text and «Скопировать»; «Вставить ответ» takes an
+ * AI's answer back — a field, the preview of what will be added, «Добавить».
+ * An open goal only: adding into a closed one would reopen it.
+ */
 function AiView(props: { goal: GoalNode }) {
   const app = useApp();
-  const text = createMemo(() => goalText(app.store.snapshot(), props.goal.id, app.store.events()));
+  const text = createMemo(() => goalText(app.store.snapshot(), props.goal.id, today()));
+  const [answer, setAnswer] = createSignal<string | null>(null);
+  const plan = createMemo(() => {
+    const a = answer();
+    return a === null || a.trim() === ''
+      ? undefined
+      : planImport(app.store.snapshot(), props.goal.id, a);
+  });
   const copy = () => {
     const done = () => pushToast({ text: strings.toast.copied });
     const failed = () => pushToast({ text: strings.toast.copyFailed });
     if (!navigator.clipboard) return failed();
     navigator.clipboard.writeText(text()).then(done, failed);
   };
+  const add = () => {
+    const p = plan();
+    if (!p || p.add.length === 0) return;
+    setAnswer(null);
+    void addFromAnswer(app, p);
+  };
   return (
     <div class="ai-view">
       <div class="ai-view__head">
         <p class="ai-view__hint">{strings.ai.hint}</p>
-        <button type="button" class="pill pill--accent" onClick={copy}>
-          {strings.ai.copy}
-        </button>
+        <Show when={answer() === null}>
+          <div class="ai-view__actions">
+            <button type="button" class="pill pill--accent" onClick={copy}>
+              {strings.ai.copy}
+            </button>
+            <Show when={props.goal.status === 'active'}>
+              <button type="button" class="pill pill--outline" onClick={() => setAnswer('')}>
+                {strings.ai.paste}
+              </button>
+            </Show>
+          </div>
+        </Show>
       </div>
-      <pre class="ai-view__text" tabindex="0" aria-label={strings.ai.title}>
-        {text()}
-      </pre>
+      <Show
+        when={answer() !== null}
+        fallback={
+          <pre class="ai-view__text" tabindex="0" aria-label={strings.ai.title}>
+            {text()}
+          </pre>
+        }
+      >
+        <label class="field-v2">
+          <span class="panel-label">{strings.ai.answer}</span>
+          <textarea
+            ref={(el) => queueMicrotask(() => el.focus())}
+            class="text-input ai-view__answer"
+            rows={10}
+            placeholder={strings.ai.answerHint}
+            value={answer() ?? ''}
+            onInput={(e) => setAnswer(e.currentTarget.value)}
+          />
+        </label>
+        <Show when={plan()}>
+          {(p) => (
+            <ul class="ai-view__preview" role="status">
+              <For each={previewLines(app.store.snapshot(), p())}>{(line) => <li>{line}</li>}</For>
+            </ul>
+          )}
+        </Show>
+        <div class="ai-view__actions">
+          <button
+            type="button"
+            class="pill pill--accent"
+            disabled={(plan()?.add.length ?? 0) === 0}
+            onClick={add}
+          >
+            {strings.ai.add}
+          </button>
+          <button type="button" class="pill pill--outline" onClick={() => setAnswer(null)}>
+            {strings.ai.cancel}
+          </button>
+        </div>
+      </Show>
     </div>
   );
 }

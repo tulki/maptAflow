@@ -1,7 +1,8 @@
 /** Run commands from a screen and offer "Отменить" on a plashka. */
 import type { App } from '../app';
 import type { AppCommandResult } from '../app/commands';
-import type { MaptaEvent } from '../core/model';
+import type { Id, MaptaEvent } from '../core/model';
+import type { ImportPlan } from './ai/aiImport';
 import { refusalText, strings } from './strings';
 import { pushToast } from './toasts';
 import { runUndo, undoSteps } from './undo';
@@ -53,4 +54,23 @@ export async function markNode(app: App, id: string, note?: string): Promise<App
   ]);
   if (result.ok) buzz();
   return result;
+}
+
+/**
+ * «Добавить» of «Вставить ответ»: the new nodes of the plan, one
+ * `createNode` each (as «+ Добавить пункт»), parents first. One plashka takes
+ * the whole import back.
+ */
+export async function addFromAnswer(app: App, plan: ImportPlan): Promise<AppCommandResult> {
+  const ids: Id[] = [];
+  const steps = plan.add.map((n) => async () => {
+    const parent = 'node' in n.parent ? n.parent.node : (ids[n.parent.key] ?? '');
+    const result = await app.commands.createNode({ parent, title: n.title, type: n.type });
+    if (result.ok) {
+      const created = result.events.find((e: MaptaEvent) => e.type === 'node.created');
+      ids.push(created?.target ?? '');
+    }
+    return result;
+  });
+  return withUndo(app, strings.ai.added(plan.add.length), steps);
 }
