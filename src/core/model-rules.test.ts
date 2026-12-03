@@ -480,7 +480,7 @@ describe('C — closing', () => {
     const l = w.add(g, 'leading', 'Книга');
     w.run((c) => cmd.close(c, l, 'done'));
     w.run((c) => cmd.close(c, g, 'done'));
-    w.run((c) => cmd.reopen(c, l));
+    w.run((c) => cmd.remove(c, l));
     expect(w.node(g).status).toBe('done');
     expect(progress(w.snapshot, g)).toBe(0);
     expect(progressHistory(w.events, g).map((p) => [p.before, p.after])).toEqual([
@@ -527,14 +527,14 @@ describe('K — counting', () => {
     expect(progress(w.snapshot, g)).toBe(1);
   });
 
-  it('K3: making a done node leading asks "Count it?"', () => {
+  it('K3: a node made leading counts only what happens after; no question', () => {
     const w = new World();
-    const g = w.goal();
+    const g = w.goal('Цель', 10);
     const t = w.add(g, 'task', 'Шаг');
-    expect(rules.needsCountConfirmation(w.snapshot, t, 'leading')).toBe(false);
     w.run((c) => cmd.close(c, t, 'done'));
-    expect(rules.needsCountConfirmation(w.snapshot, t, 'leading')).toBe(true);
-    expect(rules.needsCountConfirmation(w.snapshot, t, 'note')).toBe(false);
+    w.advance(1);
+    w.run((c) => cmd.setType(c, t, 'leading'));
+    expect(progress(w.snapshot, g)).toBe(0);
   });
 
   it('K4: no leading switch inside a leading; a node with leading inside cannot become leading', () => {

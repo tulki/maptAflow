@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as cmd from '../../core/commands';
 import { World } from '../../core/test-utils';
-import { closeActions, kindOptions, stepWeight } from './logic';
+import { closeActions, countsToggle, kindOptions, stepWeight } from './logic';
 
 describe('panel', () => {
   it('offers «Пункт / Результат» with reasons for the unavailable one', () => {
@@ -35,11 +35,38 @@ describe('panel', () => {
     expect(closeActions(w.snapshot, goal)).toEqual({ kind: 'goal', blocked: true });
     w.run((c) => cmd.setWeight(c, result, 2));
     w.run((c) => cmd.close(c, result, 'done'));
-    expect(closeActions(w.snapshot, result)).toEqual({ kind: 'reopen' });
+    // An old «Готово» is simply counted: nothing to close or reopen.
+    expect(closeActions(w.snapshot, result)).toEqual({ kind: 'none' });
     expect(closeActions(w.snapshot, goal)).toEqual({ kind: 'goal', blocked: false });
     // Old closed steps stay neutral.
     w.run((c) => cmd.close(c, item, 'done'));
     expect(closeActions(w.snapshot, item)).toEqual({ kind: 'none' });
+  });
+
+  it('offers «Не вышло» on an open result and «Открыть снова» on a failed one', () => {
+    const w = new World();
+    const goal = w.goal('Цель', 2);
+    const result = w.add(goal, 'leading', 'Турнир');
+    w.run((c) => cmd.close(c, result, 'failed', 'травма'));
+    expect(closeActions(w.snapshot, result)).toEqual({ kind: 'reopen' });
+  });
+
+  it('has one checkbox «Засчитывается в цель» only in a goal with a counter', () => {
+    const w = new World();
+    const counted = w.goal('Забеги', 10);
+    const run = w.add(counted, 'leading', 'Забег');
+    const train = w.add(run, 'task', 'Тренировка');
+    const habit = w.add(counted, 'repeat', 'Бег');
+    expect(countsToggle(w.snapshot, run)).toEqual({ checked: true });
+    expect(countsToggle(w.snapshot, habit)).toEqual({ checked: false });
+    // Inside a result a пункт cannot count: the box is off with the reason.
+    expect(countsToggle(w.snapshot, train)?.checked).toBe(false);
+    expect(countsToggle(w.snapshot, train)?.reason).toBeTruthy();
+    expect(countsToggle(w.snapshot, counted)).toBeUndefined();
+    const plain = w.goal('Найти работу', 1);
+    const offer = w.add(plain, 'leading', 'Оффер');
+    expect(countsToggle(w.snapshot, offer)).toBeUndefined();
+    expect(kindOptions(w.snapshot, offer)).toHaveLength(2);
   });
 
   it('lets a goal without results pass at any time', () => {

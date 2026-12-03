@@ -22,6 +22,7 @@
         "at": { "$ref": "common.json#/definitions/timestamp" },
         "title": { "type": "string" },
         "note": { "type": "string" },
+        "failed": { "type": "boolean" },
         "removed": { "type": "boolean" },
         "ext": { "$ref": "common.json#/definitions/ext" }
       }

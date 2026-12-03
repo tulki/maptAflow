@@ -188,6 +188,11 @@ export interface Entry {
   at: Timestamp;
   title?: string;
   note?: string;
+  /**
+   * «Не вышло» of that day (SPEC 7.2): a try that did not happen. On a
+   * `leading` node only, its reason in `note`; never counts (SPEC 9).
+   */
+  failed?: boolean;
   removed?: boolean;
   ext?: Ext;
 }
@@ -422,6 +427,12 @@ export interface Snapshot {
   marksByToward: Record<Id, Id[]>;
   /** Mark IDs per `date`. */
   marksByDate: Record<LocalDate, Id[]>;
+  /**
+   * A node's changes of type by `node.type` events, in log order (from the
+   * log, not stored in the file). A result counts only the approaches made
+   * while it was `leading` (SPEC 9); a node never changed has no entry.
+   */
+  typeChanges: Record<Id, readonly TypeChange[]>;
 
   /** Events that replay skipped or could not apply. */
   issues: ReplayIssue[];
@@ -430,6 +441,13 @@ export interface Snapshot {
 // ---------------------------------------------------------------------------
 // Rule errors and invariant violations
 // ---------------------------------------------------------------------------
+
+/** One change of a node's type, as the log has it. */
+export interface TypeChange {
+  at: Timestamp;
+  from: NodeType;
+  to: NodeType;
+}
 
 /** Why a command is not allowed. `message` is shown to the person (Russian). */
 export interface RuleError {

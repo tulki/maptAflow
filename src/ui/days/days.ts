@@ -2,9 +2,11 @@
  * Days are not stored: they are gathered from marks (model «День»). A node's
  * days are the marks on it and on everything below it — removed nodes
  * included, so a deleted пункт keeps its days in its goal under its own
- * title. A result's closing is read from the log: the mark that «Готово»
- * makes (model T4) is a `done` line, and «Не вышло» adds a `failed` line
- * with its reason. Pure; tested in Node.
+ * title. «Не вышло» of a day is an entry marked `failed`, its reason the
+ * line. A result's closing is read from the log: the mark that «Готово»
+ * makes (model T4) is a `done` line, and a result let go (an older «Не
+ * вышло» for good included) adds a `released` line with its reason. Pure;
+ * tested in Node.
  */
 import type { Entry, Id, LocalDate, MaptaEvent, Mark, Snapshot, Timestamp } from '../../core/model';
 import { visibleEntries } from '../../core/state';
@@ -14,13 +16,14 @@ import { strings } from '../strings';
 
 /**
  * `mark` — a mark the person made; `done` — the mark «Готово» made (T4);
- * `failed` — a result closed as «Не вышло» (no mark, from the log).
+ * `missed` — «Не вышло» of that day (an entry marked `failed`); `released` —
+ * a result let go (`dropped`, or an older `failed`), no mark, from the log.
  */
-export type DayLineKind = 'mark' | 'done' | 'failed';
+export type DayLineKind = 'mark' | 'done' | 'missed' | 'released';
 
 export interface DayLine {
   kind: DayLineKind;
-  /** The mark and entry of `mark` and `done` lines; `failed` lines have none. */
+  /** The mark and entry of every line but `released`. */
   mark?: Id;
   entry?: Id;
   /** The entry, or the closing event of a `failed` line: orders lines of one time. */
@@ -48,11 +51,14 @@ export function entryText(entry: Entry): string | undefined {
   return text === '' ? undefined : text;
 }
 
-/** What a line says: the person's line; «✓ Готово» and «Не вышло: причина» for closings. */
+/**
+ * What a line says: the person's line; «Не вышло: причина» for a try that did
+ * not happen, «Отпущено: причина» for a result let go. The mark an old
+ * «Готово» made (T4) is an approach like any other.
+ */
 export function lineText(line: DayLine): string | undefined {
-  if (line.kind === 'done')
-    return line.text ? `${strings.days.done} · ${line.text}` : strings.days.done;
-  if (line.kind === 'failed') return strings.days.failed(line.text);
+  if (line.kind === 'missed') return strings.days.failed(line.text);
+  if (line.kind === 'released') return strings.days.released(line.text);
   return line.text;
 }
 
@@ -100,9 +106,10 @@ export function daysOf(
     if (event.type !== 'node.status' || !inScope.has(event.target)) continue;
     if (event.data.to === 'done') doneAt.add(`${event.target}|${event.at}`);
     const node = snapshot.byId[event.target];
-    if (event.data.to === 'failed' && node?.type === 'leading') {
+    const letGo = event.data.to === 'failed' || event.data.to === 'dropped';
+    if (letGo && node?.type === 'leading') {
       const line: DayLine = {
-        kind: 'failed',
+        kind: 'released',
         id: event.id,
         node: node.id,
         title: node.title,
@@ -120,7 +127,7 @@ export function daysOf(
         const text = entryText(entry);
         const t4 = doneAt.has(`${node.id}|${entry.at}`);
         const line: DayLine = {
-          kind: t4 ? 'done' : 'mark',
+          kind: entry.failed ? 'missed' : t4 ? 'done' : 'mark',
           mark: mark.id,
           entry: entry.id,
           id: entry.id,
@@ -144,10 +151,65 @@ export function daysOf(
     }));
 }
 
+/** A пункт below the node with approaches that say nothing: its name in the day's row. */
+export interface DayName {
+  title: string;
+  /** All its approaches that day. */
+  count: number;
+}
+
+/**
+ * A day as the panel shows it: one row — «3 дек · ×N» for the node's own
+ * approaches (×N only when N > 1), then the names of the пункты below with
+ * approaches without a line, «Растяжка ×2, Длинные по субботам». Under it
+ * every own approach of the node, one line each — an empty one too, pale
+ * «без записи…», to write into — and of the пункты below only the lines that
+ * say something.
+ */
+export interface DayRow {
+  date: LocalDate;
+  /** The node's own approaches. */
+  count: number;
+  names: DayName[];
+  lines: DayLine[];
+}
+
+export function dayRows(days: readonly DayGroup[]): DayRow[] {
+  return days.map((day) => {
+    const approaches = day.lines.filter((l) => l.kind !== 'released');
+    const below = new Map<Id, { name: DayName; silent: boolean }>();
+    for (const line of approaches) {
+      if (line.own) continue;
+      const title = line.removed ? strings.panel.removed(line.title) : line.title;
+      const item = below.get(line.node) ?? { name: { title, count: 0 }, silent: false };
+      item.name.count += 1;
+      if (lineText(line) === undefined) item.silent = true;
+      below.set(line.node, item);
+    }
+    return {
+      date: day.date,
+      count: approaches.filter((l) => l.own).length,
+      names: [...below.values()].filter((b) => b.silent).map((b) => b.name),
+      // The node's own approaches each get a line, empty ones too (to write
+      // into); below it only the lines that say something.
+      lines: day.lines.filter((l) => l.own || lineText(l) !== undefined),
+    };
+  });
+}
+
+/** What follows the date in a day's row: « · ×2 · Растяжка ×2, Длинные по субботам». */
+export function dayRowText(row: DayRow): string {
+  const own = strings.panel.dayCount(row.count);
+  const names = row.names.map((n) => `${n.title}${strings.panel.times(n.count)}`).join(', ');
+  return names ? `${own} · ${names}` : own;
+}
+
 /** A node's own marks of one day: «×N» and the first line of the first note. */
 export interface DayMark {
   count: number;
   text?: string;
+  /** Every entry of the day is «Не вышло»: the glyph is sienna that day. */
+  missed?: boolean;
 }
 
 export function dayMark(snapshot: Snapshot, nodeId: Id, date: LocalDate): DayMark | undefined {
@@ -156,6 +218,7 @@ export function dayMark(snapshot: Snapshot, nodeId: Id, date: LocalDate): DayMar
   const entries = visibleEntries(mark);
   if (entries.length === 0) return undefined;
   const result: DayMark = { count: entries.length };
+  if (entries.every((e) => e.failed)) result.missed = true;
   const text = entries.map((e) => firstLine(entryText(e))).find((t) => t !== undefined);
   if (text !== undefined) result.text = text;
   return result;
@@ -171,4 +234,38 @@ export function marksOfDay(snapshot: Snapshot, date: LocalDate): Map<Id, DayMark
     if (day) out.set(mark.node, day);
   }
   return out;
+}
+
+/** The node's own visible entries of one day, in time order. */
+export function dayEntries(
+  snapshot: Snapshot,
+  nodeId: Id,
+  date: LocalDate,
+): { mark: Id; entries: Entry[] } | undefined {
+  const mark = liveMarks(snapshot, nodeId).find((m) => m.date === date);
+  if (!mark) return undefined;
+  const entries = visibleEntries(mark).sort((a, b) => cmp(a.at, b.at) || cmp(a.id, b.id));
+  return entries.length > 0 ? { mark: mark.id, entries } : undefined;
+}
+
+/**
+ * What «−1» takes back on that day: the last approach without a line; when
+ * only approaches with a line are left, the last of them, after a question
+ * («Удалить запись «…»?» with `text`). Never another day.
+ */
+export interface TakeBack {
+  mark: Id;
+  entry: Id;
+  /** Set when the entry has a line: ask first. */
+  text?: string;
+}
+
+export function takeBackOf(snapshot: Snapshot, nodeId: Id, date: LocalDate): TakeBack | undefined {
+  const day = dayEntries(snapshot, nodeId, date);
+  if (!day) return undefined;
+  const silent = day.entries.filter((e) => entryText(e) === undefined).at(-1);
+  if (silent) return { mark: day.mark, entry: silent.id };
+  const last = day.entries.at(-1)!;
+  const text = entryText(last)!;
+  return { mark: day.mark, entry: last.id, text: last.failed ? strings.days.failed(text) : text };
 }

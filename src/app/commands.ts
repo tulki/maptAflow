@@ -73,6 +73,8 @@ export function createCommands(deps: CommandDeps) {
     restore: bind(core.restore),
     planToday: bind(core.planToday),
     markDone: bind(core.markDone),
+    markMissed: bind(core.markMissed),
+    takeBack: bind(core.takeBack),
     editEntry: bind(core.editEntry),
     setToward: bind(core.setToward),
     removeMark: bind(core.removeMark),

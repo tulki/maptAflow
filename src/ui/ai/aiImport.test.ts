@@ -311,6 +311,8 @@ describe('undo', () => {
       {
         removeEntry: (m, e) => run((c) => cmd.removeEntry(c, m, e)),
         removeMark: (m) => run((c) => cmd.removeMark(c, m)),
+        restoreEntry: (m, e) => run((c) => cmd.restoreEntry(c, m, e)),
+        restoreMark: (m) => run((c) => cmd.restoreMark(c, m)),
         reopen: (n) => run((c) => cmd.reopen(c, n)),
         remove: (n) => run((c) => cmd.remove(c, n)),
         move: (n, p) => run((c) => cmd.move(c, n, p)),
@@ -333,12 +335,15 @@ describe('days marks', () => {
       `  - Длинные по субботам · 1 дн., последний 29 ноя`,
       '  - Интервалы · 2 дн., последний 1 дек',
       '- Минск 2027 · результат · 1 дн., последний 1 дек',
+      `- Ташкент 2027 #${c(t.tashkent)} · результат · засчитано 2, последний 29 ноя`,
+      '  - Виза · засчитано 1',
       '```',
     ].join('\n');
     const plan = planImport(t.w.snapshot, t.goal, answer);
     expect(plan.add.map((n) => [n.title, n.type])).toEqual([
       ['Интервалы', 'task'],
       ['Минск 2027', 'leading'],
+      ['Виза', 'task'],
     ]);
   });
 });

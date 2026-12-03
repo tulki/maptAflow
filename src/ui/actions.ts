@@ -1,7 +1,9 @@
 /** Run commands from a screen and offer "Отменить" on a plashka. */
 import type { App } from '../app';
 import type { AppCommandResult } from '../app/commands';
-import type { Id, MaptaEvent } from '../core/model';
+import { DEFAULT_WEIGHT, type Id, type LocalDate, type MaptaEvent } from '../core/model';
+import { shownDay } from './days/dayView';
+import { hasCounter } from './goal/look';
 import type { ImportPlan } from './ai/aiImport';
 import { refusalText, strings } from './strings';
 import { pushToast } from './toasts';
@@ -43,17 +45,40 @@ export function buzz(): void {
 }
 
 /**
- * The main action (simplified UI, item 5): a new mark on the node today, with
- * its own time; several a day are fine. `note` is the optional line.
+ * The main action (simplified UI, item 5): a new mark on the node (today, or
+ * `date` — the day shown in the panel), with
+ * its own time; several a day are fine. `note` is the optional line. On a
+ * result of a goal with a counter it is «Засчитать сегодня»: one more time it
+ * happened, «+1 к цели» on the plashka.
  */
-export async function markNode(app: App, id: string, note?: string): Promise<AppCommandResult> {
-  const title = app.store.snapshot().byId[id]?.title ?? '';
-  const options = note && note.trim() !== '' ? { note } : {};
-  const result = await withUndo(app, strings.toast.marked(title), [
-    () => app.commands.markDone(id, options),
-  ]);
+export async function markNode(
+  app: App,
+  id: string,
+  options: { note?: string; date?: LocalDate } = {},
+): Promise<AppCommandResult> {
+  const snapshot = app.store.snapshot();
+  const node = snapshot.byId[id];
+  const title = node?.title ?? '';
+  const { note, date } = options;
+  const args: { note?: string; date?: LocalDate } = {};
+  if (note && note.trim() !== '') args.note = note;
+  if (date !== undefined) args.date = date;
+  // On a result of a goal with a counter a mark is «it happened»: +weight.
+  const text =
+    node?.type === 'leading' && hasCounter(snapshot, id)
+      ? strings.toast.counted(node.weight ?? DEFAULT_WEIGHT)
+      : strings.toast.marked(title);
+  const result = await withUndo(app, text, [() => app.commands.markDone(id, args)]);
   if (result.ok) buzz();
   return result;
+}
+
+/**
+ * A click on a glyph in the list, Space on the map, the main button of the
+ * panel: one mark on the day shown (← date →, today by default).
+ */
+export function markOnShownDay(app: App, id: string): Promise<AppCommandResult> {
+  return markNode(app, id, { date: shownDay() });
 }
 
 /**

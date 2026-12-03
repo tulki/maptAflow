@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as cmd from '../../core/commands';
+import { progress } from '../../core/progress';
 import { World } from '../../core/test-utils';
-import { dayMark, daysOf, lineText, marksOfDay } from './days';
+import { dayMark, dayRowText, dayRows, daysOf, lineText, marksOfDay } from './days';
 
 function diary() {
   const w = new World();
@@ -60,7 +61,7 @@ describe('days', () => {
     expect(day.get(t.goal)).toEqual({ count: 1, text: 'думал о цели' });
   });
 
-  it('reads how a result closed: «✓ Готово» for its mark, «Не вышло: причина» as a line', () => {
+  it('reads how a result closed: an old «Готово» mark is an approach, «Отпущено: причина» a line', () => {
     const w = new World();
     const goal = w.goal('Теннис', 3);
     const cup = w.add(goal, 'leading', 'Кубок');
@@ -73,8 +74,8 @@ describe('days', () => {
     const lines = daysOf(w.snapshot, goal, w.events)[0]!.lines;
     expect(lines.map((l) => [l.title, l.kind, lineText(l)])).toEqual([
       ['Кубок', 'mark', undefined],
-      ['Кубок', 'done', '✓ Готово'],
-      ['Финал', 'failed', 'Не вышло: травма'],
+      ['Кубок', 'done', undefined],
+      ['Финал', 'released', 'Отпущено: травма'],
     ]);
     // Without the log the same mark is a plain one, and the failure is not known.
     expect(daysOf(w.snapshot, goal)[0]!.lines.map((l) => l.kind)).toEqual(['mark', 'mark']);
@@ -82,6 +83,73 @@ describe('days', () => {
     const done = lines[1]!;
     w.run((c) => cmd.editEntry(c, done.mark!, done.entry!, { note: 'в трёх сетах' }));
     const after = daysOf(w.snapshot, goal, w.events)[0]!.lines[1]!;
-    expect(lineText(after)).toBe('✓ Готово · в трёх сетах');
+    expect(lineText(after)).toBe('в трёх сетах');
+  });
+
+  it('shows a day as one row «×N», every own approach, and of the пункты below only lines', () => {
+    const t = diary();
+    // A пункт: its own approaches, ×N only when N > 1.
+    const serve = dayRows(daysOf(t.w.snapshot, t.serve));
+    expect(serve.map((r) => [r.date, dayRowText(r), r.lines.map((l) => l.text)])).toEqual([
+      ['2026-11-30', ' · ×2', ['вторая подача\nпошла', undefined]],
+      ['2026-11-28', '', ['старый заголовок']],
+    ]);
+    // A parent: the names of the пункты below whose approaches say nothing.
+    const rows = dayRows(daysOf(t.w.snapshot, t.goal));
+    expect(rows.map((r) => [r.date, dayRowText(r), r.lines.map((l) => l.text)])).toEqual([
+      ['2026-11-30', ' · Подача ×2', ['вторая подача\nпошла', 'думал о цели']],
+      ['2026-11-29', ' · Бег', []],
+      ['2026-11-28', '', ['старый заголовок']],
+    ]);
+    t.w.run((c) => cmd.markDone(c, t.goal, {}));
+    t.w.run((c) => cmd.markDone(c, t.run, {}));
+    t.w.run((c) => cmd.markDone(c, t.run, {}));
+    const [today] = dayRows(daysOf(t.w.snapshot, t.goal));
+    expect(dayRowText(today!)).toBe(' · ×2 · Подача ×2, Бег ×2');
+  });
+
+  it('counts letting go as a line, «Не вышло» of a day as an approach with its reason', () => {
+    const w = new World();
+    const goal = w.goal('Теннис', 3);
+    const final = w.add(goal, 'leading', 'Финал');
+    w.run((c) => cmd.markDone(c, final, {}));
+    w.run((c) => cmd.markMissed(c, final, { reason: 'дождь' }));
+    w.run((c) => cmd.close(c, final, 'dropped', 'не моё'));
+    const [row] = dayRows(daysOf(w.snapshot, final, w.events));
+    expect(row!.count).toBe(2);
+    expect(row!.lines.map((l) => [l.kind, lineText(l)])).toEqual([
+      ['mark', undefined],
+      ['missed', 'Не вышло: дождь'],
+      ['released', 'Отпущено: не моё'],
+    ]);
+  });
+
+  it('writes into an empty approach: only it changes, not the counter, not other days', () => {
+    const w = new World();
+    const goal = w.goal('Забеги', 10);
+    const run = w.add(goal, 'leading', 'Забег');
+    w.run((c) => cmd.markDone(c, run, { date: '2026-11-29' }));
+    w.run((c) => cmd.markDone(c, run, {}));
+    w.run((c) => cmd.markDone(c, run, { note: 'темп 5:30' }));
+    w.run((c) => cmd.markDone(c, run, {}));
+    const today = () => dayRows(daysOf(w.snapshot, run))[0]!;
+    // Every own approach is a line, the empty ones too.
+    expect(today().lines.map((l) => l.text)).toEqual([undefined, 'темп 5:30', undefined]);
+    const before = progress(w.snapshot, goal);
+    const empty = today().lines[2]!;
+    w.run((c) => cmd.editEntry(c, empty.mark!, empty.entry!, { note: 'финиш' }));
+    expect(today().lines.map((l) => l.text)).toEqual([undefined, 'темп 5:30', 'финиш']);
+    expect(today().count).toBe(3);
+    expect(progress(w.snapshot, goal)).toBe(before);
+    const other = dayRows(daysOf(w.snapshot, run))[1]!;
+    expect([other.date, other.count, other.lines.map((l) => l.text)]).toEqual([
+      '2026-11-29',
+      1,
+      [undefined],
+    ]);
+    // At the parent the пункт's empty approaches stay a name in the row.
+    const parent = dayRows(daysOf(w.snapshot, goal))[0]!;
+    expect(dayRowText(parent)).toBe(' · Забег ×3');
+    expect(parent.lines.map((l) => l.text)).toEqual(['темп 5:30', 'финиш']);
   });
 });

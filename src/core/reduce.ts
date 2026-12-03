@@ -19,6 +19,7 @@ import {
   type Node,
   type NodeFields,
   type Snapshot,
+  type TypeChange,
 } from './model';
 
 export function emptySnapshot(): Snapshot {
@@ -33,6 +34,7 @@ export function emptySnapshot(): Snapshot {
     marksByNode: {},
     marksByToward: {},
     marksByDate: {},
+    typeChanges: {},
     issues: [],
   };
 }
@@ -50,6 +52,7 @@ function draftOf(snapshot: Snapshot): Snapshot {
     marksByNode: { ...snapshot.marksByNode },
     marksByToward: { ...snapshot.marksByToward },
     marksByDate: { ...snapshot.marksByDate },
+    typeChanges: { ...snapshot.typeChanges },
     issues: [...snapshot.issues],
   };
 }
@@ -229,7 +232,9 @@ function applyNodeEvent(draft: Snapshot, event: KnownEvent, index: boolean): voi
       break;
     }
     case 'node.type': {
-      const { from: _from, to, ...fields } = event.data;
+      const { from, to, ...fields } = event.data;
+      const change = { at: event.at, from, to };
+      draft.typeChanges[node.id] = [...(draft.typeChanges[node.id] ?? []), change];
       let changed = { ...node, type: to } as NodeFields;
       for (const [field, value] of Object.entries(fields)) {
         changed = setField(changed, field, value);
@@ -365,6 +370,8 @@ export function snapshotFrom(parts: {
   attachments?: readonly Attachment[];
   days?: readonly DayNote[];
   texts?: Readonly<Record<string, string>>;
+  /** The log, for what only it knows (when a node became `leading`). */
+  events?: readonly MaptaEvent[];
 }): Snapshot {
   const draft = emptySnapshot();
   for (const node of parts.nodes ?? []) draft.byId[node.id] = node;
@@ -374,7 +381,19 @@ export function snapshotFrom(parts: {
   for (const day of parts.days ?? []) draft.days[day.date] = day;
   draft.texts = { ...parts.texts };
   rebuildIndexes(draft);
+  draft.typeChanges = typeChangesOf(parts.events ?? []);
   return draft;
+}
+
+/** Every node's changes of type, from `node.type` events in log order. */
+export function typeChangesOf(events: readonly MaptaEvent[]): Record<Id, TypeChange[]> {
+  const changes: Record<Id, TypeChange[]> = {};
+  for (const event of sortEvents(events)) {
+    if (event.type !== 'node.type') continue;
+    const { from, to } = event.data;
+    (changes[event.target] ??= []).push({ at: event.at, from, to });
+  }
+  return changes;
 }
 
 /** Copy of the snapshot with more text bodies (documents, day notes). */

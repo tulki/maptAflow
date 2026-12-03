@@ -174,7 +174,7 @@ An array of node objects: a **snapshot** of the current state. It can always be 
 | `note` | A folder, a group, a thought, a place where the person stopped. |
 | `task` | A step, done once. |
 | `repeat` | Something done on many days. Each time is a mark. Always a leaf. |
-| `leading` | A result that moves the goal. When `done`, adds `weight` to the goal's progress. |
+| `leading` | A result that moves the goal. Each time it happens (an entry in its marks) adds `weight` to the goal's progress; `done` means at least once (9). |
 | `link` | A second place for a node that lives in another tree. |
 
 ### 6.3 Statuses
@@ -258,7 +258,9 @@ The mark ID is a UUIDv5 with namespace `4f4caace-30a8-454b-8335-508af486346e` an
 | `entries` | MUST | Array, possibly empty. |
 | `removed` | MAY | Soft removal. |
 
-Entry fields: `id` (MUST), `at` (MUST), `title` (MAY), `note` (MAY), `removed` (MAY), `ext` (MAY).
+Entry fields: `id` (MUST), `at` (MUST), `title` (MAY), `note` (MAY), `failed` (MAY), `removed` (MAY), `ext` (MAY).
+
+`failed` (boolean, MAY; absent = `false`) marks a **try that did not happen that day** ("Не вышло"): the person went for it and it did not work out. It is used on `leading` nodes; its reason is in `note`, which SHOULD be non-empty. The node keeps its status. A `failed` entry is still a visible entry (7.3: the day was worked), but it is never an approach of progress (9). Writers SHOULD write the field only when `true`. Files without it read exactly as before; a reader that does not know it keeps it (4.4) and would count such an entry as an ordinary approach.
 
 ### 7.3 Planned and done
 
@@ -315,14 +317,19 @@ An optional Markdown note for a whole day, named by the local date. This matches
 
 ## 9. Progress
 
-The progress of a goal is the sum of `weight` of every node in its tree that:
+A mark on a `leading` node means **it happened**: every entry is one time it happened. Progress is the sum, over every node in the goal's tree that:
 
 - is `leading`, or is a `link` whose target is `leading`;
-- has **own** status `done` (for a link: its target's own status);
 - is not removed, and its target is not removed;
-- has no `leading` ancestor in the tree where it is counted.
+- has no `leading` ancestor in the tree where it is counted,
 
-Progress is **computed, never stored**. A node closed only with an ancestor (6.4, rule 3) does not count.
+of **max(approaches, own status `done` ? 1 : 0) × `weight`**, where *approaches* is the number of visible entries without `failed: true` (7.2) in the node's visible marks (for a link: its target's), not counting the one entry that closing it as `done` adds (T4, below) — that entry has the closing time, `closed_at`; if several entries share that time, only one is left out.
+
+Only what happened **while the node was `leading`** counts. An entry is an approach only if the node was `leading` at the entry's `at`, and own status `done` gives "at least once" only if it was `leading` at `closed_at`. The type at a moment is read from the node's `node.type` events in the log (ordered as in 10.4): the last such event with `at` at or before the moment gives it (`to`); before the first one, its `from`; a node with no such event has its current type all along. Nothing is added to the file. So marks made while the node was another type stay effort for good, and turning a result into another type and back again gives back the count it had: result → пункт → result counts the approaches made in both periods as a result, and none from the period in between.
+
+So a result marked three times counts 3 × `weight`; closing it as `done` adds nothing more; a result closed as `done` without other entries counts once (older files give the same numbers as before); `failed` and `dropped` keep what was counted; reopening keeps it too. Marks on any other type never count. (The app no longer offers closing a `leading` node as `done`: it counts by marks. Files may still hold such nodes; they count as above.)
+
+Progress is **computed, never stored**. A node closed only with an ancestor (6.4, rule 3) still counts its approaches, but not the "at least once" of `done`.
 
 ---
 
@@ -462,7 +469,7 @@ These rules describe maptAflow. They are not required by the format.
 **Closing**
 - Closing changes only the node's own status; descendants become "closed with ancestor" (6.4).
 - After closing, a notice "Closed along: N · View" lists open descendants (repeats first) with "Move up" (to the parent of the closed node). Not offered for direct children of a goal.
-- Open `leading` nodes inside do not block closing; the person is warned they will not count.
+- Open `leading` nodes inside do not block closing; what they counted stays.
 - Nothing closes upwards on its own. There is no automatic completion.
 - When every `task` and `leading` inside a node is done, the node is gently highlighted: "Everything inside is done — close?".
 - Adding or moving a node into a closed node reopens it, with a notice.
@@ -472,8 +479,8 @@ These rules describe maptAflow. They are not required by the format.
 - A closed goal stays closed if its progress later changes; the change is visible in its history.
 
 **Counting**
-- No partial credit. To count parts, turn the leading node into a `note` and make the parts `leading`.
-- Making an already done node `leading` asks "Count it?".
+- No partial credit. To count parts, turn the leading node into a `note` and make the parts `leading`. A mark on a `leading` node counts; a mark on anything else is effort and never counts.
+- Making a node `leading` asks nothing: only what happens from then on counts; its earlier marks (and an earlier `done`) stay effort.
 - Every change of progress is shown in the goal's history as "before → after, because…".
 
 **To-do and marks**

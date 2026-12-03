@@ -144,7 +144,6 @@ describe('rules on odd data', () => {
     expect(rules.canMark(s, 'nope', '2026-11-30')).toMatchObject({ error: { code: 'notFound' } });
     expect(rules.canPlan(s, 'b1', 'bad')).toMatchObject({ error: { code: 'badDate' } });
     expect(rules.canRename(s, 'b1', 'x')).toEqual({ ok: true });
-    expect(rules.needsCountConfirmation(s, 'nope', 'leading')).toBe(false);
     expect(rules.checkToward(s, undefined)).toEqual({ ok: true });
     expect(rules.canCreateGoal({ title: 'x', target: 2, criterion: 'c' })).toEqual({ ok: true });
   });

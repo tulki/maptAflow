@@ -2,13 +2,16 @@
  * What a node looks like and what it is in the interface (docs/design/v3,
  * simplified UI): two kinds below a goal — «пункт» (circle) and «результат»
  * (diamond). Steps, habits, folders and links of older files are shown as
- * пункты. A пункт has no status on screen; a result is open, done or
- * failed. One source for the map and the list. Pure; tested in Node.
+ * пункты. The glyph says whether the node was marked on the day shown; a
+ * result can also be failed. One source for the map and the list. Pure; tested in Node.
  */
-import type { Id, Node, Snapshot } from '../../core/model';
+import type { Id, LocalDate, Node, Snapshot } from '../../core/model';
+import { countedEntries, occurrences } from '../../core/progress';
+import { localDateOf } from '../../core/time';
 import { goalOf } from '../../core/tree';
 import { strings } from '../strings';
 import type { DayMark } from '../days/days';
+import { shortDate } from '../format';
 
 /** goal — the root; result — `leading`; item — everything else. */
 export type Kind = 'goal' | 'result' | 'item';
@@ -32,10 +35,11 @@ export function hasCounter(snapshot: Snapshot, nodeId: Id): boolean {
 export type GlyphShape = 'circle' | 'diamond';
 
 /**
- * Open — outline; day — marked on the day shown (indigo outline with a dot);
- * done — a result made, filled with a check; failed — sienna with a dash.
+ * One rule for every node: the glyph answers «was it on the day shown?».
+ * Marked — a mark that day, filled in indigo; failed — only «Не вышло» that
+ * day, sienna with a dash; open — an outline.
  */
-export type GlyphState = 'open' | 'day' | 'done' | 'failed';
+export type GlyphState = 'open' | 'marked' | 'failed';
 
 /** Results and the goal are set in Literata; пункты in Golos. */
 export type Face = 'count' | 'text';
@@ -46,16 +50,33 @@ export interface Glyph {
 }
 
 /**
- * A пункт is always neutral; a result shows done or failed (an old «передумал»
- * is shown as open). `day` wins only over the open state.
+ * Пункт — circle, result — diamond; filled when the node has a mark on the
+ * day shown (`day`), sienna when every entry of that day is «Не вышло». No
+ * status fills it for good: not an old «Готово», not an old «Не вышло».
  */
-export function glyphOf(node: Node, day = false): Glyph {
-  if (kindOf(node) !== 'result' || node.type === 'link') {
-    return { shape: 'circle', state: day ? 'day' : 'open' };
-  }
-  if (node.status === 'done') return { shape: 'diamond', state: 'done' };
-  if (node.status === 'failed') return { shape: 'diamond', state: 'failed' };
-  return { shape: 'diamond', state: day ? 'day' : 'open' };
+export function glyphOf(node: Node, day?: DayMark): Glyph {
+  const shape: GlyphShape =
+    kindOf(node) === 'result' && node.type !== 'link' ? 'diamond' : 'circle';
+  if (!day) return { shape, state: 'open' };
+  return { shape, state: day.missed ? 'failed' : 'marked' };
+}
+
+/** How many times a result happened (SPEC 9) and the date of the last one. */
+export interface Counted {
+  count: number;
+  last?: LocalDate;
+}
+
+export function countedOf(snapshot: Snapshot, id: Id): Counted {
+  const node = snapshot.byId[id];
+  if (node?.type !== 'leading') return { count: 0 };
+  const dates = countedEntries(snapshot, node).map((c) => c.date);
+  // An old «Готово» without marks happened the day it was closed.
+  if (node.status === 'done' && node.closed_at) dates.push(localDateOf(node.closed_at));
+  const out: Counted = { count: occurrences(snapshot, node) };
+  const last = dates.sort().at(-1);
+  if (out.count > 0 && last) out.last = last;
+  return out;
 }
 
 export function faceOf(node: Node): Face {
@@ -69,26 +90,38 @@ export interface MetaLine {
 }
 
 /**
- * The short line under (map) or beside (list) a node's title: the day's marks
- * in day view («×2 · first line of the note»); else a failed result's reason,
- * or its share of the counter («+3 к цели») when the goal counts.
+ * The short line under (map) or beside (list) a node's title. The glyph says
+ * «was it on the day shown?»; this line says how many: «×N» when the day has
+ * more than one approach, then for a result of a goal with a counter its
+ * total — «засчитано 5», «засчитано 3 дек» if once, «· по +3» when the
+ * weight is not 1 — in indigo; in a goal without a counter only the date
+ * of the last time, «засчитано 3 дек». A result let go: «отпущено · причина» in sienna.
  */
 export function metaOf(snapshot: Snapshot, id: Id, day?: DayMark): MetaLine | undefined {
   const node = snapshot.byId[id];
   if (!node) return undefined;
-  if (day) return { text: strings.look.day(day.count, day.text), tone: 'accent' };
-  if (node.type !== 'leading') return undefined;
-  if (node.status === 'failed') {
-    return { text: strings.look.failed(node.reason ?? ''), tone: 'signal' };
+  const parts: string[] = [];
+  if (day && day.count > 1) parts.push(strings.look.times(day.count));
+  let tone: MetaLine['tone'] = 'accent';
+  if (node.type === 'leading' && (node.status === 'failed' || node.status === 'dropped')) {
+    // Let go for good (an older «Не вышло» too): «отпущено · причина».
+    parts.push(strings.look.released(node.reason ?? ''));
+    tone = 'signal';
+  } else if (node.type === 'leading') {
+    const { count, last } = countedOf(snapshot, id);
+    const date = last && shortDate(last);
+    // Without a counter no numbers: only the date of the last time.
+    const total = hasCounter(snapshot, id)
+      ? strings.look.counted(count, date, node.weight ?? 1)
+      : date && strings.look.countedOn(date);
+    if (total) parts.push(total);
   }
-  if (hasCounter(snapshot, id))
-    return { text: strings.look.counts(node.weight ?? 1), tone: 'plain' };
-  return undefined;
+  return parts.length > 0 ? { text: parts.join(' · '), tone } : undefined;
 }
 
 /** For screen readers: what a glyph that is only a picture says. */
 export function glyphWords(glyph: Glyph): string | undefined {
-  if (glyph.state === 'done') return strings.look.status.done;
+  if (glyph.state === 'marked') return strings.look.status.marked;
   if (glyph.state === 'failed') return strings.look.status.failed;
   return undefined;
 }

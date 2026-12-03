@@ -215,18 +215,6 @@ export function canSetType(snapshot: Snapshot, id: Id, type: NodeType): RuleResu
   return OK;
 }
 
-/** The node is done and would become `leading`: the UI asks "Count it?" first (K3). */
-export function needsCountConfirmation(snapshot: Snapshot, id: Id, type: NodeType): boolean {
-  const node = snapshot.byId[id];
-  return (
-    type === 'leading' &&
-    !!node &&
-    node.type !== 'leading' &&
-    node.type !== 'link' &&
-    node.status === 'done'
-  );
-}
-
 function ofType(snapshot: Snapshot, id: Id, type: NodeType, field: string): Node | RuleResult {
   const node = snapshot.byId[id];
   if (!node) return notFound();
@@ -339,6 +327,21 @@ export function canMark(snapshot: Snapshot, nodeId: Id, date: LocalDate): RuleRe
   const node = liveNode(snapshot, nodeId);
   if (isResult(node)) return node;
   return isLocalDate(date) ? OK : fail('badDate', 'Неверная дата.');
+}
+
+/** «Не вышло» of a day: only on a result, with a reason. */
+export function canMarkMissed(
+  snapshot: Snapshot,
+  nodeId: Id,
+  date: LocalDate,
+  reason: string,
+): RuleResult {
+  const result = canMark(snapshot, nodeId, date);
+  if (!result.ok) return result;
+  if (snapshot.byId[nodeId]?.type !== 'leading') {
+    return fail('statusNotAllowed', '«Не вышло» бывает только у результата.');
+  }
+  return isBlank(reason) ? fail('reasonRequired', 'Напишите почему — хватит одного слова.') : OK;
 }
 
 /** Like `canMark`, and no mark for that node and date yet (T2). */

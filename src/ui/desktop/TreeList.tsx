@@ -1,10 +1,10 @@
 import { createMemo, createSignal, For, Match, onMount, Show, Switch } from 'solid-js';
 import type { Id, MaptaEvent } from '../../core/model';
-import { markNode } from '../actions';
+import { markOnShownDay } from '../actions';
 import { Glyph } from '../components/Icons';
 import { useApp } from '../context';
 import { dayMark } from '../days/days';
-import { shownDay } from '../days/dayView';
+import { dayWord, shownDay } from '../days/dayView';
 import { added, indent, outdent, type AddState } from '../goal/inlineAdd';
 import { faceOf, glyphOf, glyphWords, kindOf, metaOf } from '../goal/look';
 import { canHoldSteps, flattenTree } from '../goal/tree';
@@ -162,12 +162,11 @@ function NodeRow(props: { id: Id; depth: number; selected: boolean; onSelect: ()
   const app = useApp();
   const node = () => app.store.snapshot().byId[props.id];
   const day = () => {
-    const date = shownDay();
-    return date ? dayMark(app.store.snapshot(), props.id, date) : undefined;
+    return dayMark(app.store.snapshot(), props.id, shownDay());
   };
   const glyph = () => {
     const n = node();
-    return n ? glyphOf(n, day() !== undefined) : undefined;
+    return n ? glyphOf(n, day()) : undefined;
   };
   const meta = () => metaOf(app.store.snapshot(), props.id, day());
 
@@ -187,8 +186,12 @@ function NodeRow(props: { id: Id; depth: number; selected: boolean; onSelect: ()
           <button
             type="button"
             class="tree-icon tree-icon--button"
-            aria-label={strings.list.mark(n().title)}
-            onClick={() => void markNode(app, props.id)}
+            aria-label={
+              n().type === 'leading'
+                ? strings.list.count(n().title, dayWord())
+                : strings.list.mark(n().title, dayWord())
+            }
+            onClick={() => void markOnShownDay(app, props.id)}
           >
             <Glyph shape={glyph()!.shape} state={glyph()!.state} />
             <Show when={glyphWords(glyph()!)}>

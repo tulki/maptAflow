@@ -385,16 +385,7 @@ body {
   color: var(--ink);
 }
 
-.glyph__check {
-  stroke: var(--paper);
-  stroke-width: var(--glyph-line);
-}
-
-.glyph__dot {
-  fill: var(--accent);
-}
-
-.glyph--done .glyph__shape {
+.glyph--marked .glyph__shape {
   fill: var(--accent);
   stroke: var(--accent);
 }
@@ -1357,6 +1348,17 @@ body {
   gap: var(--gap-row);
 }
 
+.item-panel__quiet {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+}
+
+.counts-box {
+  font-size: var(--fs-body);
+  color: var(--ink);
+}
+
 .pill--panel {
   min-height: var(--row-s);
   font-size: var(--fs-body);
@@ -1775,7 +1777,7 @@ body {
   color: var(--accent);
 }
 
-/* The date of day view: ← date →. */
+/* The day shown: ← date →, and «Сегодня» when it is another day. */
 .day-bar {
   display: inline-flex;
   align-items: center;
@@ -1784,7 +1786,7 @@ body {
 }
 
 .day-bar__arrow,
-.day-bar__date {
+.day-bar__today {
   min-height: var(--touch);
   padding: 0 var(--space-3);
   border: var(--border-width) solid var(--line-2);
@@ -1801,14 +1803,26 @@ body {
   padding: 0;
 }
 
-.day-bar__date[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-wash);
+.day-bar__arrow:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+.day-bar__date {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  padding: 0 var(--space-2);
+  font-size: var(--fs-small);
+  color: var(--ink);
+}
+
+.day-bar__today {
   color: var(--accent);
 }
 
 .day-bar__arrow:hover,
-.day-bar__date:hover {
+.day-bar__today:hover {
   border-color: var(--accent-border);
 }
 
@@ -1856,14 +1870,6 @@ body {
   stroke: var(--accent);
 }
 
-.glyph--day .glyph__shape {
-  stroke: var(--accent);
-}
-
-.glyph--day .glyph__dot {
-  fill: var(--accent);
-}
-
 /* Panel: kind and ✕ on top; «Отметить» with its line; the days. */
 .item-panel__top {
   display: flex;
@@ -1892,6 +1898,29 @@ body {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+
+.mark-box__day {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.mark-box__times {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-item);
+  color: var(--accent);
+}
+
+.mark-box__minus {
+  min-width: var(--touch);
+  font-family: var(--font-mono);
+}
+
+.mark-box__missed {
+  align-self: flex-start;
 }
 
 .mark-box__note {
@@ -1955,19 +1984,9 @@ body {
   cursor: text;
 }
 
-.days__line--done .days__text {
-  color: var(--accent);
-}
-
-.days__line--failed .days__text {
+.days__line--missed .days__text,
+.days__line--released .days__text {
   color: var(--signal-ink);
-}
-
-.days__time {
-  font-family: var(--font-mono);
-  font-size: var(--fs-cap);
-  color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
 }
 
 .days__item {
@@ -1977,6 +1996,10 @@ body {
 .days__text {
   flex-basis: 100%;
   overflow-wrap: anywhere;
+}
+
+.days__text--empty {
+  color: var(--ink-3);
 }
 
 /* «Для ИИ». */
@@ -2063,4 +2086,18 @@ body {
     flex-wrap: wrap;
     padding: var(--space-3) var(--space-4);
   }
+}
+
+/* «Удалённое» in «Данные и копии». */
+.removed-list__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--touch);
+}
+
+.removed-list__item > span {
+  display: flex;
+  flex-direction: column;
 }
