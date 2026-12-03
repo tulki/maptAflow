@@ -21,6 +21,7 @@ import type { DayMark } from '../days/days';
 import type { GoalBadge } from '../goal/badge';
 import { faceOf, glyphOf, metaOf, type Glyph } from '../goal/look';
 import { curve, isInside, type MapItem, type MapLayout } from './layout';
+import { labelResolution } from './pixels';
 import type { MapTheme, Metrics, Palette } from './theme';
 
 extensions.add(CullerPlugin);
@@ -42,7 +43,6 @@ export interface Overlay {
   drag?: { key: string; dx: number; dy: number };
 }
 
-const RES = Math.min(4, (globalThis.devicePixelRatio || 1) * 2);
 /** Largest cached map picture: sides within the GPU limit, area within 8 Mpx (32 MB). */
 const CACHE_MAX_SIDE = 8192;
 const CACHE_MAX_AREA = 8_000_000;
@@ -61,6 +61,8 @@ export class MapScene {
   private recacheTimer = 0;
   private contentState = '';
   private camScale = 1;
+  /** Texture pixels per map pixel of every word (see `labelResolution`). */
+  private labelRes = labelResolution(1, globalThis.devicePixelRatio || 1);
   private readonly edges = new Graphics();
   /** The wash of the selected branch, under the words (outside the cached picture). */
   private readonly under = new Graphics();
@@ -174,6 +176,7 @@ export class MapScene {
     const fits = Math.max(w, h) <= maxSide && w * h <= CACHE_MAX_AREA;
     this.content.cacheAsTexture(false);
     this.cachedScale = 0;
+    this.sharpenLabels(dpr);
     // The cached picture must hold everything; culling is only for live drawing.
     this.setCulling(!fits);
     if (fits) {
@@ -181,6 +184,25 @@ export class MapScene {
       this.cachedScale = this.camScale;
     }
     this.requestRender();
+  }
+
+  /**
+   * Rasterise the words again at the zoom that has settled, one texture pixel
+   * per screen pixel (Pixi has no mipmaps for them). Hidden words keep theirs.
+   */
+  private sharpenLabels(dpr: number): void {
+    if (!this.labels.visible) return;
+    const res = labelResolution(this.camScale, dpr);
+    if (Math.abs(Math.log(res / this.labelRes)) < 0.01) return;
+    this.labelRes = res;
+    const walk = (c: Container) => {
+      for (const child of c.children) {
+        if (child instanceof Text) child.resolution = res;
+        else walk(child);
+      }
+    };
+    walk(this.labels);
+    walk(this.dragLayer);
   }
 
   /**
@@ -362,7 +384,10 @@ export class MapScene {
         fontWeight: String(weight) as '500',
         fill: color,
       }),
-      resolution: RES,
+      resolution: this.labelRes,
+      // At one texture pixel per screen pixel a word must also sit on whole pixels
+      // (of the cached picture, or of the screen when drawn live), or it is smeared.
+      roundPixels: true,
     });
   }
 
