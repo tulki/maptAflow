@@ -531,6 +531,10 @@ body {
   padding-top: var(--space-2);
 }
 
+.sheet__footer--stack {
+  flex-direction: column;
+}
+
 .sheet__footer .pill {
   flex: 1;
   padding: 0 var(--space-3);
