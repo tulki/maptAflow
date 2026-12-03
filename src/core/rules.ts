@@ -17,7 +17,7 @@ import {
   type TypeSpecificField,
   type Violation,
 } from './model';
-import { hasLeading, progress } from './progress';
+import { hasLeading, occurrences, progress } from './progress';
 import { isHidden } from './state';
 import { isLocalDate } from './time';
 import { parseRepeat } from './todo';
@@ -215,7 +215,10 @@ export function canSetType(snapshot: Snapshot, id: Id, type: NodeType): RuleResu
   return OK;
 }
 
-/** The node is done and would become `leading`: the UI asks "Count it?" first (K3). */
+/**
+ * The node happened (done, or marked) and would become `leading`, so the
+ * counter would move: the UI asks "Count it?" first (K3).
+ */
 export function needsCountConfirmation(snapshot: Snapshot, id: Id, type: NodeType): boolean {
   const node = snapshot.byId[id];
   return (
@@ -223,7 +226,7 @@ export function needsCountConfirmation(snapshot: Snapshot, id: Id, type: NodeTyp
     !!node &&
     node.type !== 'leading' &&
     node.type !== 'link' &&
-    node.status === 'done'
+    occurrences(snapshot, node) > 0
   );
 }
 

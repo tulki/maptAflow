@@ -480,7 +480,7 @@ describe('C — closing', () => {
     const l = w.add(g, 'leading', 'Книга');
     w.run((c) => cmd.close(c, l, 'done'));
     w.run((c) => cmd.close(c, g, 'done'));
-    w.run((c) => cmd.reopen(c, l));
+    w.run((c) => cmd.remove(c, l));
     expect(w.node(g).status).toBe('done');
     expect(progress(w.snapshot, g)).toBe(0);
     expect(progressHistory(w.events, g).map((p) => [p.before, p.after])).toEqual([

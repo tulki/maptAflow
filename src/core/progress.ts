@@ -1,15 +1,17 @@
 /** Goal progress (SPEC 9, model D8). Computed, never stored. */
 import {
   DEFAULT_WEIGHT,
+  type Entry,
   type Hlc,
   type Id,
   type MaptaEvent,
+  type Mark,
   type Node,
   type Snapshot,
   type Timestamp,
 } from './model';
 import { replayEach } from './reduce';
-import { isHidden } from './state';
+import { isHidden, visibleEntries } from './state';
 import { children } from './tree';
 
 /** The `leading` node a node counts as: itself, or a link's target. */
@@ -47,21 +49,64 @@ function topLeading(snapshot: Snapshot, goalId: Id): Array<{ node: Node; leading
   return result;
 }
 
+/** A counted entry with the date of its mark. */
+export interface CountedEntry {
+  entry: Entry;
+  date: Mark['date'];
+}
+
 /**
- * Nodes that count: `leading` (or `link` to a `leading`), own status `done`,
- * not removed (nor its target), no `leading` ancestor in this tree.
+ * The times a node happened, as a result counts them (SPEC 9): every visible
+ * entry of its marks — but not the one «Готово» wrote itself (T4: it has the
+ * time of the closing) — and, when there are none and the node is `done`,
+ * that one entry (or nothing to show, for a file without it): «done» means at
+ * least once. Works for any node, so «Засчитать?» can tell what a пункт would add.
+ */
+export function countedEntries(snapshot: Snapshot, node: Node): CountedEntry[] {
+  if (node.type === 'goal' || node.type === 'link') return [];
+  const closedAt = node.status === 'done' ? node.closed_at : undefined;
+  const all: CountedEntry[] = [];
+  for (const id of snapshot.marksByNode[node.id] ?? []) {
+    const mark = snapshot.marks[id];
+    if (!mark || mark.removed) continue;
+    for (const entry of visibleEntries(mark)) all.push({ entry, date: mark.date });
+  }
+  // Exactly one entry is «Готово»'s own: the last one with the closing time
+  // (times are to the second, so an approach may share it).
+  const own = closedAt === undefined ? -1 : all.findLastIndex(({ entry }) => entry.at === closedAt);
+  const approaches = all.filter((_, i) => i !== own);
+  if (approaches.length > 0 || node.status !== 'done') return approaches;
+  return all.slice(0, 1);
+}
+
+/** How many times a node happened: its approaches, at least 1 when it is `done`. */
+export function occurrences(snapshot: Snapshot, node: Node): number {
+  const counted = countedEntries(snapshot, node).length;
+  return node.type !== 'goal' && node.type !== 'link' && node.status === 'done'
+    ? Math.max(counted, 1)
+    : counted;
+}
+
+/**
+ * Nodes that count: `leading` (or `link` to a `leading`) that happened at
+ * least once (an entry in its marks, or own status `done`), not removed (nor
+ * its target), no `leading` ancestor in this tree.
  */
 export function countedNodes(snapshot: Snapshot, goalId: Id): Node[] {
   return topLeading(snapshot, goalId)
-    .filter(({ leading }) => leading.type === 'leading' && leading.status === 'done')
+    .filter(({ leading }) => occurrences(snapshot, leading) > 0)
     .map(({ node }) => node);
 }
 
-/** Sum of `weight` of counted nodes in the goal's tree. */
+/**
+ * The goal's progress (SPEC 9): for every result that counts,
+ * max(approaches in its marks, done ? 1 : 0) × weight.
+ */
 export function progress(snapshot: Snapshot, goalId: Id): number {
-  return topLeading(snapshot, goalId)
-    .filter(({ leading }) => leading.type === 'leading' && leading.status === 'done')
-    .reduce((sum, { leading }) => sum + weightOf(leading), 0);
+  return topLeading(snapshot, goalId).reduce(
+    (sum, { leading }) => sum + occurrences(snapshot, leading) * weightOf(leading),
+    0,
+  );
 }
 
 /** The tree contains at least one visible `leading` node (model C8). */
@@ -85,7 +130,7 @@ export function progressHistory(events: readonly MaptaEvent[], goalId: Id): Prog
   const changes: ProgressChange[] = [];
   let current = 0;
   replayEach(events, (snapshot, event) => {
-    if (!event.type.startsWith('node.')) return;
+    if (!event.type.startsWith('node.') && !event.type.startsWith('mark.')) return;
     const next = progress(snapshot, goalId);
     if (next === current) return;
     changes.push({
@@ -94,7 +139,8 @@ export function progressHistory(events: readonly MaptaEvent[], goalId: Id): Prog
       hlc: event.hlc,
       before: current,
       after: next,
-      cause: event.target,
+      // A mark's change: the node it is on.
+      cause: snapshot.marks[event.target]?.node ?? event.target,
     });
     current = next;
   });
