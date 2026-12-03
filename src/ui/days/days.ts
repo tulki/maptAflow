@@ -176,7 +176,8 @@ export interface DayRow {
 
 export function dayRows(days: readonly DayGroup[]): DayRow[] {
   return days.map((day) => {
-    const approaches = day.lines.filter((l) => l.kind !== 'released');
+    // «×N» counts only tries that happened: «Не вышло» is a line of its own, +0.
+    const approaches = day.lines.filter((l) => l.kind === 'mark' || l.kind === 'done');
     const below = new Map<Id, { name: DayName; silent: boolean }>();
     for (const line of approaches) {
       if (line.own) continue;
@@ -204,7 +205,10 @@ export function dayRowText(row: DayRow): string {
   return names ? `${own} · ${names}` : own;
 }
 
-/** A node's own marks of one day: «×N» and the first line of the first note. */
+/**
+ * A node's own marks of one day: «×N» and the first line of the first note.
+ * `count` is the tries that happened; a «Не вышло» entry is not one of them.
+ */
 export interface DayMark {
   count: number;
   text?: string;
@@ -217,7 +221,7 @@ export function dayMark(snapshot: Snapshot, nodeId: Id, date: LocalDate): DayMar
   if (!mark) return undefined;
   const entries = visibleEntries(mark);
   if (entries.length === 0) return undefined;
-  const result: DayMark = { count: entries.length };
+  const result: DayMark = { count: entries.filter((e) => !e.failed).length };
   if (entries.every((e) => e.failed)) result.missed = true;
   const text = entries.map((e) => firstLine(entryText(e))).find((t) => t !== undefined);
   if (text !== undefined) result.text = text;

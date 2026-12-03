@@ -108,7 +108,7 @@ describe('days', () => {
     expect(dayRowText(today!)).toBe(' · ×2 · Подача ×2, Бег ×2');
   });
 
-  it('counts letting go as a line, «Не вышло» of a day as an approach with its reason', () => {
+  it('counts letting go as a line, «Не вышло» of a day as a line with its reason, not a try', () => {
     const w = new World();
     const goal = w.goal('Теннис', 3);
     const final = w.add(goal, 'leading', 'Финал');
@@ -116,7 +116,9 @@ describe('days', () => {
     w.run((c) => cmd.markMissed(c, final, { reason: 'дождь' }));
     w.run((c) => cmd.close(c, final, 'dropped', 'не моё'));
     const [row] = dayRows(daysOf(w.snapshot, final, w.events));
-    expect(row!.count).toBe(2);
+    // Only the try that happened counts: «3 дек», no «×2».
+    expect(row!.count).toBe(1);
+    expect(dayRowText(row!)).toBe('');
     expect(row!.lines.map((l) => [l.kind, lineText(l)])).toEqual([
       ['mark', undefined],
       ['missed', 'Не вышло: дождь'],
@@ -151,5 +153,29 @@ describe('days', () => {
     const parent = dayRows(daysOf(w.snapshot, goal))[0]!;
     expect(dayRowText(parent)).toBe(' · Забег ×3');
     expect(parent.lines.map((l) => l.text)).toEqual(['темп 5:30', 'финиш']);
+  });
+
+  it('×N counts only tries that happened: «Не вышло» never adds to it', () => {
+    const w = new World();
+    const goal = w.goal('Забеги', 5);
+    const run = w.add(goal, 'leading', 'Забег');
+    const park = w.add(goal, 'leading', 'Старт');
+    // A day with only «Не вышло»: no number, sienna.
+    w.run((c) => cmd.markMissed(c, run, { reason: 'дождь' }));
+    expect(dayMark(w.snapshot, run, w.today)).toEqual({ count: 0, missed: true, text: 'дождь' });
+    // A try and a «Не вышло» the same day: one try, the glyph indigo.
+    w.run((c) => cmd.markDone(c, park, {}));
+    w.run((c) => cmd.markMissed(c, park, { reason: 'судорога' }));
+    expect(dayMark(w.snapshot, park, w.today)).toEqual({ count: 1, text: 'судорога' });
+    w.run((c) => cmd.markDone(c, park, {}));
+    expect(dayMark(w.snapshot, park, w.today)?.count).toBe(2);
+    // Days of the goal: the silent tries are names with their real count;
+    // «Не вышло» stays a line of its own and adds no name.
+    const [row] = dayRows(daysOf(w.snapshot, goal));
+    expect(dayRowText(row!)).toBe(' · Старт ×2');
+    expect(row!.lines.map((l) => lineText(l))).toEqual(['Не вышло: дождь', 'Не вышло: судорога']);
+    const [own] = dayRows(daysOf(w.snapshot, park));
+    expect(own!.count).toBe(2);
+    expect(dayRowText(own!)).toBe(' · ×2');
   });
 });

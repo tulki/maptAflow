@@ -6,7 +6,7 @@ import { useApp } from '../context';
 import { dayMark } from '../days/days';
 import { dayWord, shownDay } from '../days/dayView';
 import { added, indent, outdent, type AddState } from '../goal/inlineAdd';
-import { faceOf, glyphOf, glyphWords, kindOf, metaOf } from '../goal/look';
+import { faceOf, glyphOf, glyphWords, kindOf, metaOf, missedWords } from '../goal/look';
 import { canHoldSteps, flattenTree } from '../goal/tree';
 import { refusalText, strings } from '../strings';
 import { pushToast } from '../toasts';
@@ -151,7 +151,8 @@ function AddInput(props: {
         onKeyDown={(e) => props.onKeyDown(e)}
         onBlur={() => props.onBlur()}
       />
-      <span id="tree-input-hint" class="visually-hidden">
+      {/* Seen while the input has focus; read by screen readers always. */}
+      <span id="tree-input-hint" class="tree-row__hint">
         {strings.list.inputHint}
       </span>
     </li>
@@ -169,6 +170,8 @@ function NodeRow(props: { id: Id; depth: number; selected: boolean; onSelect: ()
     return n ? glyphOf(n, day()) : undefined;
   };
   const meta = () => metaOf(app.store.snapshot(), props.id, day());
+  // A day with only «Не вышло»: the words in sienna, no number, no indigo title.
+  const missed = () => missedWords(day());
 
   return (
     <Show when={node()}>
@@ -177,7 +180,7 @@ function NodeRow(props: { id: Id; depth: number; selected: boolean; onSelect: ()
           class="tree-row"
           classList={{
             'tree-row--selected': props.selected,
-            'tree-row--day': day() !== undefined,
+            'tree-row--day': day() !== undefined && !day()!.missed,
             [`tree-row--${kindOf(n())}`]: true,
             [`tree-row--face-${faceOf(n())}`]: true,
           }}
@@ -205,18 +208,25 @@ function NodeRow(props: { id: Id; depth: number; selected: boolean; onSelect: ()
             onClick={() => props.onSelect()}
           >
             <span class="tree-row__title">{n().title}</span>
-            <Show when={meta()}>
-              {(m) => (
-                <span
-                  class="tree-row__meta"
-                  classList={{
-                    'tree-row__meta--signal': m().tone === 'signal',
-                    'tree-row__meta--accent': m().tone === 'accent',
-                  }}
-                >
-                  {m().text}
-                </span>
-              )}
+            <Show when={missed() || meta()}>
+              <span class="tree-row__metas">
+                <Show when={missed()}>
+                  {(words) => <span class="tree-row__meta tree-row__meta--signal">{words()}</span>}
+                </Show>
+                <Show when={meta()}>
+                  {(m) => (
+                    <span
+                      class="tree-row__meta"
+                      classList={{
+                        'tree-row__meta--signal': m().tone === 'signal',
+                        'tree-row__meta--accent': m().tone === 'accent',
+                      }}
+                    >
+                      {m().text}
+                    </span>
+                  )}
+                </Show>
+              </span>
             </Show>
           </button>
         </li>

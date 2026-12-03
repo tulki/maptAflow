@@ -179,6 +179,8 @@ export const strings = {
     of: (target: number) => `из ${target}`,
     reopen: 'Открыть снова',
     select: (title: string) => `Цель «${title}»: открыть панель`,
+    /** The «⋯» beside the goal's title: the goal's actions, in its panel. */
+    actions: (title: string) => `Действия цели «${title}»`,
     notFound: 'Такой цели нет — возможно, она удалена.',
   },
 
@@ -396,6 +398,8 @@ export const strings = {
     released: (reason: string) => (reason ? `отпущено · ${reason}` : 'отпущено'),
     /** The approaches of the day shown, when more than one. */
     times: (count: number) => `×${count}`,
+    /** A day with only «Не вышло»: words in sienna instead of a number. */
+    missedDay: 'не вышло',
     /**
      * Under a result of a goal with a counter: how many times it happened —
      * «засчитано 5», «засчитано 3 дек» if once — and «по +3» when it gives more.
