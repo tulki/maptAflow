@@ -16,4 +16,20 @@ export interface StoragePort {
   getBlob(id: string): Promise<Blob | undefined>;
   /** Manifest of this workspace; `create` makes it on first use. */
   manifest(create: () => Manifest): Promise<Manifest>;
+  /**
+   * Erase everything this storage holds, in one transaction (TZ §7.9). Not a
+   * model command: it makes no events. The next `load` starts empty.
+   */
+  wipe(): Promise<void>;
+}
+
+/**
+ * `append` refused because the storage was wiped after this instance loaded
+ * it (another tab erased everything). The caller should reload, not retry.
+ */
+export class StorageWipedError extends Error {
+  constructor() {
+    super('The storage was erased after it was loaded.');
+    this.name = 'StorageWipedError';
+  }
 }

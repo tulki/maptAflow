@@ -6,6 +6,12 @@
  * The adapter remembers the snapshot it last loaded or wrote. `append` writes
  * only objects whose reference changed since then: reduce keeps untouched
  * objects as the same references, so this is exactly what the events changed.
+ *
+ * `wipe` clears every table in one transaction instead of deleting the
+ * database: `Dexie.delete()` waits for every other open tab to close it.
+ * Because a tab holding an old snapshot would write only its difference into
+ * the empty tables, `append` checks that the device ID it loaded is still in
+ * `meta`; after a wipe it is not, and `append` throws `StorageWipedError`.
  */
 import Dexie, { type Table } from 'dexie';
 import { observe, initialClock } from '../core/hlc';
@@ -23,7 +29,7 @@ import type {
   Snapshot,
 } from '../core/model';
 import { emptySnapshot, snapshotFrom, sortEvents } from '../core/reduce';
-import type { LoadedState, StoragePort } from './port';
+import { StorageWipedError, type LoadedState, type StoragePort } from './port';
 
 interface MetaRow {
   key: string;
@@ -85,6 +91,8 @@ export interface IndexedDbOptions {
 export class IndexedDbStorage implements StoragePort {
   private readonly db: MaptaDb;
   private last: Snapshot = emptySnapshot();
+  /** The device ID read by the last `load`; gone from `meta` once the storage is wiped. */
+  private device: Id | undefined;
 
   constructor(options: IndexedDbOptions = {}) {
     this.db = new MaptaDb(options.name ?? 'mapta', options.dexie);
@@ -122,6 +130,7 @@ export class IndexedDbStorage implements StoragePort {
         for (const event of sorted) clock = observe(clock, event.hlc);
         const snapshot = snapshotFrom({ nodes, marks, docs, attachments, days, texts, events });
         this.last = snapshot;
+        this.device = device;
         return { snapshot, events: sorted, clock };
       },
     );
@@ -135,6 +144,10 @@ export class IndexedDbStorage implements StoragePort {
       'rw',
       [db.events, db.nodes, db.marks, db.docs, db.attachments, db.meta],
       async () => {
+        if (this.device !== undefined) {
+          const row = await db.meta.get(DEVICE_KEY);
+          if (row?.value !== this.device) throw new StorageWipedError();
+        }
         await db.events.bulkPut(events);
         await db.nodes.bulkPut(changed(prev.byId, snapshot.byId));
         await db.marks.bulkPut(changed(prev.marks, snapshot.marks));
@@ -173,6 +186,14 @@ export class IndexedDbStorage implements StoragePort {
     const manifest = create();
     await this.db.meta.put({ key: MANIFEST_KEY, value: manifest });
     return manifest;
+  }
+
+  async wipe(): Promise<void> {
+    const db = this.db;
+    const tables = [db.events, db.nodes, db.marks, db.docs, db.attachments, db.blobs, db.meta];
+    await db.transaction('rw', tables, () => Promise.all(tables.map((t) => t.clear())));
+    this.last = emptySnapshot();
+    this.device = undefined;
   }
 
   close(): void {

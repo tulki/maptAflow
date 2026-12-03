@@ -109,6 +109,7 @@ describe('app commands', () => {
       putBlob: (id, blob) => real.putBlob(id, blob),
       getBlob: (id) => real.getBlob(id),
       manifest: (create) => real.manifest(create),
+      wipe: () => real.wipe(),
     };
     const { app } = await start({ storage: flaky });
     await goalWithStep(app);
@@ -211,6 +212,28 @@ describe('copies', () => {
     );
     phone.dispose();
     laptop.dispose();
+  });
+
+  it('merge an old copy whole into a wiped database', async () => {
+    const name = `app-${++n}`;
+    const storage = storageFor(name);
+    const { app: before } = await start({ storage });
+    const { g } = await goalWithStep(before);
+    const blob = await before.copies.saveCopy();
+    const old = { events: before.store.events(), byId: before.store.snapshot().byId };
+    before.dispose();
+    await storage.wipe();
+
+    const { app: after } = await start({ name });
+    expect(after.store.events()).toEqual([]);
+    const summary = await after.copies.loadCopy(new Uint8Array(await blob.arrayBuffer()));
+    expect(summary.added).toBe(old.events.length);
+    expect(after.store.events()).toEqual(old.events);
+    expect(after.store.snapshot().byId).toEqual(old.byId);
+    const reloaded = await storageFor(name).load();
+    expect(reloaded.events).toEqual(old.events);
+    expect(reloaded.snapshot.byId[g]?.title).toBe('Книги');
+    after.dispose();
   });
 
   it('keep the manifest of the workspace across copies', async () => {
