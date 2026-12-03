@@ -13,7 +13,9 @@ let n = 0;
 const storageFor = (name: string) =>
   new IndexedDbStorage({ name, dexie: { indexedDB, IDBKeyRange } });
 
-async function start(options: { name?: string; channel?: string; storage?: StoragePort } = {}) {
+async function start(
+  options: { name?: string; channel?: string; storage?: StoragePort; onReset?: () => void } = {},
+) {
   const name = options.name ?? `app-${++n}`;
   let clock = NOON_2026_11_30;
   const app = createRoot(() =>
@@ -23,6 +25,7 @@ async function start(options: { name?: string; channel?: string; storage?: Stora
       offsetMinutes: () => 300,
       channelName: options.channel ?? `test-${name}`,
       persist: false,
+      onReset: options.onReset ?? (() => {}),
     }),
   );
   await app.ready;
@@ -140,6 +143,76 @@ describe('tab sync (Y5)', () => {
     expect(one.store.events()).toHaveLength(4);
     one.dispose();
     two.dispose();
+  });
+});
+
+describe('wipe (TZ §7.9)', () => {
+  it('erases the storage, starts over here and in the other tabs', async () => {
+    const name = `app-${++n}`;
+    const channel = `wipe-${name}`;
+    const resetOne = vi.fn();
+    const resetTwo = vi.fn();
+    const { app: one } = await start({ name, channel, onReset: resetOne });
+    const { app: two } = await start({ name, channel, onReset: resetTwo });
+    await goalWithStep(one);
+    await one.wipe();
+    expect(resetOne).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(resetTwo).toHaveBeenCalledTimes(1));
+    const after = await storageFor(name).load();
+    expect(after.events).toEqual([]);
+    expect(after.snapshot.byId).toEqual({});
+
+    // Nothing is written between the wipe and the reload, in either tab.
+    ok(await one.commands.createGoal({ title: 'Поздно', target: 1, criterion: 'c' }));
+    ok(await two.commands.createGoal({ title: 'Тоже поздно', target: 1, criterion: 'c' }));
+    expect((await storageFor(name).load()).events).toEqual([]);
+    one.dispose();
+    two.dispose();
+  });
+
+  it('drops the writes still waiting when the wipe starts', async () => {
+    const name = `app-${++n}`;
+    const { app } = await start({ name });
+    const goal = app.commands.createGoal({ title: 'В очереди', target: 1, criterion: 'c' });
+    const wiping = app.wipe();
+    await goal;
+    await wiping;
+    expect((await storageFor(name).load()).events).toEqual([]);
+    app.dispose();
+  });
+
+  it('a tab that missed the reset message starts over on its next write', async () => {
+    const name = `app-${++n}`;
+    const reset = vi.fn();
+    // Different channels: the message does not arrive.
+    const { app: stale } = await start({ name, channel: `a-${name}`, onReset: reset });
+    const { app: wiper } = await start({ name, channel: `b-${name}` });
+    await wiper.wipe();
+    ok(await stale.commands.createGoal({ title: 'Обломок', target: 1, criterion: 'c' }));
+    expect(reset).toHaveBeenCalledTimes(1);
+    expect(stale.notices.list()).toEqual([]);
+    expect((await storageFor(name).load()).events).toEqual([]);
+    stale.dispose();
+    wiper.dispose();
+  });
+
+  it('a failed wipe keeps the data and does not block later writes', async () => {
+    const real = storageFor(`app-${++n}`);
+    const storage: StoragePort = {
+      load: () => real.load(),
+      append: (events, snapshot) => real.append(events, snapshot),
+      putBlob: (id, blob) => real.putBlob(id, blob),
+      getBlob: (id) => real.getBlob(id),
+      manifest: (create) => real.manifest(create),
+      wipe: () => Promise.reject(new Error('blocked')),
+    };
+    const reset = vi.fn();
+    const { app } = await start({ storage, onReset: reset });
+    await expect(app.wipe()).rejects.toThrow('blocked');
+    expect(reset).not.toHaveBeenCalled();
+    ok(await app.commands.createGoal({ title: 'Дальше', target: 1, criterion: 'c' }));
+    expect((await real.load()).events).toHaveLength(1);
+    app.dispose();
   });
 });
 
