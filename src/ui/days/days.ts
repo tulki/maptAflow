@@ -253,9 +253,11 @@ export function dayEntries(
 }
 
 /**
- * What «−1» takes back on that day: the last approach without a line; when
- * only approaches with a line are left, the last of them, after a question
- * («Удалить запись «…»?» with `text`). Never another day.
+ * What «−1» takes back on that day: a try that happened before a «Не вышло»
+ * (it is the «×N» that «−1» stands beside). The last try without a line;
+ * then the last try with a line, after a question («Удалить запись «…»?»
+ * with `text`); only when no try is left, the last «Не вышло», after the
+ * same question. Never another day.
  */
 export interface TakeBack {
   mark: Id;
@@ -267,9 +269,10 @@ export interface TakeBack {
 export function takeBackOf(snapshot: Snapshot, nodeId: Id, date: LocalDate): TakeBack | undefined {
   const day = dayEntries(snapshot, nodeId, date);
   if (!day) return undefined;
-  const silent = day.entries.filter((e) => entryText(e) === undefined).at(-1);
+  const tries = day.entries.filter((e) => !e.failed);
+  const silent = tries.filter((e) => entryText(e) === undefined).at(-1);
   if (silent) return { mark: day.mark, entry: silent.id };
-  const last = day.entries.at(-1)!;
+  const last = (tries.length > 0 ? tries : day.entries).at(-1)!;
   const text = entryText(last)!;
   return { mark: day.mark, entry: last.id, text: last.failed ? strings.days.failed(text) : text };
 }
