@@ -174,7 +174,7 @@ An array of node objects: a **snapshot** of the current state. It can always be 
 | `note` | A folder, a group, a thought, a place where the person stopped. |
 | `task` | A step, done once. |
 | `repeat` | Something done on many days. Each time is a mark. Always a leaf. |
-| `leading` | A result that moves the goal. When `done`, adds `weight` to the goal's progress. |
+| `leading` | A result that moves the goal. Each time it happens (an entry in its marks) adds `weight` to the goal's progress; `done` means at least once (9). |
 | `link` | A second place for a node that lives in another tree. |
 
 ### 6.3 Statuses
@@ -315,14 +315,17 @@ An optional Markdown note for a whole day, named by the local date. This matches
 
 ## 9. Progress
 
-The progress of a goal is the sum of `weight` of every node in its tree that:
+A mark on a `leading` node means **it happened**: every entry is one time it happened. Progress is the sum, over every node in the goal's tree that:
 
 - is `leading`, or is a `link` whose target is `leading`;
-- has **own** status `done` (for a link: its target's own status);
 - is not removed, and its target is not removed;
-- has no `leading` ancestor in the tree where it is counted.
+- has no `leading` ancestor in the tree where it is counted,
 
-Progress is **computed, never stored**. A node closed only with an ancestor (6.4, rule 3) does not count.
+of **max(approaches, own status `done` ? 1 : 0) × `weight`**, where *approaches* is the number of visible entries in the node's visible marks (for a link: its target's), not counting the one entry that closing it as `done` adds (T4, below) — that entry has the closing time, `closed_at`; if several entries share that time, only one is left out.
+
+So a result marked three times counts 3 × `weight`; closing it as `done` adds nothing more; a result closed as `done` without other entries counts once (older files give the same numbers as before); `failed` and `dropped` keep what was counted; reopening keeps it too. Marks on any other type never count.
+
+Progress is **computed, never stored**. A node closed only with an ancestor (6.4, rule 3) still counts its approaches, but not the "at least once" of `done`.
 
 ---
 
@@ -462,7 +465,7 @@ These rules describe maptAflow. They are not required by the format.
 **Closing**
 - Closing changes only the node's own status; descendants become "closed with ancestor" (6.4).
 - After closing, a notice "Closed along: N · View" lists open descendants (repeats first) with "Move up" (to the parent of the closed node). Not offered for direct children of a goal.
-- Open `leading` nodes inside do not block closing; the person is warned they will not count.
+- Open `leading` nodes inside do not block closing; what they counted stays.
 - Nothing closes upwards on its own. There is no automatic completion.
 - When every `task` and `leading` inside a node is done, the node is gently highlighted: "Everything inside is done — close?".
 - Adding or moving a node into a closed node reopens it, with a notice.
@@ -472,8 +475,8 @@ These rules describe maptAflow. They are not required by the format.
 - A closed goal stays closed if its progress later changes; the change is visible in its history.
 
 **Counting**
-- No partial credit. To count parts, turn the leading node into a `note` and make the parts `leading`.
-- Making an already done node `leading` asks "Count it?".
+- No partial credit. To count parts, turn the leading node into a `note` and make the parts `leading`. A mark on a `leading` node counts; a mark on anything else is effort and never counts.
+- Making a node that is done or has entries `leading` asks "Count it?": every time it happened will count.
 - Every change of progress is shown in the goal's history as "before → after, because…".
 
 **To-do and marks**
