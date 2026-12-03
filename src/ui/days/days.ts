@@ -48,10 +48,11 @@ export function entryText(entry: Entry): string | undefined {
   return text === '' ? undefined : text;
 }
 
-/** What a line says: the person's line; «✓ Готово» and «Не вышло: причина» for closings. */
+/**
+ * What a line says: the person's line; «Не вышло: причина» for a failure.
+ * The mark an old «Готово» made (T4) is an approach like any other.
+ */
 export function lineText(line: DayLine): string | undefined {
-  if (line.kind === 'done')
-    return line.text ? `${strings.days.done} · ${line.text}` : strings.days.done;
   if (line.kind === 'failed') return strings.days.failed(line.text);
   return line.text;
 }
@@ -142,6 +143,25 @@ export function daysOf(
       // By time, then by ID (UUIDv7: the order they were made).
       lines: lines.sort((a, b) => cmp(a.at, b.at) || cmp(a.id, b.id)),
     }));
+}
+
+/**
+ * A day as the panel shows it: one row «3 дек · ×N» (N — the approaches of
+ * the day, the node's and below it), then only the lines that say
+ * something. An approach without a line is not drawn on its own.
+ */
+export interface DayRow {
+  date: LocalDate;
+  count: number;
+  lines: DayLine[];
+}
+
+export function dayRows(days: readonly DayGroup[]): DayRow[] {
+  return days.map((day) => ({
+    date: day.date,
+    count: day.lines.filter((l) => l.kind !== 'failed').length,
+    lines: day.lines.filter((l) => lineText(l) !== undefined),
+  }));
 }
 
 /** A node's own marks of one day: «×N» and the first line of the first note. */

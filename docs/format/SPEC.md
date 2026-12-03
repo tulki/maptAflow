@@ -325,7 +325,7 @@ of **max(approaches, own status `done` ? 1 : 0) × `weight`**, where *approaches
 
 Only what happened **after the node became `leading`** counts: if the log has a `node.type` event that made it `leading`, only entries with `at` at or after the last such event are approaches, and own status `done` gives "at least once" only if `closed_at` is at or after it too. A node created as `leading` counts everything. The moment is read from the log; nothing is added to the file. Marks made while the node was another type stay effort.
 
-So a result marked three times counts 3 × `weight`; closing it as `done` adds nothing more; a result closed as `done` without other entries counts once (older files give the same numbers as before); `failed` and `dropped` keep what was counted; reopening keeps it too. Marks on any other type never count.
+So a result marked three times counts 3 × `weight`; closing it as `done` adds nothing more; a result closed as `done` without other entries counts once (older files give the same numbers as before); `failed` and `dropped` keep what was counted; reopening keeps it too. Marks on any other type never count. (The app no longer offers closing a `leading` node as `done`: it counts by marks. Files may still hold such nodes; they count as above.)
 
 Progress is **computed, never stored**. A node closed only with an ancestor (6.4, rule 3) still counts its approaches, but not the "at least once" of `done`.
 

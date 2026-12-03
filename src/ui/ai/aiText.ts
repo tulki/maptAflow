@@ -63,7 +63,7 @@ function dateText(date: LocalDate, today?: LocalDate): string {
   return today && today.slice(0, 4) !== date.slice(0, 4) ? `${short} ${year}` : short;
 }
 
-/** «готово 22 сен», «не вышло 14 окт: травма». */
+/** «не вышло 14 окт: травма», «засчитано 22 сен» (an old «Готово»). */
 function ended(
   word: string,
   node: { closed_at?: Timestamp; reason?: string },
@@ -107,10 +107,9 @@ function tallies(snapshot: Snapshot, goalId: Id): Map<Id, Tally> {
   for (const node of countedNodes(snapshot, goalId)) {
     if (node.type !== 'leading') continue;
     const counted = countedEntries(snapshot, node);
-    const last = counted
-      .map((c) => c.date)
-      .sort()
-      .at(-1);
+    // An old «Готово» without marks happened the day it was closed.
+    const closed = node.status === 'done' && node.closed_at ? [localDateOf(node.closed_at)] : [];
+    const last = [...counted.map((c) => c.date), ...closed].sort().at(-1);
     const tally: Tally = {
       count: occurrences(snapshot, node),
       weight: node.weight ?? 1,
@@ -135,7 +134,9 @@ function nodeLine(
     const weight = node.weight ?? 1;
     if (counts) parts.push(weight === 1 ? t.result : t.resultWeight(weight));
     const word = t.nodeStatus[node.status];
-    if (node.status !== 'active' && word) parts.push(ended(word, node, today));
+    // With a counter an old «Готово» is said by «засчитано N» below.
+    const said = counts && node.status === 'done';
+    if (node.status !== 'active' && word && !said) parts.push(ended(word, node, today));
   }
   if (counts && node.type === 'leading') {
     // A result says how many times it happened, not how many days.

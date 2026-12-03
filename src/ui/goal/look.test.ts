@@ -42,7 +42,7 @@ describe('node look', () => {
     t.w.run((c) => cmd.close(c, t.book, 'done'));
     const done = glyphOf(t.w.snapshot.byId[t.book]!, true);
     expect(done).toEqual({ shape: 'diamond', state: 'done' });
-    expect(glyphWords(done)).toBe('готово');
+    expect(glyphWords(done)).toBe('засчитан');
     expect(glyphWords({ shape: 'circle', state: 'open' })).toBeUndefined();
   });
 

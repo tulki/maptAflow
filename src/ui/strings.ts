@@ -191,9 +191,8 @@ export const strings = {
     hide: (date: string) => `${date}: выключить вид дня`,
   },
 
-  /** Lines of the days that tell how a result closed. */
+  /** The line of the days that tells a result did not happen. */
   days: {
-    done: '✓ Готово',
     failed: (reason?: string) => (reason ? `Не вышло: ${reason}` : 'Не вышло'),
   },
 
@@ -218,6 +217,10 @@ export const strings = {
     rename: (title: string) => `Название: ${title}. Изменить`,
     kind: 'Что это',
     kinds: { item: ITEM.One, result: RESULT.One },
+    /** In a goal with a counter: the one checkbox in place of the kind. */
+    countsToggle: 'Засчитывается в цель',
+    /** What is rarely needed: the weight. */
+    more: '⋯ ещё',
     counts: 'Каждый раз даёт цели',
     lessWeight: 'Меньше',
     moreWeight: 'Больше',
@@ -230,13 +233,14 @@ export const strings = {
     days: 'Дни',
     noDays: 'Отметок пока нет.',
     dayLabel: (date: string) => `${date}: показать этот день`,
+    /** «· ×N» after the date: only when the day has more than one approach. */
+    dayCount: (n: number) => (n > 1 ? ` · ×${n}` : ''),
     lineEdit: ', изменить строку',
     removed: (title: string) => `${title} (удалён)`,
     aboutGoal: 'Критерий и счётчик',
     notes: 'Заметки',
     notesEmpty: 'нет',
     docs: 'Документы',
-    resultDone: 'Готово',
     resultFailed: 'Не вышло',
     goalDone: 'Пройдено',
     goalLetGo: 'Отпустить',
@@ -244,8 +248,7 @@ export const strings = {
     closed: 'Закрыт',
     notReached: (points: number, target: number) =>
       `Пока ${points} из ${target}. «Пройдено» станет доступно, когда засчитается ${target}: каждый раз, когда результат случается, — +1. Можно изменить счётчик.`,
-    notReachedNoCounter:
-      '«Пройдено» станет доступно, когда результат случится: отметьте его или закройте «Готово».',
+    notReachedNoCounter: '«Пройдено» станет доступно, когда результат случится: отметьте его.',
     remove: 'Удалить',
     criterion: 'Как поймёшь, что дошёл',
     target: 'Счётчик до',
@@ -337,7 +340,7 @@ export const strings = {
     failed: (reason: string) => `не вышло · ${reason}`,
     day: (count: number, text?: string) => (text ? `×${count} · ${text}` : `×${count}`),
     /** For screen readers, next to a glyph that is only a picture. */
-    status: { done: 'готово', failed: 'не вышло' },
+    status: { done: 'засчитан', failed: 'не вышло' },
   },
 
   /**
@@ -388,10 +391,10 @@ export const strings = {
       '• «Дерево» — пути к цели. Одна строка — один узел, вложенность — 2 пробела.',
       '  Формат строки: - Название #код · пометки',
       '  #код — постоянный номер узла.',
-      `  Пометки: ${counts ? '«результат» — засчитывается в счётчик, «+N» — вес; ' : ''}«готово 22 сен» / «не вышло 14 окт: причина» — узел закрыт. Без пометок — обычный пункт.`,
+      `  Пометки: ${counts ? '«результат» — засчитывается в счётчик, «+N» — вес; ' : ''}«не вышло 14 окт: причина» — не случилось. Без пометок — обычный пункт.`,
       ...(counts
         ? [
-            '  Результат — то, что засчитывается в цель, когда случается: победа, забег, поход в зал. Отметка на результате значит «это случилось» — каждый подход +1. Разовое событие (конкретный турнир) отмечают один раз и закрывают. Подготовку отмечают на обычных пунктах. Не делай пунктов вида «набрать 10 побед» — каждая победа станет отметкой на результате.',
+            '  Результат — то, что засчитывается в цель, когда случается: победа, забег, поход в зал. Отметка на результате значит «это случилось» — каждый подход +1. Разовое событие (конкретный турнир) отмечают один раз. Подготовку отмечают на обычных пунктах. Не делай пунктов вида «набрать 10 побед» — каждая победа станет отметкой на результате.',
           ]
         : []),
       '• «· 14 дн., последний 1 дек» — сколько дней человек занимался узлом.',
@@ -445,8 +448,14 @@ export const strings = {
     result: 'результат',
     /** A result whose weight is not 1: «результат +3». */
     resultWeight: (weight: number) => `результат +${weight}`,
-    /** How a result ended: the word, then the date and the reason, if any. */
-    nodeStatus: { done: 'готово', failed: 'не вышло', dropped: 'закрыт' } as Record<string, string>,
+    /**
+     * How a result ended: the word, then the date and the reason, if any. A
+     * result has no «Готово» any more: one an older file closed so is «засчитано».
+     */
+    nodeStatus: { done: 'засчитано', failed: 'не вышло', dropped: 'закрыт' } as Record<
+      string,
+      string
+    >,
     removed: (title: string) => `${title} (удалён)`,
     /** The preview of an import. */
     willAdd: (n: number) => `Добавится ${n}:`,

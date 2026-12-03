@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as cmd from '../../core/commands';
 import { World } from '../../core/test-utils';
-import { dayMark, daysOf, lineText, marksOfDay } from './days';
+import { strings } from '../strings';
+import { dayMark, dayRows, daysOf, lineText, marksOfDay } from './days';
 
 function diary() {
   const w = new World();
@@ -60,7 +61,7 @@ describe('days', () => {
     expect(day.get(t.goal)).toEqual({ count: 1, text: 'думал о цели' });
   });
 
-  it('reads how a result closed: «✓ Готово» for its mark, «Не вышло: причина» as a line', () => {
+  it('reads how a result closed: an old «Готово» mark is an approach, «Не вышло: причина» a line', () => {
     const w = new World();
     const goal = w.goal('Теннис', 3);
     const cup = w.add(goal, 'leading', 'Кубок');
@@ -73,7 +74,7 @@ describe('days', () => {
     const lines = daysOf(w.snapshot, goal, w.events)[0]!.lines;
     expect(lines.map((l) => [l.title, l.kind, lineText(l)])).toEqual([
       ['Кубок', 'mark', undefined],
-      ['Кубок', 'done', '✓ Готово'],
+      ['Кубок', 'done', undefined],
       ['Финал', 'failed', 'Не вышло: травма'],
     ]);
     // Without the log the same mark is a plain one, and the failure is not known.
@@ -82,6 +83,28 @@ describe('days', () => {
     const done = lines[1]!;
     w.run((c) => cmd.editEntry(c, done.mark!, done.entry!, { note: 'в трёх сетах' }));
     const after = daysOf(w.snapshot, goal, w.events)[0]!.lines[1]!;
-    expect(lineText(after)).toBe('✓ Готово · в трёх сетах');
+    expect(lineText(after)).toBe('в трёх сетах');
+  });
+
+  it('shows a day as one row «×N» with only the lines that say something', () => {
+    const t = diary();
+    const rows = dayRows(daysOf(t.w.snapshot, t.goal));
+    expect(rows.map((r) => [r.date, r.count, r.lines.map((l) => l.text)])).toEqual([
+      ['2026-11-30', 3, ['вторая подача\nпошла', 'думал о цели']],
+      ['2026-11-29', 1, []],
+      ['2026-11-28', 1, ['старый заголовок']],
+    ]);
+    expect([1, 2].map((n) => strings.panel.dayCount(n))).toEqual(['', ' · ×2']);
+  });
+
+  it('counts a failure as a line, not an approach', () => {
+    const w = new World();
+    const goal = w.goal('Теннис', 3);
+    const final = w.add(goal, 'leading', 'Финал');
+    w.run((c) => cmd.markDone(c, final, {}));
+    w.run((c) => cmd.close(c, final, 'failed', 'травма'));
+    const [row] = dayRows(daysOf(w.snapshot, goal, w.events));
+    expect(row!.count).toBe(1);
+    expect(row!.lines.map(lineText)).toEqual(['Не вышло: травма']);
   });
 });
