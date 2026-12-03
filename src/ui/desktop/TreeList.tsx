@@ -151,7 +151,8 @@ function AddInput(props: {
         onKeyDown={(e) => props.onKeyDown(e)}
         onBlur={() => props.onBlur()}
       />
-      <span id="tree-input-hint" class="visually-hidden">
+      {/* Seen while the input has focus; read by screen readers always. */}
+      <span id="tree-input-hint" class="tree-row__hint">
         {strings.list.inputHint}
       </span>
     </li>

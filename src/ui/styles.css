@@ -1143,6 +1143,23 @@ body {
   color: var(--accent);
 }
 
+.tree-row--input {
+  flex-wrap: wrap;
+}
+
+/* The keys of the add input: only while it has focus, else no room taken. */
+.tree-row__hint {
+  display: none;
+  flex-basis: 100%;
+  padding: 0 0 var(--space-1) calc(var(--tree-icon) + var(--space-3));
+  font-size: var(--fs-caption);
+  color: var(--ink-3);
+}
+
+.tree-row__input:focus + .tree-row__hint {
+  display: block;
+}
+
 .tree-row__input {
   flex: 1;
   min-height: var(--touch);
