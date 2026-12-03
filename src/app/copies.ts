@@ -12,6 +12,7 @@ import { readMapta, writeMapta } from '../format/mapta';
 import type { StoragePort } from '../storage/port';
 import type { MergeSummary, Notices } from './notices';
 import type { Store } from './store';
+import type { CopyOutcome } from './wipe';
 import pkg from '../../package.json';
 
 export const MAPTA_MEDIA_TYPE = 'application/vnd.mapta+zip';
@@ -142,10 +143,64 @@ export async function shareOrDownload(blob: Blob, fileName: string): Promise<voi
       // Cancelled or refused: fall back to a download.
     }
   }
+  download(blob, fileName);
+}
+
+/** Start a plain download of the file. */
+function download(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+/** `showSaveFilePicker` of the File System Access API (not in every browser, nor in lib.dom). */
+type SaveFilePicker = (options: {
+  suggestedName: string;
+  types: { description: string; accept: Record<string, string[]> }[];
+}) => Promise<{
+  createWritable: () => Promise<{
+    write: (data: Blob) => Promise<void>;
+    close: () => Promise<void>;
+  }>;
+}>;
+
+/** The person closed the dialog (a `DOMException` named `AbortError`). */
+const isAbort = (error: unknown) => (error as { name?: unknown } | null)?.name === 'AbortError';
+
+/**
+ * Offer the copy before «Стереть всё» and say what became of it: a file the
+ * person picked where the browser has a save dialog, else the share sheet,
+ * else a plain download. A cancelled dialog or share sheet is `cancelled`,
+ * never a silent fall back to a download. Other refusals try the next way.
+ */
+export async function deliverCopy(blob: Blob, fileName: string): Promise<CopyOutcome> {
+  const picker = (globalThis as { showSaveFilePicker?: SaveFilePicker }).showSaveFilePicker;
+  if (picker) {
+    try {
+      const handle = await picker({
+        suggestedName: fileName,
+        types: [{ description: 'maptA', accept: { [MAPTA_MEDIA_TYPE]: ['.mapta'] } }],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      return 'saved';
+    } catch (error) {
+      if (isAbort(error)) return 'cancelled';
+    }
+  }
+  const file = new File([blob], fileName, { type: blob.type });
+  if (typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: fileName });
+      return 'shared';
+    } catch (error) {
+      if (isAbort(error)) return 'cancelled';
+    }
+  }
+  download(blob, fileName);
+  return 'downloaded';
 }
