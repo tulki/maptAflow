@@ -1,27 +1,38 @@
 import { createSignal, For, Show } from 'solid-js';
 import type { Id, Node } from '../../core/model';
 import { Button } from '../components/Button';
-import { Field, SelectField } from '../components/Field';
+import { Field } from '../components/Field';
 import { useApp } from '../context';
 import { strings } from '../strings';
+import { longNotesOf } from './logic';
 
-/** Markdown documents of an item (TZ §7.5), opened from "Документы" in the panel. */
-export function Docs(props: { node: Node }) {
+/**
+ * «Заметки» of a node (TZ §7.4): the short note (`notes`) and under it the
+ * long notes — documents (SPEC 8.1) shown without their kind. A new long
+ * note is a document of kind `reference`; an older one keeps its kind.
+ */
+export function Notes(props: { node: Node }) {
   const app = useApp();
-  const docs = () =>
-    Object.values(app.store.snapshot().docs).filter((d) => d.node === props.node.id);
+  const long = () => longNotesOf(app.store.snapshot().docs, props.node.id);
   const [editing, setEditing] = createSignal<Id | 'new'>();
   return (
-    <section class="stack panel-sub" aria-label={strings.node.docs}>
-      <Show when={docs().length > 0} fallback={<p class="hint">{strings.node.noDocs}</p>}>
-        <ul class="plain-list">
-          <For each={docs()}>
+    <section class="stack panel-sub" aria-label={strings.notes.title}>
+      <textarea
+        class="text-input text-input--plain"
+        rows={3}
+        aria-label={strings.notes.short}
+        placeholder={strings.notes.shortPlaceholder}
+        value={props.node.notes ?? ''}
+        onChange={(e) => void app.commands.editNotes(props.node.id, e.currentTarget.value)}
+      />
+      <Show when={long().length > 0}>
+        <ul class="plain-list" aria-label={strings.notes.long}>
+          <For each={long()}>
             {(doc) => (
               <li>
                 <button type="button" class="link-button" onClick={() => setEditing(doc.id)}>
-                  {doc.title ?? strings.node.untitled}
-                </button>{' '}
-                <span class="hint">· {strings.node.docKinds[doc.kind] ?? doc.kind}</span>
+                  {doc.title || strings.notes.untitled}
+                </button>
               </li>
             )}
           </For>
@@ -29,32 +40,36 @@ export function Docs(props: { node: Node }) {
       </Show>
       <Show
         when={editing()}
-        fallback={<Button onClick={() => setEditing('new')}>{strings.node.newDoc}</Button>}
+        fallback={<Button onClick={() => setEditing('new')}>{strings.notes.add}</Button>}
       >
         {(id) => (
-          <DocEditor nodeId={props.node.id} docId={id()} onDone={() => setEditing(undefined)} />
+          <LongNoteEditor
+            nodeId={props.node.id}
+            docId={id()}
+            onDone={() => setEditing(undefined)}
+          />
         )}
       </Show>
     </section>
   );
 }
 
-function DocEditor(props: { nodeId: Id; docId: Id | 'new'; onDone: () => void }) {
+function LongNoteEditor(props: { nodeId: Id; docId: Id | 'new'; onDone: () => void }) {
   const app = useApp();
   const existing = () =>
     props.docId === 'new' ? undefined : app.store.snapshot().docs[props.docId];
   const [title, setTitle] = createSignal(existing()?.title ?? '');
-  const [kind, setKind] = createSignal<string>(existing()?.kind ?? 'reference');
   const [body, setBody] = createSignal(
     existing() ? (app.store.snapshot().texts[existing()!.hash] ?? '') : '',
   );
   const save = async (event: SubmitEvent) => {
     event.preventDefault();
     const doc = existing();
+    // The kind is not chosen any more: a new long note is `reference`, an old one keeps its own.
     if (doc) await app.commands.editDoc(doc.id, { title: title(), body: body() });
     else
       await app.commands.createDoc(props.nodeId, {
-        kind: kind() as 'reference',
+        kind: 'reference',
         title: title(),
         body: body(),
       });
@@ -63,25 +78,14 @@ function DocEditor(props: { nodeId: Id; docId: Id | 'new'; onDone: () => void })
   return (
     <form class="stack doc-editor" onSubmit={(e) => void save(e)}>
       <Field
-        label={strings.node.docTitle}
+        label={strings.notes.longTitle}
         value={title()}
         onInput={(e) => setTitle(e.currentTarget.value)}
       />
-      <Show when={!existing()}>
-        <SelectField
-          label={strings.node.docKind}
-          value={kind()}
-          onChange={(e) => setKind(e.currentTarget.value)}
-        >
-          <For each={Object.entries(strings.node.docKinds)}>
-            {([value, label]) => <option value={value}>{label}</option>}
-          </For>
-        </SelectField>
-      </Show>
       <Field
         multiline
         rows={8}
-        label={strings.node.docBody}
+        label={strings.notes.longBody}
         value={body()}
         onInput={(e) => setBody(e.currentTarget.value)}
       />

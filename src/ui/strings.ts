@@ -258,7 +258,6 @@ export const strings = {
     aboutGoal: 'Критерий и счётчик',
     notes: 'Заметки',
     notesEmpty: 'нет',
-    docs: 'Документы',
     goalDone: 'Пройдено',
     goalLetGo: 'Отпустить',
     reopen: 'Открыть снова',
@@ -272,17 +271,18 @@ export const strings = {
     status: (status: string, reason?: string) => (reason ? `${status}: «${reason}»` : status),
   },
 
-  node: {
-    docs: 'Документы',
-    noDocs: 'Документов нет.',
-    newDoc: 'Новый документ',
-    docTitle: 'Заголовок',
-    docKind: 'Вид',
-    docBody: 'Текст (Markdown)',
-    docKinds: { reference: 'Справка', guide: 'Инструкция', brief: 'Бриф' } as Record<
-      string,
-      string
-    >,
+  /** «Заметки» in the panel: a short note and long ones (documents, SPEC 8.1). */
+  notes: {
+    title: 'Заметки',
+    short: 'Короткая заметка',
+    shortPlaceholder: 'Пара строк — можно пропустить',
+    long: 'Длинные заметки',
+    /** The value of the folded row when there is no short note: «2 длинные заметки». */
+    longCount: (n: number) =>
+      `${n} ${plural(n, 'длинная заметка', 'длинные заметки', 'длинных заметок')}`,
+    add: '+ Заметка',
+    longTitle: 'Заголовок',
+    longBody: 'Текст (Markdown)',
     untitled: 'Без названия',
   },
 

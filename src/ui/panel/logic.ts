@@ -1,5 +1,5 @@
 /** The panel of a goal, a result or a пункт. Pure; tested in Node. */
-import { DEFAULT_WEIGHT, type Id, type Snapshot } from '../../core/model';
+import { DEFAULT_WEIGHT, type Doc, type Id, type Node, type Snapshot } from '../../core/model';
 import { hasLeading, progress } from '../../core/progress';
 import { canSetType } from '../../core/rules';
 import { hasCounter, kindOf } from '../goal/look';
@@ -90,4 +90,21 @@ export function closeActions(snapshot: Snapshot, id: Id): CloseActions {
   const blocked =
     node.type === 'goal' && hasLeading(snapshot, id) && progress(snapshot, id) < node.target;
   return { kind: 'goal', blocked };
+}
+
+/**
+ * The value of the folded «Заметки» row: the first line of the short note;
+ * without one, how many long notes there are; else «нет».
+ */
+export function notesValue(node: Pick<Node, 'notes'>, long: number): string {
+  const first = node.notes?.split('\n')[0]?.trim();
+  if (first) return first;
+  return long > 0 ? strings.notes.longCount(long) : strings.panel.notesEmpty;
+}
+
+/** The long notes (documents) of a node, oldest first; their kind is not shown. */
+export function longNotesOf(docs: Record<Id, Doc>, nodeId: Id): Doc[] {
+  return Object.values(docs)
+    .filter((d) => d.node === nodeId)
+    .sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0));
 }
