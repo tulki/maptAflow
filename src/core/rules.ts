@@ -82,7 +82,7 @@ function liveNode(snapshot: Snapshot, id: Id): Node | RuleResult {
   const node = snapshot.byId[id];
   if (!node) return notFound();
   if (isHidden(snapshot, id)) {
-    return fail('removed', `Пункт ${quote(node.title)} скрыт. Сначала восстановите его.`);
+    return fail('removed', `Пункт ${quote(node.title)} скрыт. Сначала восстанови его.`);
   }
   return node;
 }
@@ -99,9 +99,9 @@ export function canCreateGoal(input: {
   target: number;
   criterion: string;
 }): RuleResult {
-  if (isBlank(input.title)) return fail('emptyTitle', 'Напишите, к чему идёте.');
+  if (isBlank(input.title)) return fail('emptyTitle', 'Напиши, к чему идёшь.');
   if (isBlank(input.criterion)) {
-    return fail('emptyCriterion', 'Напишите, как поймёте, что дошли.');
+    return fail('emptyCriterion', 'Напиши, как поймёшь, что дошёл.');
   }
   return checkTarget(input.target);
 }
@@ -116,7 +116,7 @@ export function canCreateNode(
   if (type === 'goal' || type === 'link') {
     return fail('typeNotAllowed', `Так нельзя создать: ${TYPE_NAMES[type]}.`);
   }
-  if (isBlank(title)) return fail('emptyTitle', 'Напишите название.');
+  if (isBlank(title)) return fail('emptyTitle', 'Напиши название.');
   const p = liveNode(snapshot, parent);
   if (isResult(p)) return p;
   if (p.type === 'repeat') {
@@ -255,10 +255,10 @@ export function canEditGoal(
   const node = ofType(snapshot, id, 'goal', 'Счётчик и критерий');
   if (isResult(node)) return node;
   if (changes.title !== undefined && isBlank(changes.title)) {
-    return fail('emptyTitle', 'Напишите, к чему идёте.');
+    return fail('emptyTitle', 'Напиши, к чему идёшь.');
   }
   if (changes.criterion !== undefined && isBlank(changes.criterion)) {
-    return fail('emptyCriterion', 'Напишите, как поймёте, что дошли.');
+    return fail('emptyCriterion', 'Напиши, как поймёшь, что дошёл.');
   }
   return changes.target === undefined ? OK : checkTarget(changes.target);
 }
@@ -283,10 +283,10 @@ export function canClose(
     return fail('statusNotAllowed', `Так закрыть нельзя: ${TYPE_NAMES[node.type]}.`);
   }
   if (node.status !== 'active') {
-    return fail('notActive', `Пункт ${quote(node.title)} уже закрыт. Сначала откройте его снова.`);
+    return fail('notActive', `Пункт ${quote(node.title)} уже закрыт. Сначала открой его снова.`);
   }
   if ((status === 'failed' || status === 'dropped') && isBlank(reason)) {
-    return fail('reasonRequired', 'Напишите почему — хватит одного слова.');
+    return fail('reasonRequired', 'Напиши почему — хватит одного слова.');
   }
   if (node.type === 'goal' && status === 'done' && hasLeading(snapshot, id)) {
     const points = progress(snapshot, id);
@@ -341,7 +341,7 @@ export function canMarkMissed(
   if (snapshot.byId[nodeId]?.type !== 'leading') {
     return fail('statusNotAllowed', '«Не вышло» бывает только у результата.');
   }
-  return isBlank(reason) ? fail('reasonRequired', 'Напишите почему — хватит одного слова.') : OK;
+  return isBlank(reason) ? fail('reasonRequired', 'Напиши почему — хватит одного слова.') : OK;
 }
 
 /** Like `canMark`, and no mark for that node and date yet (T2). */
