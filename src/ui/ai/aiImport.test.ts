@@ -26,7 +26,7 @@ const titles = (w: World, parent: Id) => children(w.snapshot, parent).map((n) =>
 describe('round trip', () => {
   it('export → import adds nothing (with a counter)', () => {
     const t = marathons();
-    const text = goalText(t.w.snapshot, t.goal);
+    const text = goalText(t.w.snapshot, t.goal, t.w.today);
     const plan = planImport(t.w.snapshot, t.goal, text);
     expect(plan).toEqual({ add: [], skipped: [] });
     expect(previewLines(t.w.snapshot, plan)).toEqual(['В ответе нет новых пунктов.']);
@@ -38,7 +38,7 @@ describe('round trip', () => {
     const cv = w.add(goal, 'task', 'Резюме');
     w.add(cv, 'task', 'Английская версия');
     w.add(goal, 'leading', 'Оффер');
-    expect(planImport(w.snapshot, goal, goalText(w.snapshot, goal)).add).toEqual([]);
+    expect(planImport(w.snapshot, goal, goalText(w.snapshot, goal, w.today)).add).toEqual([]);
   });
 });
 
@@ -223,7 +223,7 @@ describe('an answer copied from a chat with the mouse: no markers, only indents'
     ]);
     expect(titles(w, ids[1]!)).toHaveLength(2);
     expect(titles(w, ids[19]!)).toHaveLength(4);
-    expect(planImport(w.snapshot, goal, goalText(w.snapshot, goal)).add).toEqual([]);
+    expect(planImport(w.snapshot, goal, goalText(w.snapshot, goal, w.today)).add).toEqual([]);
   }
 
   it('reads every line under «## Дерево» as a пункт, nested by indent', () => {
@@ -267,10 +267,33 @@ describe('an answer copied from a chat with the mouse: no markers, only indents'
     );
   });
 
+  it('takes a tree in ``` without a label; the advice list before it does not count', () => {
+    const body = copied.split('\n').slice(1).join('\n');
+    check(
+      [
+        'Несколько советов:',
+        '- начни с дохода',
+        '- не распыляйся',
+        '1. откладывай каждый месяц',
+        '',
+        '```',
+        body.replace(/^(\s*)(?=\S)/gm, '$1- '),
+        '```',
+        '',
+        'Удачи!',
+      ].join('\n'),
+    );
+  });
+
+  it('skips a code block without a tree: the one with the tree is taken', () => {
+    const answer = '```\nnpm install\n```\n\n```\n- Новый\n```\n\n```bash\necho hi\n```';
+    expect(replyLines(answer).map((l) => l.title)).toEqual(['Новый']);
+  });
+
   it('takes the last ```mapta block: an echoed export comes first', () => {
     const w = new World();
     const goal = w.goal('Цель', 1);
-    const answer = `${goalText(w.snapshot, goal)}\nОтвет:\n\`\`\`mapta\n- Новый\n\`\`\``;
+    const answer = `${goalText(w.snapshot, goal, w.today)}\nОтвет:\n\`\`\`mapta\n- Новый\n\`\`\``;
     expect(planImport(w.snapshot, goal, answer).add.map((n) => n.title)).toEqual(['Новый']);
   });
 });
@@ -296,7 +319,27 @@ describe('undo', () => {
       undoSteps(before, events),
     );
     expect(ids.every((id) => t.w.node(id).removed)).toBe(true);
-    expect(goalText(t.w.snapshot, t.goal)).toBe(goalText(before, t.goal));
+    expect(goalText(t.w.snapshot, t.goal, t.w.today)).toBe(goalText(before, t.goal, t.w.today));
+  });
+});
+
+describe('days marks', () => {
+  it('ignores «· N дн., последний …» on anchors and on new lines', () => {
+    const t = marathons();
+    const c = (id: Id) => codeOf(t.w, t.goal, id);
+    const answer = [
+      '```mapta',
+      `- Тренировки #${c(t.train)} · 3 дн., последний 30 ноя`,
+      `  - Длинные по субботам · 1 дн., последний 29 ноя`,
+      '  - Интервалы · 2 дн., последний 1 дек',
+      '- Минск 2027 · результат · 1 дн., последний 1 дек',
+      '```',
+    ].join('\n');
+    const plan = planImport(t.w.snapshot, t.goal, answer);
+    expect(plan.add.map((n) => [n.title, n.type])).toEqual([
+      ['Интервалы', 'task'],
+      ['Минск 2027', 'leading'],
+    ]);
   });
 });
 

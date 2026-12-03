@@ -28,6 +28,7 @@ const MARKER = /^(?:[-*•+]|\d+[.)])[ \t]+/;
 const CODE = /(^|\s)#([0-9a-f]{4,32})(?=\s|·|$)/i;
 const HEADING = /^\s*#{1,6}\s/;
 const FENCE = /^\s*(```|~~~)/;
+const DASH = /^\s*-\s/;
 const MAPTA = new RegExp(`^\\s*(\`\`\`|~~~)\\s*${t.fence}\\s*$`, 'i');
 
 const width = (space: string) => [...space].reduce((n, c) => n + (c === '\t' ? 4 : 1), 0);
@@ -46,7 +47,9 @@ const opens = (line: string) => /:\s*$/.test(line.replace(/\*\*/g, ''));
 
 /**
  * The lines of the tree in an answer, in three tiers:
- * 1. a ```mapta block (the last one, if there are several) — only its lines;
+ * 1. a code block that holds a tree — ```mapta, or any other block with a
+ *    line that has a #код or starts with «- » (the last such block, if there
+ *    are several) — only its lines;
  * 2. else a «Дерево» heading (any number of #, bold or not, colon or not) —
  *    every non-empty line under it, up to the next heading, a line ending
  *    with a colon, or the end of its code block: an answer copied from a chat
@@ -57,10 +60,13 @@ const opens = (line: string) => /:\s*$/.test(line.replace(/\*\*/g, ''));
 export function replyLines(text: string): ReplyLine[] {
   const lines = text.split(/\r?\n/);
   const out: ReplyLine[] = [];
-  const block = lines.findLastIndex((l) => MAPTA.test(l));
-  if (block >= 0) {
-    for (const line of lines.slice(block + 1)) {
-      if (FENCE.test(line)) break;
+  const block = codeBlocks(lines).findLast(
+    (b) => MAPTA.test(b.fence) || b.lines.some((l) => DASH.test(l) || CODE.test(l)),
+  );
+  if (block) {
+    for (const line of block.lines) {
+      // A «## Дерево» copied into the block is not a пункт.
+      if (HEADING.test(line) || bare(line) === norm(t.tree)) continue;
       bareLine(out, line);
     }
     return out;
@@ -82,6 +88,22 @@ export function replyLines(text: string): ReplyLine[] {
     if (m && !FENCE.test(line)) push(out, m[1] ?? '', m[2] ?? '');
   }
   return out;
+}
+
+/** The code blocks of a text: the opening fence and the lines inside. An unclosed one runs to the end. */
+function codeBlocks(lines: string[]): { fence: string; lines: string[] }[] {
+  const blocks: { fence: string; lines: string[] }[] = [];
+  let open: { fence: string; lines: string[] } | undefined;
+  for (const line of lines) {
+    if (FENCE.test(line)) {
+      if (open) {
+        blocks.push(open);
+        open = undefined;
+      } else open = { fence: line, lines: [] };
+    } else open?.lines.push(line);
+  }
+  if (open) blocks.push(open);
+  return blocks;
 }
 
 /** A line of tiers 1 and 2: blank lines skipped, a list marker optional. */

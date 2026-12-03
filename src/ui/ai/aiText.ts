@@ -74,7 +74,32 @@ function ended(
   return `${word}${date}${reason}`;
 }
 
-function nodeLine(node: Node, code: string, counts: boolean, today?: LocalDate): string {
+/** Days spent on each node itself (not below it): how many, and the last one. */
+interface Spent {
+  count: number;
+  last: LocalDate;
+}
+
+function spentByNode(snapshot: Snapshot, goalId: Id): Map<Id, Spent> {
+  const out = new Map<Id, Spent>();
+  // Newest first: the first date seen is the last day.
+  for (const day of daysOf(snapshot, goalId)) {
+    for (const node of new Set(day.lines.map((l) => l.node))) {
+      const spent = out.get(node) ?? { count: 0, last: day.date };
+      spent.count += 1;
+      out.set(node, spent);
+    }
+  }
+  return out;
+}
+
+function nodeLine(
+  node: Node,
+  code: string,
+  counts: boolean,
+  spent: Spent | undefined,
+  today: LocalDate,
+): string {
   const parts = [`${node.title} #${code}`];
   if (node.type === 'leading') {
     const weight = node.weight ?? 1;
@@ -82,6 +107,7 @@ function nodeLine(node: Node, code: string, counts: boolean, today?: LocalDate):
     const word = t.nodeStatus[node.status];
     if (node.status !== 'active' && word) parts.push(ended(word, node, today));
   }
+  if (spent) parts.push(t.nodeDays(spent.count, dateText(spent.last, today)));
   return parts.join(' · ');
 }
 
@@ -107,22 +133,27 @@ function dayLines(snapshot: Snapshot, goalId: Id, today?: LocalDate): string[] {
 }
 
 /**
- * The whole goal as text. `today` adds the year to dates of other years;
- * without it dates have no year.
+ * The whole goal as text: the header (who the AI is here, how maptA looks
+ * at a goal, what to do, how to read), the goal, the tree in a ```mapta
+ * block, the days, how to answer, «Мой вопрос:». `today` is the date of
+ * the export; dates of other years get their year.
  */
-export function goalText(snapshot: Snapshot, goalId: Id, today?: LocalDate): string {
+export function goalText(snapshot: Snapshot, goalId: Id, today: LocalDate): string {
   const goal = snapshot.byId[goalId];
   if (!goal || goal.type !== 'goal') return '';
   const counts = hasCounter(snapshot, goalId);
   const nodes = treeNodes(snapshot, goalId);
   const codes = nodeCodes(nodes.map(({ node }) => node.id));
+  const spent = spentByNode(snapshot, goalId);
+  const todayText = `${dateText(today)} ${today.slice(0, 4)}`;
 
-  const out: string[] = [...t.header(counts), '', `# ${goal.title}`];
-  out.push(...goalLines(snapshot, goal, counts, today));
+  const out: string[] = [...t.header(counts, todayText), '', `# ${goal.title}`];
+  out.push(...goalLines(snapshot, goal, counts, spent.get(goalId), today));
 
   out.push('', `## ${t.tree}`, `\`\`\`${t.fence}`);
   for (const { node, depth } of nodes) {
-    out.push(`${INDENT.repeat(depth)}- ${nodeLine(node, codes.get(node.id) ?? '', counts, today)}`);
+    const code = codes.get(node.id) ?? '';
+    out.push(`${INDENT.repeat(depth)}- ${nodeLine(node, code, counts, spent.get(node.id), today)}`);
   }
   out.push('```');
 
@@ -130,15 +161,22 @@ export function goalText(snapshot: Snapshot, goalId: Id, today?: LocalDate): str
   const days = dayLines(snapshot, goalId, today);
   out.push(...(days.length > 0 ? days : [t.daysEmpty]));
 
-  out.push('', t.question, '');
+  out.push('', ...t.answerRules(counts), '', t.question, '');
   return out.join('\n');
 }
 
-function goalLines(snapshot: Snapshot, goal: GoalNode, counts: boolean, today?: LocalDate) {
+function goalLines(
+  snapshot: Snapshot,
+  goal: GoalNode,
+  counts: boolean,
+  spent: Spent | undefined,
+  today: LocalDate,
+) {
   const out: string[] = [];
   const why = goal.why?.trim();
   if (why) out.push(`${t.why}: ${oneLine(why)}`);
   if (goal.criterion.trim()) out.push(`${t.criterion}: ${oneLine(goal.criterion)}`);
+  if (spent) out.push(t.goalDays(spent.count, dateText(spent.last, today)));
   if (counts) {
     out.push(`${t.counter}: ${strings.badge.of(progress(snapshot, goal.id), goal.target)}`);
   }
