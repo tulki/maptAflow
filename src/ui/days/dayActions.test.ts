@@ -87,4 +87,27 @@ describe('the panel acts on the day shown', () => {
     const mark = w.snapshot.marks[markId(cup, w.today)];
     expect(mark ? visibleEntries(mark) : []).toHaveLength(0);
   });
+
+  it('«−1» on a day with a try and a «Не вышло» takes back the try, not the «Не вышло»', () => {
+    const w = new World();
+    const g = w.goal('Забеги', 5);
+    const run = w.add(g, 'leading', 'Забег');
+    w.run((c) => cmd.markDone(c, run, { note: 'темп 5:30' }));
+    w.advance(1);
+    w.run((c) => cmd.markMissed(c, run, { reason: 'судорога' }));
+    // The try has a line: ask about it, never about the later «Не вышло».
+    expect(takeBackOf(w.snapshot, run, w.today)?.text).toBe('темп 5:30');
+    minus(w, run, w.today);
+    expect(dayMark(w.snapshot, run, w.today)).toMatchObject({ count: 0, missed: true });
+    expect(progress(w.snapshot, g)).toBe(0);
+    // A silent try after the «Не вышло» goes first, without a question.
+    w.run((c) => cmd.markDone(c, run, {}));
+    w.advance(1);
+    w.run((c) => cmd.markMissed(c, run, { reason: 'дождь' }));
+    expect(takeBackOf(w.snapshot, run, w.today)?.text).toBeUndefined();
+    minus(w, run, w.today);
+    expect(dayMark(w.snapshot, run, w.today)).toMatchObject({ count: 0, missed: true });
+    // Only «Не вышло» is left: the last of them, after the question.
+    expect(takeBackOf(w.snapshot, run, w.today)?.text).toBe('Не вышло: дождь');
+  });
 });
