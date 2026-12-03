@@ -17,7 +17,7 @@ Days are not stored on their own: they are gathered from the marks around each g
 2. **Break it into points and milestones** — on a **map** (a tree drawn left to right) or in a **list**. Points are circles, milestones are diamonds. A milestone can add to the goal's counter.
 3. **Mark a day** — on a point, a milestone or the goal itself: "Mark" in the panel, Space on the map, or a click on the icon in the list. Add one line about what you remember. Several marks a day are fine, each with its own time.
 4. **Look back** — every node's panel lists its days, newest first. The **day view** (← date →) above the map and the list lights up what you marked on that day.
-5. **Export for AI** — the goal's tree and every mark by date as plain text, ready to paste into a conversation.
+5. **Ask an AI** — the «Для ИИ» tab copies the whole goal as text an AI understands without explanations: the tree with a short `#code` on every node and every day. Paste the AI's answer back with «Вставить ответ»: maptA shows what it will add and adds only new points — it never changes, moves, closes or deletes anything, and one «Undo» takes it all back. Format: [docs/ai-format.md](docs/ai-format.md).
 
 Only milestones ("Done" / "Didn't work out", with a reason) and goals ("Reached" / "Let go") can be closed. Points are never closed: they only collect days. A deleted point keeps its days in its goal.
 
