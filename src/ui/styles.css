@@ -1998,6 +1998,10 @@ body {
   overflow-wrap: anywhere;
 }
 
+.days__text--empty {
+  color: var(--ink-3);
+}
+
 /* «Для ИИ». */
 .ai-view {
   display: flex;

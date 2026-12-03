@@ -517,9 +517,10 @@ function NoteInput(props: {
 /**
  * The node's days, newest first: one row a day — «3 дек · ×N» for its own
  * approaches (×N only when N > 1) and the names of the пункты below whose
- * approaches say nothing, «Растяжка ×2, Длинные по субботам» — and under it
- * only the lines that say something. A click on a date turns day view
- * on at it; a click on a line edits it.
+ * approaches say nothing, «Растяжка ×2, Длинные по субботам». Under it every
+ * own approach, one line each — an empty one pale «без записи…» — and of the
+ * пункты below only the lines that say something. A click on a date shows
+ * that day; a click on a line edits that very approach (never a new one).
  */
 function DaysList(props: { node: Node }) {
   const app = useApp();
@@ -610,7 +611,12 @@ function LineContent(props: { line: DayLine }) {
           {props.line.removed ? strings.panel.removed(props.line.title) : props.line.title}
         </span>
       </Show>
-      <Show when={lineText(props.line)}>{(text) => <span class="days__text">{text()}</span>}</Show>
+      <Show
+        when={lineText(props.line)}
+        fallback={<span class="days__text days__text--empty">{strings.panel.noLine}</span>}
+      >
+        {(text) => <span class="days__text">{text()}</span>}
+      </Show>
     </>
   );
 }

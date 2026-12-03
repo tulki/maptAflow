@@ -161,9 +161,10 @@ export interface DayName {
 /**
  * A day as the panel shows it: one row — «3 дек · ×N» for the node's own
  * approaches (×N only when N > 1), then the names of the пункты below with
- * approaches without a line, «Растяжка ×2, Длинные по субботам» — and under
- * it only the lines that say something. An approach without a line is not
- * drawn on its own.
+ * approaches without a line, «Растяжка ×2, Длинные по субботам». Under it
+ * every own approach of the node, one line each — an empty one too, pale
+ * «без записи…», to write into — and of the пункты below only the lines that
+ * say something.
  */
 export interface DayRow {
   date: LocalDate;
@@ -189,7 +190,9 @@ export function dayRows(days: readonly DayGroup[]): DayRow[] {
       date: day.date,
       count: approaches.filter((l) => l.own).length,
       names: [...below.values()].filter((b) => b.silent).map((b) => b.name),
-      lines: day.lines.filter((l) => lineText(l) !== undefined),
+      // The node's own approaches each get a line, empty ones too (to write
+      // into); below it only the lines that say something.
+      lines: day.lines.filter((l) => l.own || lineText(l) !== undefined),
     };
   });
 }

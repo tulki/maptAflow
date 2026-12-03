@@ -250,6 +250,8 @@ export const strings = {
     /** « ×N» after a пункт's name in a day's row: only when N > 1. */
     times: (n: number) => (n > 1 ? ` ×${n}` : ''),
     lineEdit: ', изменить строку',
+    /** An own approach without a line: a click writes into it. */
+    noLine: 'без записи…',
     removed: (title: string) => `${title} (удалён)`,
     aboutGoal: 'Критерий и счётчик',
     notes: 'Заметки',
