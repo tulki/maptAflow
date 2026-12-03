@@ -68,7 +68,7 @@ describe('the panel acts on the day shown', () => {
     w.run((c) => cmd.setWeight(c, cup, 3));
     w.run((c) => cmd.markMissed(c, cup, { date: '2026-11-28', reason: 'проиграл в 1/8' }));
     expect(progress(w.snapshot, g)).toBe(0);
-    expect(dayMark(w.snapshot, cup, '2026-11-28')).toMatchObject({ count: 1, missed: true });
+    expect(dayMark(w.snapshot, cup, '2026-11-28')).toMatchObject({ count: 0, missed: true });
     // The result stays open: it may still happen.
     expect(w.node(cup)?.status).toBe('active');
     w.run((c) => cmd.markDone(c, cup, {}));

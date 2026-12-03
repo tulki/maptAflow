@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as cmd from '../../core/commands';
 import { World } from '../../core/test-utils';
 import { dayMark } from '../days/days';
-import { faceOf, glyphOf, glyphWords, hasCounter, kindOf, metaOf } from './look';
+import { faceOf, glyphOf, glyphWords, hasCounter, kindOf, metaOf, missedWords } from './look';
 
 function tree(target = 100) {
   const w = new World();
@@ -107,5 +107,21 @@ describe('node look', () => {
     const s = t.w.snapshot;
     expect(metaOf(s, t.part, { count: 2, text: 'утром' })).toEqual({ text: '×2', tone: 'accent' });
     expect(metaOf(s, t.part, { count: 1 })).toBeUndefined();
+  });
+
+  it('says «не вышло» on a day with only «Не вышло», and never «×N» for it', () => {
+    const w = new World();
+    const goal = w.goal('Забеги', 5);
+    const run = w.add(goal, 'leading', 'Забег');
+    w.run((c) => cmd.markMissed(c, run, { reason: 'дождь' }));
+    const day = dayMark(w.snapshot, run, w.today);
+    expect(missedWords(day)).toBe('не вышло');
+    expect(metaOf(w.snapshot, run, day)).toBeUndefined();
+    // One try and a «Не вышло»: one try, no «×2», no «не вышло» words.
+    w.run((c) => cmd.markDone(c, run, {}));
+    const mixed = dayMark(w.snapshot, run, w.today);
+    expect(missedWords(mixed)).toBeUndefined();
+    expect(metaOf(w.snapshot, run, mixed)?.text).toBe('засчитано 30 ноя');
+    expect(missedWords(undefined)).toBeUndefined();
   });
 });
