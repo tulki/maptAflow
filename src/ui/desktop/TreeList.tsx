@@ -166,7 +166,7 @@ function NodeRow(props: { id: Id; depth: number; selected: boolean; onSelect: ()
   };
   const glyph = () => {
     const n = node();
-    return n ? glyphOf(n, day() !== undefined) : undefined;
+    return n ? glyphOf(n, day()) : undefined;
   };
   const meta = () => metaOf(app.store.snapshot(), props.id, day());
 

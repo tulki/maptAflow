@@ -11,6 +11,8 @@ function commandsOf(w: World): UndoCommands {
   return {
     removeEntry: (m, e) => run((c) => cmd.removeEntry(c, m, e)),
     removeMark: (m) => run((c) => cmd.removeMark(c, m)),
+    restoreEntry: (m, e) => run((c) => cmd.restoreEntry(c, m, e)),
+    restoreMark: (m) => run((c) => cmd.restoreMark(c, m)),
     reopen: (n) => run((c) => cmd.reopen(c, n)),
     remove: (n) => run((c) => cmd.remove(c, n)),
     move: (n, p) => run((c) => cmd.move(c, n, p)),
@@ -98,5 +100,19 @@ describe('undo', () => {
     const goal = w.goal();
     const { events } = w.run((c) => cmd.rename(c, goal, 'Новое имя'));
     expect(undoSteps(w.snapshot, events)).toEqual([]);
+  });
+
+  it('takes back «−1»: the entry and its mark come back', async () => {
+    const w = new World();
+    const step = w.add(w.goal(), 'task', 'Шаг');
+    w.run((c) => cmd.markDone(c, step, {}));
+    const mark = markId(step, w.today);
+    const entry = w.snapshot.marks[mark]!.entries[0]!.id;
+    const before = w.snapshot;
+    const { events } = w.run((c) => cmd.takeBack(c, mark, entry));
+    expect(w.snapshot.marks[mark]!.removed).toBe(true);
+    await runUndo(commandsOf(w), undoSteps(before, events));
+    expect(w.snapshot.marks[mark]!.removed).toBeFalsy();
+    expect(visibleEntries(w.snapshot.marks[mark]!)).toHaveLength(1);
   });
 });

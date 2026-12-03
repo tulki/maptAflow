@@ -212,7 +212,7 @@ function addEntry(
   batch: Batch,
   nodeId: Id,
   date: LocalDate,
-  options: { title?: string; note?: string; toward?: Id | null },
+  options: { title?: string; note?: string; toward?: Id | null; failed?: boolean },
 ): void {
   const id = deriveMarkId(nodeId, date);
   const existing = batch.snapshot.marks[id];
@@ -223,6 +223,7 @@ function addEntry(
   const note = options.note === undefined ? null : cleanText(options.note);
   if (title !== null) entry.title = title;
   if (note !== null) entry.note = note;
+  if (options.failed) entry.failed = true;
 
   if (!existing) {
     const head: MarkHead = { id, node: nodeId, date };
@@ -525,6 +526,39 @@ export function markDone(
   if (options.fromTodo && node.type === 'task' && node.status === 'active') {
     batch.emit('node.status', nodeId, { from: 'active', to: 'done' });
   }
+  return batch.result();
+}
+
+/**
+ * «Не вышло сегодня…» of a result: an approach of that day marked `failed`,
+ * with a reason (SPEC 7.2). It never counts (SPEC 9).
+ */
+export function markMissed(
+  ctx: CommandContext,
+  nodeId: Id,
+  options: { date?: LocalDate; reason: string },
+): CommandResult {
+  const date = options.date ?? localDateAt(ctx.now, ctx.offsetMinutes);
+  const refused = refuse(rules.canMarkMissed(ctx.snapshot, nodeId, date, options.reason));
+  if (refused) return refused;
+  const batch = new Batch(ctx);
+  addEntry(batch, nodeId, date, { note: options.reason, failed: true });
+  return batch.result();
+}
+
+/**
+ * «−1»: hide one entry of a day; when no visible entry is left, the mark goes
+ * too (else it would read as planned, SPEC 7.3). Other days are never touched.
+ */
+export function takeBack(ctx: CommandContext, markId: Id, entryId: Id): CommandResult {
+  const found = findEntry(ctx.snapshot, markId, entryId);
+  if (!found) return notFound('Запись не найдена.');
+  const [mark, entry] = found;
+  const batch = new Batch(ctx);
+  if (entry.removed) return batch.result();
+  batch.emit('mark.entry.removed', markId, { entry: entryId });
+  const left = mark.entries.some((e) => !e.removed && e.id !== entryId);
+  if (!left && !mark.removed) batch.emit('mark.removed', markId, {});
   return batch.result();
 }
 

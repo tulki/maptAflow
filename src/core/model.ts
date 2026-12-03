@@ -188,6 +188,11 @@ export interface Entry {
   at: Timestamp;
   title?: string;
   note?: string;
+  /**
+   * «Не вышло» of that day (SPEC 7.2): a try that did not happen. On a
+   * `leading` node only, its reason in `note`; never counts (SPEC 9).
+   */
+  failed?: boolean;
   removed?: boolean;
   ext?: Ext;
 }

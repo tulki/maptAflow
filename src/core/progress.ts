@@ -75,6 +75,8 @@ export function countedEntries(snapshot: Snapshot, node: Node): CountedEntry[] {
     const mark = snapshot.marks[id];
     if (!mark || mark.removed) continue;
     for (const entry of visibleEntries(mark)) {
+      // «Не вышло» of a day is a try, not a time it happened: +0.
+      if (entry.failed) continue;
       if (after(entry.at)) all.push({ entry, date: mark.date });
     }
   }

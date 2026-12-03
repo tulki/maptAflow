@@ -311,6 +311,8 @@ describe('undo', () => {
       {
         removeEntry: (m, e) => run((c) => cmd.removeEntry(c, m, e)),
         removeMark: (m) => run((c) => cmd.removeMark(c, m)),
+        restoreEntry: (m, e) => run((c) => cmd.restoreEntry(c, m, e)),
+        restoreMark: (m) => run((c) => cmd.restoreMark(c, m)),
         reopen: (n) => run((c) => cmd.reopen(c, n)),
         remove: (n) => run((c) => cmd.remove(c, n)),
         move: (n, p) => run((c) => cmd.move(c, n, p)),

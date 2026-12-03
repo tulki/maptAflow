@@ -17,12 +17,12 @@ export const shownDay = (): LocalDate => picked() ?? today();
 /** Is the day shown today? */
 export const isToday = (): boolean => shownDay() === today();
 
-/** Show `date` (a click on a date in the panel). */
+/** Show `date` (a click on a date in the panel). A future day cannot be shown. */
 export function showDay(date: LocalDate): void {
-  setPicked(date === today() ? null : date);
+  setPicked(date >= today() ? null : date);
 }
 
-/** ← and →: the day before or after. */
+/** ← and →: the day before or after; → stops at today. */
 export function shiftDay(days: number): void {
   showDay(addDays(shownDay(), days));
 }

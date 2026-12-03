@@ -60,7 +60,7 @@ describe('days', () => {
     expect(day.get(t.goal)).toEqual({ count: 1, text: 'думал о цели' });
   });
 
-  it('reads how a result closed: an old «Готово» mark is an approach, «Не вышло: причина» a line', () => {
+  it('reads how a result closed: an old «Готово» mark is an approach, «Отпущено: причина» a line', () => {
     const w = new World();
     const goal = w.goal('Теннис', 3);
     const cup = w.add(goal, 'leading', 'Кубок');
@@ -74,7 +74,7 @@ describe('days', () => {
     expect(lines.map((l) => [l.title, l.kind, lineText(l)])).toEqual([
       ['Кубок', 'mark', undefined],
       ['Кубок', 'done', undefined],
-      ['Финал', 'failed', 'Не вышло: травма'],
+      ['Финал', 'released', 'Отпущено: травма'],
     ]);
     // Without the log the same mark is a plain one, and the failure is not known.
     expect(daysOf(w.snapshot, goal)[0]!.lines.map((l) => l.kind)).toEqual(['mark', 'mark']);
@@ -107,14 +107,18 @@ describe('days', () => {
     expect(dayRowText(today!)).toBe(' · ×2 · Подача ×2, Бег ×2');
   });
 
-  it('counts a failure as a line, not an approach', () => {
+  it('counts letting go as a line, «Не вышло» of a day as an approach with its reason', () => {
     const w = new World();
     const goal = w.goal('Теннис', 3);
     const final = w.add(goal, 'leading', 'Финал');
     w.run((c) => cmd.markDone(c, final, {}));
-    w.run((c) => cmd.close(c, final, 'failed', 'травма'));
+    w.run((c) => cmd.markMissed(c, final, { reason: 'дождь' }));
+    w.run((c) => cmd.close(c, final, 'dropped', 'не моё'));
     const [row] = dayRows(daysOf(w.snapshot, final, w.events));
-    expect(row!.count).toBe(1);
-    expect(row!.lines.map(lineText)).toEqual(['Не вышло: травма']);
+    expect(row!.count).toBe(2);
+    expect(row!.lines.map((l) => [l.kind, lineText(l)])).toEqual([
+      ['missed', 'Не вышло: дождь'],
+      ['released', 'Отпущено: не моё'],
+    ]);
   });
 });

@@ -31,12 +31,13 @@ describe('node look', () => {
     expect(faceOf(s.byId[t.habit]!)).toBe('text');
   });
 
-  it('draws a пункт as a circle, a result as a diamond, failed in sienna', () => {
+  it('draws a пункт as a circle, a result as a diamond; no status fills it for good', () => {
     const t = tree();
     const s = t.w.snapshot;
     expect(glyphOf(s.byId[t.part]!)).toEqual({ shape: 'circle', state: 'open' });
     expect(glyphOf(s.byId[t.book]!)).toEqual({ shape: 'diamond', state: 'open' });
-    expect(glyphOf(s.byId[t.late]!)).toEqual({ shape: 'diamond', state: 'failed' });
+    // An old «Не вышло» for good is «отпущено» now: the glyph follows the day.
+    expect(glyphOf(s.byId[t.late]!)).toEqual({ shape: 'diamond', state: 'open' });
     // An old «передумал» is shown as an open result.
     expect(glyphOf(s.byId[t.dropped]!)).toEqual({ shape: 'diamond', state: 'open' });
     expect(glyphWords({ shape: 'circle', state: 'open' })).toBeUndefined();
@@ -45,7 +46,7 @@ describe('node look', () => {
   it('fills a glyph only when the node has a mark on the day shown', () => {
     const t = tree();
     const glyph = (id: string, date: string) =>
-      glyphOf(t.w.snapshot.byId[id]!, dayMark(t.w.snapshot, id, date) !== undefined);
+      glyphOf(t.w.snapshot.byId[id]!, dayMark(t.w.snapshot, id, date));
     t.w.run((c) => cmd.markDone(c, t.habit, {}));
     t.w.run((c) => cmd.markDone(c, t.book, { date: '2026-11-29' }));
     expect(glyph(t.habit, t.w.today)).toEqual({ shape: 'circle', state: 'marked' });
@@ -56,9 +57,12 @@ describe('node look', () => {
     t.w.run((c) => cmd.close(c, t.book, 'done'));
     expect(glyph(t.book, t.w.today).state).toBe('marked');
     expect(glyph(t.book, '2026-11-28').state).toBe('open');
-    // «Не вышло» stays sienna, marked or not.
-    t.w.run((c) => cmd.markDone(c, t.late, {}));
-    expect(glyph(t.late, t.w.today).state).toBe('failed');
+    // «Не вышло» of a day: sienna that day only; a try that did happen wins.
+    t.w.run((c) => cmd.markMissed(c, t.dropped, { reason: 'дождь' }));
+    expect(glyph(t.dropped, t.w.today)).toEqual({ shape: 'diamond', state: 'failed' });
+    expect(glyph(t.dropped, '2026-11-29').state).toBe('open');
+    t.w.run((c) => cmd.markDone(c, t.dropped, {}));
+    expect(glyph(t.dropped, t.w.today).state).toBe('marked');
   });
 
   it('writes under a result how many times it happened, in indigo', () => {
@@ -93,7 +97,7 @@ describe('node look', () => {
     });
     expect(metaOf(binary.w.snapshot, binary.book, { count: 2 })?.text).toBe('×2 · засчитано 5 ноя');
     expect(metaOf(binary.w.snapshot, binary.late)).toEqual({
-      text: 'не вышло · вырубался после пар',
+      text: 'отпущено · вырубался после пар',
       tone: 'signal',
     });
   });

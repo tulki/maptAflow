@@ -3,16 +3,24 @@ import { isPersisted } from '../../storage/indexeddb';
 import { Button } from '../components/Button';
 import { useApp } from '../context';
 import { pickAndLoadCopy, saveCopy } from '../copyActions';
+import { removedNodes } from '../data/removed';
 import { titleOf } from '../describe';
+import { shortDate } from '../format';
 import { hrefOf } from '../router';
-import { strings } from '../strings';
+import { refusalText, strings } from '../strings';
+import { pushToast } from '../toasts';
 
-/** Data and copies (TZ §7.11), without file binding and without the hidden list. */
+/** Data and copies (TZ §7.11), without file binding; «Удалённое» with «Вернуть». */
 export function DataScreen() {
   const app = useApp();
   const [persisted] = createResource(isPersisted);
   const [error, setError] = createSignal<string>();
   const s = () => app.store.snapshot();
+  const removed = () => removedNodes(s(), app.store.events());
+  const restore = (id: string, title: string) =>
+    void app.commands.restore(id).then((r) => {
+      pushToast({ text: r.ok ? strings.data.restored(title) : refusalText(r.error) });
+    });
 
   return (
     <main class="screen stack">
@@ -46,6 +54,33 @@ export function DataScreen() {
           <p class="field__error" role="alert">
             {error()}
           </p>
+        </Show>
+      </section>
+
+      <section class="stack" aria-labelledby="data-removed">
+        <h2 id="data-removed">{strings.data.removed}</h2>
+        <Show when={removed().length > 0} fallback={<p class="hint">{strings.data.noRemoved}</p>}>
+          <ul class="plain-list removed-list">
+            <For each={removed()}>
+              {(item) => (
+                <li class="removed-list__item">
+                  <span>
+                    <span class="removed-list__title">{item.title}</span>
+                    <span class="hint">
+                      {strings.data.removedMeta(
+                        item.goal,
+                        item.removedOn && shortDate(item.removedOn),
+                        item.days,
+                      )}
+                    </span>
+                  </span>
+                  <Button onClick={() => restore(item.id, item.title)}>
+                    {strings.data.restore}
+                  </Button>
+                </li>
+              )}
+            </For>
+          </ul>
         </Show>
       </section>
 
