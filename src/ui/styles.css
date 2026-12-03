@@ -1151,6 +1151,23 @@ body {
   color: var(--accent);
 }
 
+.tree-row--input {
+  flex-wrap: wrap;
+}
+
+/* The keys of the add input: only while it has focus, else no room taken. */
+.tree-row__hint {
+  display: none;
+  flex-basis: 100%;
+  padding: 0 0 var(--space-1) calc(var(--tree-icon) + var(--space-3));
+  font-size: var(--fs-caption);
+  color: var(--ink-3);
+}
+
+.tree-row__input:focus + .tree-row__hint {
+  display: block;
+}
+
 .tree-row__input {
   flex: 1;
   min-height: var(--touch);
@@ -1758,6 +1775,16 @@ body {
 }
 
 /* The goal's title selects the goal (its panel). */
+.goal-view__title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.goal-view__actions {
+  font-size: var(--fs-3);
+}
+
 .goal-view__title-button {
   padding: 0;
   border: 0;
