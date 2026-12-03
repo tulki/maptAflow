@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as cmd from '../../core/commands';
 import { World } from '../../core/test-utils';
-import { strings } from '../strings';
-import { dayMark, dayRows, daysOf, lineText, marksOfDay } from './days';
+import { dayMark, dayRowText, dayRows, daysOf, lineText, marksOfDay } from './days';
 
 function diary() {
   const w = new World();
@@ -88,13 +87,24 @@ describe('days', () => {
 
   it('shows a day as one row «×N» with only the lines that say something', () => {
     const t = diary();
-    const rows = dayRows(daysOf(t.w.snapshot, t.goal));
-    expect(rows.map((r) => [r.date, r.count, r.lines.map((l) => l.text)])).toEqual([
-      ['2026-11-30', 3, ['вторая подача\nпошла', 'думал о цели']],
-      ['2026-11-29', 1, []],
-      ['2026-11-28', 1, ['старый заголовок']],
+    // A пункт: its own approaches, ×N only when N > 1.
+    const serve = dayRows(daysOf(t.w.snapshot, t.serve));
+    expect(serve.map((r) => [r.date, dayRowText(r), r.lines.map((l) => l.text)])).toEqual([
+      ['2026-11-30', ' · ×2', ['вторая подача\nпошла']],
+      ['2026-11-28', '', ['старый заголовок']],
     ]);
-    expect([1, 2].map((n) => strings.panel.dayCount(n))).toEqual(['', ' · ×2']);
+    // A parent: the names of the пункты below whose approaches say nothing.
+    const rows = dayRows(daysOf(t.w.snapshot, t.goal));
+    expect(rows.map((r) => [r.date, dayRowText(r), r.lines.map((l) => l.text)])).toEqual([
+      ['2026-11-30', ' · Подача ×2', ['вторая подача\nпошла', 'думал о цели']],
+      ['2026-11-29', ' · Бег', []],
+      ['2026-11-28', '', ['старый заголовок']],
+    ]);
+    t.w.run((c) => cmd.markDone(c, t.goal, {}));
+    t.w.run((c) => cmd.markDone(c, t.run, {}));
+    t.w.run((c) => cmd.markDone(c, t.run, {}));
+    const [today] = dayRows(daysOf(t.w.snapshot, t.goal));
+    expect(dayRowText(today!)).toBe(' · ×2 · Подача ×2, Бег ×2');
   });
 
   it('counts a failure as a line, not an approach', () => {
@@ -103,7 +113,7 @@ describe('days', () => {
     const final = w.add(goal, 'leading', 'Финал');
     w.run((c) => cmd.markDone(c, final, {}));
     w.run((c) => cmd.close(c, final, 'failed', 'травма'));
-    const [row] = dayRows(daysOf(w.snapshot, goal, w.events));
+    const [row] = dayRows(daysOf(w.snapshot, final, w.events));
     expect(row!.count).toBe(1);
     expect(row!.lines.map(lineText)).toEqual(['Не вышло: травма']);
   });

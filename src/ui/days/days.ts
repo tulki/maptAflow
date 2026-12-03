@@ -145,23 +145,54 @@ export function daysOf(
     }));
 }
 
+/** A пункт below the node with approaches that say nothing: its name in the day's row. */
+export interface DayName {
+  title: string;
+  /** All its approaches that day. */
+  count: number;
+}
+
 /**
- * A day as the panel shows it: one row «3 дек · ×N» (N — the approaches of
- * the day, the node's and below it), then only the lines that say
- * something. An approach without a line is not drawn on its own.
+ * A day as the panel shows it: one row — «3 дек · ×N» for the node's own
+ * approaches (×N only when N > 1), then the names of the пункты below with
+ * approaches without a line, «Растяжка ×2, Длинные по субботам» — and under
+ * it only the lines that say something. An approach without a line is not
+ * drawn on its own.
  */
 export interface DayRow {
   date: LocalDate;
+  /** The node's own approaches. */
   count: number;
+  names: DayName[];
   lines: DayLine[];
 }
 
 export function dayRows(days: readonly DayGroup[]): DayRow[] {
-  return days.map((day) => ({
-    date: day.date,
-    count: day.lines.filter((l) => l.kind !== 'failed').length,
-    lines: day.lines.filter((l) => lineText(l) !== undefined),
-  }));
+  return days.map((day) => {
+    const approaches = day.lines.filter((l) => l.kind !== 'failed');
+    const below = new Map<Id, { name: DayName; silent: boolean }>();
+    for (const line of approaches) {
+      if (line.own) continue;
+      const title = line.removed ? strings.panel.removed(line.title) : line.title;
+      const item = below.get(line.node) ?? { name: { title, count: 0 }, silent: false };
+      item.name.count += 1;
+      if (lineText(line) === undefined) item.silent = true;
+      below.set(line.node, item);
+    }
+    return {
+      date: day.date,
+      count: approaches.filter((l) => l.own).length,
+      names: [...below.values()].filter((b) => b.silent).map((b) => b.name),
+      lines: day.lines.filter((l) => lineText(l) !== undefined),
+    };
+  });
+}
+
+/** What follows the date in a day's row: « · ×2 · Растяжка ×2, Длинные по субботам». */
+export function dayRowText(row: DayRow): string {
+  const own = strings.panel.dayCount(row.count);
+  const names = row.names.map((n) => `${n.title}${strings.panel.times(n.count)}`).join(', ');
+  return names ? `${own} · ${names}` : own;
 }
 
 /** A node's own marks of one day: «×N» and the first line of the first note. */

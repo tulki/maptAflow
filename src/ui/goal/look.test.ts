@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as cmd from '../../core/commands';
 import { World } from '../../core/test-utils';
-import { faceOf, glyphOf, glyphWords, hasCounter, kindOf, metaOf } from './look';
+import { faceOf, glyphOf, glyphWords, hasCounter, isCounted, kindOf, metaOf } from './look';
 
 function tree(target = 100) {
   const w = new World();
@@ -44,6 +44,21 @@ describe('node look', () => {
     expect(done).toEqual({ shape: 'diamond', state: 'done' });
     expect(glyphWords(done)).toBe('засчитан');
     expect(glyphWords({ shape: 'circle', state: 'open' })).toBeUndefined();
+  });
+
+  it('fills a result counted at least once; «Не вышло» stays as it is', () => {
+    const t = tree();
+    const glyph = (id: string) =>
+      glyphOf(t.w.snapshot.byId[id]!, false, isCounted(t.w.snapshot, id));
+    expect(glyph(t.book).state).toBe('open');
+    t.w.run((c) => cmd.markDone(c, t.book, {}));
+    expect(glyph(t.book)).toEqual({ shape: 'diamond', state: 'done' });
+    t.w.run((c) => cmd.markDone(c, t.late, {}));
+    expect(glyph(t.late).state).toBe('failed');
+    // Marks on a пункт never fill anything.
+    t.w.run((c) => cmd.markDone(c, t.habit, {}));
+    expect(isCounted(t.w.snapshot, t.habit)).toBe(false);
+    expect(glyph(t.habit).state).toBe('open');
   });
 
   it('writes a result’s share only when the goal counts', () => {

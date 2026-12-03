@@ -3,7 +3,7 @@ import type { GoalNode, Id, MaptaEvent, Node } from '../../core/model';
 import { goalOf } from '../../core/tree';
 import { markNode, withUndo } from '../actions';
 import { useApp } from '../context';
-import { dayRows, daysOf, lineText, type DayLine } from '../days/days';
+import { dayRowText, dayRows, daysOf, lineText, type DayLine } from '../days/days';
 import { showDay } from '../days/dayView';
 import { shortDate, weekdayDate } from '../format';
 import { goalBadge } from '../goal/badge';
@@ -423,9 +423,10 @@ function NoteInput(props: {
 }
 
 /**
- * The node's days, newest first: one row a day — «3 дек · ×N» (×N only when
- * N > 1) — and under it only the lines that say something; an approach
- * without a line is not drawn on its own. A click on a date turns day view
+ * The node's days, newest first: one row a day — «3 дек · ×N» for its own
+ * approaches (×N only when N > 1) and the names of the пункты below whose
+ * approaches say nothing, «Растяжка ×2, Длинные по субботам» — and under it
+ * only the lines that say something. A click on a date turns day view
  * on at it; a click on a line edits it.
  */
 function DaysList(props: { node: Node }) {
@@ -456,7 +457,7 @@ function DaysList(props: { node: Node }) {
                   onClick={() => showDay(day.date)}
                 >
                   {shortDate(day.date)}
-                  {strings.panel.dayCount(day.count)}
+                  {dayRowText(day)}
                 </button>
                 <Show when={day.lines.length > 0}>
                   <ul class="days__lines">

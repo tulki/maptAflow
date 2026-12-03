@@ -235,6 +235,8 @@ export const strings = {
     dayLabel: (date: string) => `${date}: показать этот день`,
     /** «· ×N» after the date: only when the day has more than one approach. */
     dayCount: (n: number) => (n > 1 ? ` · ×${n}` : ''),
+    /** « ×N» after a пункт's name in a day's row: only when N > 1. */
+    times: (n: number) => (n > 1 ? ` ×${n}` : ''),
     lineEdit: ', изменить строку',
     removed: (title: string) => `${title} (удалён)`,
     aboutGoal: 'Критерий и счётчик',
