@@ -193,6 +193,7 @@ export const strings = {
   /** The line of the days that tells a result did not happen. */
   days: {
     failed: (reason?: string) => (reason ? `Не вышло: ${reason}` : 'Не вышло'),
+    released: (reason?: string) => (reason ? `Отпущено: ${reason}` : 'Отпущено'),
   },
 
   list: {
@@ -201,8 +202,9 @@ export const strings = {
     addLabel: (parent: string) => `Добавить ${ITEM.acc} в «${parent}»`,
     inputLabel: `Название ${ITEM.gen}`,
     inputHint: 'Enter — следующий, Tab — внутрь предыдущего, Shift+Tab — выше, Esc — отмена',
-    mark: (title: string) => `Отметить «${title}»`,
-    count: (title: string) => `Засчитать сегодня «${title}»`,
+    /** The glyph's button: on the day shown («сегодня», «2 дек»). */
+    mark: (title: string, day: string) => `Отметить ${day} «${title}»`,
+    count: (title: string, day: string) => `Засчитать ${day} «${title}»`,
     cantNest: `Сюда ${ITEM.acc} не вложить.`,
   },
 
@@ -223,9 +225,20 @@ export const strings = {
     counts: 'Каждый раз даёт цели',
     lessWeight: 'Меньше',
     moreWeight: 'Больше',
-    mark: 'Отметить',
-    /** On a result of a goal with a counter: it happened today, +1. */
-    count: 'Засчитать сегодня',
+    /** The day the panel acts on, when it is today. */
+    today: 'сегодня',
+    /** The main button on the day shown: a пункт and a result. */
+    markOn: (day: string) => `Отметить ${day}`,
+    countOn: (day: string) => `Засчитать ${day}`,
+    /** Under a result: a try of that day that did not happen, +0. */
+    missedOn: (day: string) => `Не вышло ${day}…`,
+    /** «−1» beside «×N» of the day shown. */
+    takeBackLabel: (day: string) => `Убрать один подход за ${day}`,
+    takeBackAsk: (text: string) => `Удалить запись «${text}»?`,
+    takeBackYes: 'Удалить',
+    /** In «⋯ ещё» of a result: for good, with a reason. */
+    letGo: 'Отпустить',
+    released: 'Отпущено',
     note: 'Что запомнилось',
     notePlaceholder: 'Что запомнилось — можно пропустить',
     noteSaved: 'Сохранено',
@@ -237,16 +250,16 @@ export const strings = {
     /** « ×N» after a пункт's name in a day's row: only when N > 1. */
     times: (n: number) => (n > 1 ? ` ×${n}` : ''),
     lineEdit: ', изменить строку',
+    /** An own approach without a line: a click writes into it. */
+    noLine: 'без записи…',
     removed: (title: string) => `${title} (удалён)`,
     aboutGoal: 'Критерий и счётчик',
     notes: 'Заметки',
     notesEmpty: 'нет',
     docs: 'Документы',
-    resultFailed: 'Не вышло',
     goalDone: 'Пройдено',
     goalLetGo: 'Отпустить',
     reopen: 'Открыть снова',
-    closed: 'Закрыт',
     notReached: (points: number, target: number) =>
       `Пока ${points} из ${target}. «Пройдено» станет доступно, когда засчитается ${target}: каждый раз, когда результат случается, — +1. Можно изменить счётчик.`,
     notReachedNoCounter: '«Пройдено» станет доступно, когда результат случится: отметьте его.',
@@ -304,6 +317,13 @@ export const strings = {
     loadHint: 'Копия сливается с данными здесь: ничего не теряется.',
     badFile: 'Это не файл maptA (.mapta).',
     issues: 'Требует внимания',
+    removed: 'Удалённое',
+    noRemoved: 'Ничего не удалено.',
+    /** «Пробежать 10 марафонов · удалено 2 дек · 5 дн.» */
+    removedMeta: (goal: string | undefined, on: string | undefined, days: number) =>
+      [goal, on && `удалено ${on}`, `${days} дн.`].filter(Boolean).join(' · '),
+    restore: 'Вернуть',
+    restored: (title: string) => `Возвращено: ${title}`,
     events: (n: number) => `Событий в журнале: ${n}`,
   },
 
@@ -314,20 +334,24 @@ export const strings = {
     /** A result of a goal with a counter happened: «+1 к цели». */
     counted: (n: number) => `+${n} к цели`,
     closed: (title: string) => `Закрыто: ${title}`,
+    missed: (title: string) => `Не вышло: ${title} · +0`,
+    takenBack: (title: string) => `−1: ${title}`,
     reopened: (title: string) => `Открыто снова: ${title}`,
     goalCreated: (title: string) => `Новая цель: ${title}`,
     copied: 'Скопировано',
     copyFailed: 'Не получилось скопировать — выделите текст и скопируйте вручную.',
   },
 
-  /** The reason sheet: «Не вышло» of a result, «Отпустить» of a goal. */
+  /** The reason sheet: «Не вышло» of a result on a day; «Отпустить» a result or a goal. */
   reasonSheet: {
-    failedTitle: (title: string) => `Не вышло: «${title}»`,
+    missedTitle: (day: string, title: string) => `Не вышло ${day}: «${title}»`,
+    missedHint: 'Одной строкой. В счётчик +0, результат остаётся открытым — это попытка дня.',
+    missedSubmit: 'Не вышло',
     letGoTitle: (title: string) => `Отпустить цель «${title}»`,
+    letGoResultTitle: (title: string) => `Отпустить «${title}» — больше не идти к нему`,
     reason: 'Почему?',
     reasonHint: 'Одной строкой. Причина останется в днях цели — это не обнуление, а след поиска.',
     cancel: 'Отмена',
-    failedSubmit: 'Не вышло',
     letGoSubmit: 'Отпустить',
   },
 
@@ -337,7 +361,8 @@ export const strings = {
 
   /** The node's mono line and glyph words (ui/goal/look.ts, docs/design/v3). */
   look: {
-    failed: (reason: string) => `не вышло · ${reason}`,
+    /** A result let go for good (an older «Не вышло» too). */
+    released: (reason: string) => (reason ? `отпущено · ${reason}` : 'отпущено'),
     /** The approaches of the day shown, when more than one. */
     times: (count: number) => `×${count}`,
     /**
@@ -404,14 +429,14 @@ export const strings = {
       '• «Дерево» — пути к цели. Одна строка — один узел, вложенность — 2 пробела.',
       '  Формат строки: - Название #код · пометки',
       '  #код — постоянный номер узла.',
-      `  Пометки: ${counts ? '«результат» — засчитывается в счётчик, «+N» — вес; ' : ''}«не вышло 14 окт: причина» — не случилось. Без пометок — обычный пункт.`,
+      `  Пометки: ${counts ? '«результат» — засчитывается в счётчик, «+N» — вес; ' : ''}«отпущено 14 окт: причина» — человек решил больше не идти к этому. Без пометок — обычный пункт.`,
       ...(counts
         ? [
             '  Результат — то, что засчитывается в цель, когда случается: победа, забег, поход в зал. Отметка на результате значит «это случилось» — каждый подход +1. Разовое событие (конкретный турнир) отмечают один раз. Подготовку отмечают на обычных пунктах. Не делай пунктов вида «набрать 10 побед» — каждая победа станет отметкой на результате.',
           ]
         : []),
       '• «· 14 дн., последний 1 дек» — сколько дней человек занимался узлом.',
-      '• «Дни» — когда человек занимался узлом и что запомнил. Это факты, не план.',
+      '• «Дни» — когда человек занимался узлом и что запомнил. «Не вышло: причина» — попытка этого дня не удалась; это не конец, узел открыт. Это факты, не план.',
     ],
     /** «КАК ОТВЕЧАТЬ», after the days. */
     answerRules: (counts: boolean): string[] => {
@@ -465,7 +490,7 @@ export const strings = {
      * How a result ended: the word, then the date and the reason, if any. A
      * result has no «Готово» any more: one an older file closed so is «засчитано».
      */
-    nodeStatus: { done: 'засчитано', failed: 'не вышло', dropped: 'закрыт' } as Record<
+    nodeStatus: { done: 'засчитано', failed: 'отпущено', dropped: 'отпущено' } as Record<
       string,
       string
     >,

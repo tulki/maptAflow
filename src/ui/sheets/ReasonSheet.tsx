@@ -1,17 +1,21 @@
 import { createSignal, onMount, Show } from 'solid-js';
-import type { Id } from '../../core/model';
+import type { Id, LocalDate } from '../../core/model';
 import { withUndo } from '../actions';
 import { Sheet, type CloseSheet as Close } from '../components/Sheet';
 import { useApp } from '../context';
 import { refusalText, strings } from '../strings';
 
 /**
- * «Не вышло» of a result and «Отпустить» of a goal: one line of reason, then
- * the node is closed (`failed` / `dropped`, model D4).
+ * One line of reason, required. `missed` — «Не вышло» of a result on one day
+ * (`date`): an approach marked `failed`, +0, the node stays open. `dropped` —
+ * «Отпустить» a result or a goal for good (model D4).
  */
 export function ReasonSheet(props: {
   nodeId: Id;
-  status: 'failed' | 'dropped';
+  kind: 'missed' | 'dropped';
+  /** The day of `missed`; its words («сегодня», «2 дек»). */
+  date?: LocalDate;
+  dayText?: string;
   onClose: () => void;
 }) {
   const app = useApp();
@@ -21,7 +25,15 @@ export function ReasonSheet(props: {
   let input!: HTMLInputElement;
   onMount(() => input.focus());
 
-  const failed = () => props.status === 'failed';
+  const missed = () => props.kind === 'missed';
+  const title = () => {
+    const n = node();
+    if (!n) return '';
+    if (missed()) return strings.reasonSheet.missedTitle(props.dayText ?? '', n.title);
+    return n.type === 'goal'
+      ? strings.reasonSheet.letGoTitle(n.title)
+      : strings.reasonSheet.letGoResultTitle(n.title);
+  };
 
   const submit = async (close: Close) => {
     const n = node();
@@ -31,10 +43,19 @@ export function ReasonSheet(props: {
       input.focus();
       return;
     }
-    const [id, status, why] = [props.nodeId, props.status, reason()];
-    const result = await withUndo(app, strings.toast.closed(n.title), [
-      () => app.commands.close(id, status, why),
-    ]);
+    const [id, why] = [props.nodeId, reason()];
+    const date = props.date;
+    const result = missed()
+      ? await withUndo(app, strings.toast.missed(n.title), [
+          () =>
+            app.commands.markMissed(
+              id,
+              date === undefined ? { reason: why } : { date, reason: why },
+            ),
+        ])
+      : await withUndo(app, strings.toast.closed(n.title), [
+          () => app.commands.close(id, 'dropped', why),
+        ]);
     if (!result.ok) {
       setError(refusalText(result.error));
       return;
@@ -55,9 +76,7 @@ export function ReasonSheet(props: {
           }}
         >
           <h2 id="reason-title" class="sheet__title">
-            {failed()
-              ? strings.reasonSheet.failedTitle(node()?.title ?? '')
-              : strings.reasonSheet.letGoTitle(node()?.title ?? '')}
+            {title()}
           </h2>
           <div class="field-v2">
             <label class="field-v2__label" for="reason-input">
@@ -77,7 +96,7 @@ export function ReasonSheet(props: {
               }}
             />
             <p id="reason-hint" class="sheet__hint">
-              {strings.reasonSheet.reasonHint}
+              {missed() ? strings.reasonSheet.missedHint : strings.reasonSheet.reasonHint}
             </p>
           </div>
           <Show when={error() && error() !== strings.reasonSheet.reason}>
@@ -90,7 +109,7 @@ export function ReasonSheet(props: {
               {strings.reasonSheet.cancel}
             </button>
             <button type="submit" class="pill pill--ink">
-              {failed() ? strings.reasonSheet.failedSubmit : strings.reasonSheet.letGoSubmit}
+              {missed() ? strings.reasonSheet.missedSubmit : strings.reasonSheet.letGoSubmit}
             </button>
           </div>
         </form>

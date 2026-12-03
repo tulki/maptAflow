@@ -258,7 +258,9 @@ The mark ID is a UUIDv5 with namespace `4f4caace-30a8-454b-8335-508af486346e` an
 | `entries` | MUST | Array, possibly empty. |
 | `removed` | MAY | Soft removal. |
 
-Entry fields: `id` (MUST), `at` (MUST), `title` (MAY), `note` (MAY), `removed` (MAY), `ext` (MAY).
+Entry fields: `id` (MUST), `at` (MUST), `title` (MAY), `note` (MAY), `failed` (MAY), `removed` (MAY), `ext` (MAY).
+
+`failed` (boolean, MAY; absent = `false`) marks a **try that did not happen that day** ("Не вышло"): the person went for it and it did not work out. It is used on `leading` nodes; its reason is in `note`, which SHOULD be non-empty. The node keeps its status. A `failed` entry is still a visible entry (7.3: the day was worked), but it is never an approach of progress (9). Writers SHOULD write the field only when `true`. Files without it read exactly as before; a reader that does not know it keeps it (4.4) and would count such an entry as an ordinary approach.
 
 ### 7.3 Planned and done
 
@@ -321,9 +323,9 @@ A mark on a `leading` node means **it happened**: every entry is one time it hap
 - is not removed, and its target is not removed;
 - has no `leading` ancestor in the tree where it is counted,
 
-of **max(approaches, own status `done` ? 1 : 0) × `weight`**, where *approaches* is the number of visible entries in the node's visible marks (for a link: its target's), not counting the one entry that closing it as `done` adds (T4, below) — that entry has the closing time, `closed_at`; if several entries share that time, only one is left out.
+of **max(approaches, own status `done` ? 1 : 0) × `weight`**, where *approaches* is the number of visible entries without `failed: true` (7.2) in the node's visible marks (for a link: its target's), not counting the one entry that closing it as `done` adds (T4, below) — that entry has the closing time, `closed_at`; if several entries share that time, only one is left out.
 
-Only what happened **after the node became `leading`** counts: if the log has a `node.type` event that made it `leading`, only entries with `at` at or after the last such event are approaches, and own status `done` gives "at least once" only if `closed_at` is at or after it too. A node created as `leading` counts everything. The moment is read from the log; nothing is added to the file. Marks made while the node was another type stay effort.
+Only what happened **while the node was `leading`** counts. An entry is an approach only if the node was `leading` at the entry's `at`, and own status `done` gives "at least once" only if it was `leading` at `closed_at`. The type at a moment is read from the node's `node.type` events in the log (ordered as in 10.4): the last such event with `at` at or before the moment gives it (`to`); before the first one, its `from`; a node with no such event has its current type all along. Nothing is added to the file. So marks made while the node was another type stay effort for good, and turning a result into another type and back again gives back the count it had: result → пункт → result counts the approaches made in both periods as a result, and none from the period in between.
 
 So a result marked three times counts 3 × `weight`; closing it as `done` adds nothing more; a result closed as `done` without other entries counts once (older files give the same numbers as before); `failed` and `dropped` keep what was counted; reopening keeps it too. Marks on any other type never count. (The app no longer offers closing a `leading` node as `done`: it counts by marks. Files may still hold such nodes; they count as above.)
 

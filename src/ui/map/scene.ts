@@ -569,7 +569,7 @@ export class MapScene {
     // A node of the tree: glyph, title and a mono line, on paper.
     const node = model.snapshot.byId[item.id as Id] as Node;
     const day = model.day.get(node.id);
-    const look = glyphOf(node, day !== undefined);
+    const look = glyphOf(node, day);
     const face = faceOf(node);
     const meta = metaOf(model.snapshot, node.id, day);
 

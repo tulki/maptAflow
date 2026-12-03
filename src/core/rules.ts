@@ -329,6 +329,21 @@ export function canMark(snapshot: Snapshot, nodeId: Id, date: LocalDate): RuleRe
   return isLocalDate(date) ? OK : fail('badDate', 'Неверная дата.');
 }
 
+/** «Не вышло» of a day: only on a result, with a reason. */
+export function canMarkMissed(
+  snapshot: Snapshot,
+  nodeId: Id,
+  date: LocalDate,
+  reason: string,
+): RuleResult {
+  const result = canMark(snapshot, nodeId, date);
+  if (!result.ok) return result;
+  if (snapshot.byId[nodeId]?.type !== 'leading') {
+    return fail('statusNotAllowed', '«Не вышло» бывает только у результата.');
+  }
+  return isBlank(reason) ? fail('reasonRequired', 'Напишите почему — хватит одного слова.') : OK;
+}
+
 /** Like `canMark`, and no mark for that node and date yet (T2). */
 export function canPlan(snapshot: Snapshot, nodeId: Id, date: LocalDate): RuleResult {
   const result = canMark(snapshot, nodeId, date);

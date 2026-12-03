@@ -1803,6 +1803,11 @@ body {
   padding: 0;
 }
 
+.day-bar__arrow:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
 .day-bar__date {
   display: inline-flex;
   align-items: center;
@@ -1895,6 +1900,29 @@ body {
   gap: var(--space-2);
 }
 
+.mark-box__day {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.mark-box__times {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-item);
+  color: var(--accent);
+}
+
+.mark-box__minus {
+  min-width: var(--touch);
+  font-family: var(--font-mono);
+}
+
+.mark-box__missed {
+  align-self: flex-start;
+}
+
 .mark-box__note {
   width: 100%;
 }
@@ -1956,7 +1984,8 @@ body {
   cursor: text;
 }
 
-.days__line--failed .days__text {
+.days__line--missed .days__text,
+.days__line--released .days__text {
   color: var(--signal-ink);
 }
 
@@ -1967,6 +1996,10 @@ body {
 .days__text {
   flex-basis: 100%;
   overflow-wrap: anywhere;
+}
+
+.days__text--empty {
+  color: var(--ink-3);
 }
 
 /* «Для ИИ». */
@@ -2053,4 +2086,18 @@ body {
     flex-wrap: wrap;
     padding: var(--space-3) var(--space-4);
   }
+}
+
+/* «Удалённое» in «Данные и копии». */
+.removed-list__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--touch);
+}
+
+.removed-list__item > span {
+  display: flex;
+  flex-direction: column;
 }

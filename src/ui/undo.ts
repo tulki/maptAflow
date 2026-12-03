@@ -8,6 +8,8 @@ import type { Id, MaptaEvent, Snapshot } from '../core/model';
 export type UndoStep =
   | { kind: 'removeEntry'; mark: Id; entry: Id }
   | { kind: 'removeMark'; mark: Id }
+  | { kind: 'restoreEntry'; mark: Id; entry: Id }
+  | { kind: 'restoreMark'; mark: Id }
   | { kind: 'reopen'; node: Id }
   | { kind: 'remove'; node: Id }
   | { kind: 'move'; node: Id; parent: Id }
@@ -30,6 +32,14 @@ export function undoSteps(before: Snapshot, events: readonly MaptaEvent[]): Undo
         if (!was || was.removed) hideMarks.add(event.target);
         break;
       }
+      case 'mark.entry.removed': {
+        const { entry } = event.data as { entry: Id };
+        steps.push({ kind: 'restoreEntry', mark: event.target, entry });
+        break;
+      }
+      case 'mark.removed':
+        steps.push({ kind: 'restoreMark', mark: event.target });
+        break;
       case 'mark.planned':
       case 'mark.restored':
         hideMarks.add(event.target);
@@ -65,6 +75,8 @@ export function undoSteps(before: Snapshot, events: readonly MaptaEvent[]): Undo
 export interface UndoCommands {
   removeEntry: (mark: Id, entry: Id) => Promise<unknown>;
   removeMark: (mark: Id) => Promise<unknown>;
+  restoreEntry: (mark: Id, entry: Id) => Promise<unknown>;
+  restoreMark: (mark: Id) => Promise<unknown>;
   reopen: (node: Id) => Promise<unknown>;
   remove: (node: Id) => Promise<unknown>;
   move: (node: Id, parent: Id) => Promise<unknown>;
@@ -80,6 +92,12 @@ export async function runUndo(commands: UndoCommands, steps: readonly UndoStep[]
         break;
       case 'removeMark':
         await commands.removeMark(step.mark);
+        break;
+      case 'restoreEntry':
+        await commands.restoreEntry(step.mark, step.entry);
+        break;
+      case 'restoreMark':
+        await commands.restoreMark(step.mark);
         break;
       case 'reopen':
         await commands.reopen(step.node);

@@ -7,7 +7,7 @@ import type { GoalNode, Id, LocalDate, Node, Snapshot, Timestamp } from '../../c
 import { countedEntries, countedNodes, occurrences, progress } from '../../core/progress';
 import { localDateOf } from '../../core/time';
 import { children } from '../../core/tree';
-import { daysOf } from '../days/days';
+import { daysOf, lineText } from '../days/days';
 import { hasCounter } from '../goal/look';
 import { strings } from '../strings';
 
@@ -63,7 +63,7 @@ function dateText(date: LocalDate, today?: LocalDate): string {
   return today && today.slice(0, 4) !== date.slice(0, 4) ? `${short} ${year}` : short;
 }
 
-/** «не вышло 14 окт: травма», «засчитано 22 сен» (an old «Готово»). */
+/** «отпущено 14 окт: травма» (an older «Не вышло» too), «засчитано 22 сен» (an old «Готово»). */
 function ended(
   word: string,
   node: { closed_at?: Timestamp; reason?: string },
@@ -160,7 +160,9 @@ function dayLines(
     for (const line of day.lines) {
       const title = line.removed ? t.removed(line.title) : line.title;
       const item = byNode.get(line.node) ?? { title, texts: [], added: 0 };
-      if (line.text) item.texts.push(oneLine(line.text));
+      // «Не вышло: причина» of a day; else the person's line.
+      const text = line.kind === 'missed' ? lineText(line) : line.text;
+      if (text) item.texts.push(oneLine(text));
       const tally = counted.get(line.node);
       if (tally && line.entry && tally.entries.has(line.entry)) item.added += tally.weight;
       byNode.set(line.node, item);

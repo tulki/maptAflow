@@ -5,7 +5,8 @@ import { strings } from '../strings';
 
 /**
  * The day shown, above the map and the list (simplified UI, item 10):
- * ← date →, today by default. The arrows go a day back or on; «Сегодня»
+ * ← date →, today by default. The arrows go a day back or on (never past
+ * today: a future day cannot be chosen); «Сегодня»
  * comes back. There is nothing to turn on or off.
  */
 export function DayBar() {
@@ -26,6 +27,7 @@ export function DayBar() {
         type="button"
         class="day-bar__arrow"
         aria-label={strings.day.next}
+        disabled={isToday()}
         onClick={() => shiftDay(1)}
       >
         →

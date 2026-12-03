@@ -12,7 +12,7 @@ import {
 import { Portal } from 'solid-js/web';
 import type { Id, MaptaEvent } from '../../core/model';
 import { canMove } from '../../core/rules';
-import { markNode, withUndo } from '../actions';
+import { markOnShownDay, withUndo } from '../actions';
 import { useApp } from '../context';
 import { marksOfDay } from '../days/days';
 import { shownDay } from '../days/dayView';
@@ -639,9 +639,9 @@ export function MapView(props: {
         return;
       }
       case ' ': {
-        // Space marks the selected node today (the goal itself too).
+        // Space marks the selected node on the day shown (the goal itself too).
         e.preventDefault();
-        if (selected) await markNode(app, selected);
+        if (selected) await markOnShownDay(app, selected);
         return;
       }
       case '?':

@@ -66,6 +66,33 @@ describe('.mapta read/write', () => {
     expect(progress(back.snapshot, g)).toBe(1);
   });
 
+  it('keeps «Не вышло» of a day: an optional entry field, +0; files without it read as before', () => {
+    const w = new World();
+    const g = w.goal('Турниры', 10);
+    const cup = w.add(g, 'leading', 'Турнир');
+    w.run((c) => cmd.markDone(c, cup, {}));
+    w.run((c) => cmd.markMissed(c, cup, { reason: 'проиграл' }));
+    const back = readMapta(
+      writeMapta({ manifest, snapshot: w.snapshot, events: w.events, blobs: {} }),
+    );
+    expect(back.issues).toEqual([]);
+    const entries = back.snapshot.marks[markId(cup, w.today)]!.entries;
+    expect(entries.map((e) => [e.failed ?? false, e.note])).toEqual([
+      [false, undefined],
+      [true, 'проиграл'],
+    ]);
+    // The field is written only when true: an older file has no such field.
+    const files = unzipSync(
+      writeMapta({ manifest, snapshot: w.snapshot, events: w.events, blobs: {} }),
+    );
+    const marks = JSON.parse(strFromU8(files['marks.json']!)) as {
+      entries: Record<string, unknown>[];
+    }[];
+    expect(marks[0]!.entries[0]).not.toHaveProperty('failed');
+    expect(marks[0]!.entries[1]).toHaveProperty('failed', true);
+    expect(progress(back.snapshot, g)).toBe(1);
+  });
+
   it('writes readable JSON and Markdown, deflated, with photos stored', () => {
     const { w, photo } = sampleWorld();
     const bytes = writeMapta({

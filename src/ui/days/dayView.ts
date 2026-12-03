@@ -7,6 +7,8 @@ import { createSignal } from 'solid-js';
 import type { LocalDate } from '../../core/model';
 import { addDays } from '../../core/time';
 import { today } from '../context';
+import { shortDate } from '../format';
+import { strings } from '../strings';
 
 /** A day other than today, or `null`: today, whatever the date is now. */
 const [picked, setPicked] = createSignal<LocalDate | null>(null);
@@ -17,12 +19,15 @@ export const shownDay = (): LocalDate => picked() ?? today();
 /** Is the day shown today? */
 export const isToday = (): boolean => shownDay() === today();
 
-/** Show `date` (a click on a date in the panel). */
+/** «сегодня» or «2 дек»: the day the panel, the list and the map act on. */
+export const dayWord = (): string => (isToday() ? strings.panel.today : shortDate(shownDay()));
+
+/** Show `date` (a click on a date in the panel). A future day cannot be shown. */
 export function showDay(date: LocalDate): void {
-  setPicked(date === today() ? null : date);
+  setPicked(date >= today() ? null : date);
 }
 
-/** ← and →: the day before or after. */
+/** ← and →: the day before or after; → stops at today. */
 export function shiftDay(days: number): void {
   showDay(addDays(shownDay(), days));
 }
