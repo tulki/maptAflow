@@ -62,7 +62,10 @@ export class MapScene {
   private contentState = '';
   private camScale = 1;
   private cam: Camera = { x: 0, y: 0, scale: 1 };
-  /** Top left of the cached picture in map units (Pixi floors its bounds), while it is cached. */
+  /**
+   * Top left of the cached picture in map units (Pixi floors its bounds), while
+   * it is cached; the world is placed so that this point is on a device pixel.
+   */
   private cacheOrigin?: { x: number; y: number };
   /** Texture pixels per map pixel of every word (see `labelResolution`). */
   private labelRes = labelResolution(1, globalThis.devicePixelRatio || 1);
@@ -233,14 +236,16 @@ export class MapScene {
   }
 
   /**
-   * Move the world to the camera. While the content is a cached picture, its
-   * top left goes to a whole device pixel (under half a pixel away), so the
-   * picture is shown texel for pixel instead of being smoothed.
+   * Move the world to the camera, always on whole device pixels (under half a
+   * pixel away). While the content is a cached picture, its top left goes to
+   * a whole device pixel, so it is shown texel for pixel instead of being
+   * smoothed. Drawn live, the world's own origin does: a pan then moves every
+   * card and word by whole pixels, so the words (`roundPixels`) never jump
+   * against their cards.
    */
   private place(): void {
-    const { x, y } = this.cacheOrigin
-      ? snapWorld(this.cam, this.cacheOrigin, this.app.renderer.resolution)
-      : this.cam;
+    const origin = this.cacheOrigin ?? { x: 0, y: 0 };
+    const { x, y } = snapWorld(this.cam, origin, this.app.renderer.resolution);
     this.world.position.set(x, y);
   }
 

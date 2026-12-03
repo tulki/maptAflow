@@ -1,6 +1,6 @@
 /**
  * Pixel arithmetic of the map canvas: words drawn at the size they are shown,
- * the cached picture on whole device pixels, the canvas backing store matching
+ * the world (and the cached picture) on whole device pixels, the canvas backing store matching
  * the pixels the browser shows it on. Pure; tested in Node.
  */
 
@@ -18,9 +18,11 @@ export function labelResolution(scale: number, dpr: number): number {
 }
 
 /**
- * The world position that puts a cached picture starting at `origin` (map
- * units, whole numbers as Pixi floors them) on whole device pixels. Moves the
- * world by less than half a device pixel.
+ * The world position that puts the map point `origin` on a whole device
+ * pixel, moving the world by less than half a device pixel. While the map is
+ * a cached picture, `origin` is its top left (whole map units, as Pixi floors
+ * them); drawn live, it is the world's own origin `{ x: 0, y: 0 }`, so a pan
+ * moves everything by whole pixels and no word jumps against its card.
  */
 export function snapWorld(
   cam: { x: number; y: number; scale: number },

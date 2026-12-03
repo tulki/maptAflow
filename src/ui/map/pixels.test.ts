@@ -37,6 +37,20 @@ describe('snapWorld', () => {
     }
   });
 
+  it('drawn live, puts the world itself on whole device pixels', () => {
+    for (const dpr of [1, 1.25, 1.5, 2]) {
+      const origin = { x: 0, y: 0 };
+      const cam = { x: 335.742, y: 54.153, scale: 0.7 };
+      // A slow pan: 0.3 CSS px a frame.
+      for (let i = 0; i < 20; i++) {
+        const at = snapWorld({ ...cam, x: cam.x + 0.3 * i }, origin, dpr);
+        onDevicePixels(at.x, dpr);
+        onDevicePixels(at.y, dpr);
+        expect(Math.abs(at.x - (cam.x + 0.3 * i))).toBeLessThanOrEqual(0.5 / dpr + 1e-9);
+      }
+    }
+  });
+
   it('keeps a position that is already on the grid', () => {
     expect(snapWorld({ x: 100, y: 20, scale: 1 }, { x: -10, y: -5 }, 2)).toEqual({ x: 100, y: 20 });
   });
