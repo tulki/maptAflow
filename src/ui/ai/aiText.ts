@@ -1,73 +1,143 @@
 /**
- * «Для ИИ» (simplified UI, item 13): a goal as plain text — the tree, then
- * every mark by date (date, пункт, time, line). Deleted пункты are left out
- * of the tree but keep their marks. Pure; tested in Node.
+ * «Для ИИ»: a goal as text an AI reads without explanations (contract:
+ * docs/ai-format.md). A short header, the goal, «## Дерево» with a #код on
+ * every node, «## Дни» with every mark, newest first. Pure; tested in Node.
  */
-import type { Id, MaptaEvent, Node, Snapshot } from '../../core/model';
+import type { GoalNode, Id, LocalDate, Node, Snapshot } from '../../core/model';
 import { progress } from '../../core/progress';
+import { localDateOf } from '../../core/time';
 import { children } from '../../core/tree';
-import { goalBadge } from '../goal/badge';
-import { hasCounter, kindOf } from '../goal/look';
-import { daysOf, lineText } from '../days/days';
-import { shortTime } from '../format';
+import { daysOf } from '../days/days';
+import { hasCounter } from '../goal/look';
 import { strings } from '../strings';
 
 const t = strings.ai;
 
-function nodeLine(snapshot: Snapshot, node: Node, counts: boolean): string {
-  if (kindOf(node) !== 'result' || node.type !== 'leading') return node.title;
-  const parts = [t.result];
-  if (counts) parts.push(t.weight(node.weight ?? 1));
-  if (node.status === 'done') parts.push(t.done);
-  else if (node.status === 'failed') parts.push(t.failed(node.reason ?? ''));
-  else if (node.status === 'dropped') parts.push(t.closed(node.reason ?? ''));
-  return `${node.title} (${parts.join(', ')})`;
+/** Two spaces a level, in the export and as the parser's default. */
+export const INDENT = '  ';
+
+/** The nodes of the tree as the export shows them: not deleted, in order, with depth. */
+export function treeNodes(snapshot: Snapshot, goalId: Id): { node: Node; depth: number }[] {
+  const out: { node: Node; depth: number }[] = [];
+  const visit = (parent: Id, depth: number) => {
+    for (const child of children(snapshot, parent)) {
+      if (child.removed) continue;
+      out.push({ node: child, depth });
+      visit(child.id, depth + 1);
+    }
+  };
+  visit(goalId, 0);
+  return out;
 }
 
-function treeLines(snapshot: Snapshot, parent: Id, depth: number, counts: boolean): string[] {
+const compact = (id: Id) => id.replace(/-/g, '').toLowerCase();
+
+/**
+ * The #код of each id: its last 4 hex digits, longer for ids that share them
+ * until they differ. The end of the id, not its start: a UUIDv7 starts with
+ * the time it was made, so the nodes of one goal share their first digits.
+ */
+export function nodeCodes(ids: readonly Id[]): Map<Id, string> {
+  const hex = new Map(ids.map((id) => [id, compact(id)]));
+  const codes = new Map<Id, string>();
+  for (const [id, h] of hex) {
+    let length = Math.min(4, h.length);
+    for (const [other, o] of hex) {
+      if (other === id) continue;
+      while (length < h.length && o.endsWith(h.slice(-length))) length += 1;
+    }
+    codes.set(id, h.slice(-length));
+  }
+  return codes;
+}
+
+/** Does the #код (as written, any case) name this id? */
+export function codeMatches(id: Id, code: string): boolean {
+  return compact(id).endsWith(code.toLowerCase());
+}
+
+/** «1 дек»; with the year when it is not this year's. */
+function dateText(date: LocalDate, today?: LocalDate): string {
+  const [year, month, day] = date.split('-').map(Number) as [number, number, number];
+  const short = strings.dates.short(month, day);
+  return today && today.slice(0, 4) !== date.slice(0, 4) ? `${short} ${year}` : short;
+}
+
+function nodeLine(node: Node, code: string, counts: boolean): string {
+  const parts = [`${node.title} #${code}`];
+  if (node.type === 'leading') {
+    if (counts) parts.push(t.result);
+    if (node.status === 'done') parts.push(t.done);
+    else if (node.status === 'failed') parts.push(t.failed(node.reason));
+    else if (node.status === 'dropped') parts.push(t.closed(node.reason));
+  }
+  return parts.join(' · ');
+}
+
+const oneLine = (text: string) => text.replace(/\s*\n\s*/g, '; ').trim();
+
+/** One line a node a day: «1 дек — Тренировки: 12 км; тяжело». */
+function dayLines(snapshot: Snapshot, goalId: Id, today?: LocalDate): string[] {
   const out: string[] = [];
-  for (const child of children(snapshot, parent)) {
-    if (child.removed) continue;
-    out.push(`${'  '.repeat(depth)}- ${nodeLine(snapshot, child, counts)}`);
-    out.push(...treeLines(snapshot, child.id, depth + 1, counts));
+  for (const day of daysOf(snapshot, goalId)) {
+    const byNode = new Map<Id, { title: string; texts: string[] }>();
+    for (const line of day.lines) {
+      const title = line.removed ? t.removed(line.title) : line.title;
+      const item = byNode.get(line.node) ?? { title, texts: [] };
+      if (line.text) item.texts.push(oneLine(line.text));
+      byNode.set(line.node, item);
+    }
+    const date = dateText(day.date, today);
+    for (const { title, texts } of byNode.values()) {
+      out.push(texts.length > 0 ? `${date} — ${title}: ${texts.join('; ')}` : `${date} — ${title}`);
+    }
   }
   return out;
 }
 
-export function goalText(
-  snapshot: Snapshot,
-  goalId: Id,
-  events: readonly MaptaEvent[] = [],
-): string {
+/**
+ * The whole goal as text. `today` adds the year to dates of other years;
+ * without it dates have no year.
+ */
+export function goalText(snapshot: Snapshot, goalId: Id, today?: LocalDate): string {
   const goal = snapshot.byId[goalId];
   if (!goal || goal.type !== 'goal') return '';
   const counts = hasCounter(snapshot, goalId);
-  const out: string[] = [`${t.goal}: ${goal.title}`, `${t.criterion}: ${goal.criterion}`];
-  if (counts)
-    out.push(`${t.counter}: ${strings.badge.of(progress(snapshot, goalId), goal.target)}`);
-  if (goal.why) out.push(`${t.why}: ${goal.why}`);
-  const badge = goalBadge(snapshot, goalId);
-  if (badge.kind === 'closed') {
-    const reason = goal.reason ? ` — «${goal.reason}»` : '';
-    out.push(`${t.state}: ${badge.text}${reason}`);
-  }
+  const nodes = treeNodes(snapshot, goalId);
+  const codes = nodeCodes(nodes.map(({ node }) => node.id));
 
-  out.push('', t.tree);
-  const tree = treeLines(snapshot, goalId, 0, counts);
-  out.push(...(tree.length > 0 ? tree : [t.empty]));
+  const out: string[] = [t.intro];
+  if (counts) out.push(t.rulesCounter);
+  out.push(t.rulesTree, ...t.rulesReply, '', `# ${goal.title}`);
+  out.push(...goalLines(snapshot, goal, counts, today));
 
-  out.push('', t.marks);
-  const days = daysOf(snapshot, goalId, events);
-  if (days.length === 0) out.push(t.empty);
-  for (const day of days) {
-    out.push(day.date);
-    for (const line of day.lines) {
-      const title = line.own ? t.goalItself : line.removed ? t.removed(line.title) : line.title;
-      const parts = [title, shortTime(line.at)];
-      const text = lineText(line);
-      if (text) parts.push(text.replace(/\s*\n\s*/g, ' / '));
-      out.push(`- ${parts.join(' · ')}`);
-    }
+  out.push('', `## ${t.tree}`);
+  for (const { node, depth } of nodes) {
+    out.push(`${INDENT.repeat(depth)}- ${nodeLine(node, codes.get(node.id) ?? '', counts)}`);
   }
-  return `${out.join('\n')}\n`;
+  if (nodes.length === 0) out.push(t.treeEmpty);
+
+  out.push('', `## ${t.days}`);
+  const days = dayLines(snapshot, goalId, today);
+  out.push(...(days.length > 0 ? days : [t.daysEmpty]));
+
+  out.push('', t.question, '');
+  return out.join('\n');
+}
+
+function goalLines(snapshot: Snapshot, goal: GoalNode, counts: boolean, today?: LocalDate) {
+  const out: string[] = [];
+  const why = goal.why?.trim();
+  if (why) out.push(`${t.why}: ${oneLine(why)}`);
+  if (goal.criterion.trim()) out.push(`${t.criterion}: ${oneLine(goal.criterion)}`);
+  if (counts) {
+    out.push(`${t.counter}: ${strings.badge.of(progress(snapshot, goal.id), goal.target)}`);
+  }
+  if (goal.status !== 'active') {
+    const word = t.goalStatus[goal.status] ?? goal.status;
+    const date = goal.closed_at ? ` ${dateText(localDateOf(goal.closed_at), today)}` : '';
+    const reason = goal.reason ? `: ${oneLine(goal.reason)}` : '';
+    out.push(`${t.status}: ${word}${date}${reason}`);
+  }
+  return out;
 }

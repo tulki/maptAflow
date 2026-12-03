@@ -2013,6 +2013,28 @@ body {
   overflow-wrap: anywhere;
 }
 
+.ai-view__actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.ai-view__answer {
+  font-family: var(--font-mono);
+  font-size: var(--fs-cap);
+  resize: vertical;
+}
+
+.ai-view__preview {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--ink-2);
+}
+
 /* A narrow screen (a phone's browser): the same layout, stacked. */
 @media (max-width: 767px) {
   .desktop,

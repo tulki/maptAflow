@@ -338,26 +338,58 @@ export const strings = {
     status: { done: 'готово', failed: 'не вышло' },
   },
 
-  /** «Для ИИ»: the goal as plain text (ui/ai/aiText.ts). */
+  /**
+   * «Для ИИ»: the goal as text for an AI (ui/ai/aiText.ts) and its answer
+   * pasted back (ui/ai/aiImport.ts). The contract is docs/ai-format.md: the
+   * words of the export and the markers the parser reads live here.
+   */
   ai: {
     title: 'Для ИИ',
-    hint: 'Дерево цели и все отметки по датам — вставьте в разговор с ИИ.',
+    hint: 'Скопируйте, вставьте в разговор с ИИ и допишите вопрос. Если ИИ предложит новые пункты — вставьте его ответ сюда.',
     copy: 'Скопировать',
-    goal: 'Цель',
-    criterion: 'Критерий',
-    counter: 'Счётчик',
+    paste: 'Вставить ответ',
+    answer: 'Ответ ИИ',
+    answerHint: 'Вставьте ответ целиком — maptA возьмёт из него только новые пункты.',
+    add: 'Добавить',
+    cancel: 'Отмена',
+    /** The export, line by line. */
+    intro: 'maptA — дневник цели. Как читать:',
+    rulesCounter: '• пункт — просто дело; результат — засчитывается в счётчик цели.',
+    rulesTree: '• вложенность — отступом. #код — номер узла, не меняй его.',
+    rulesReply: [
+      'Если предлагаешь новые пункты — верни раздел «Дерево» целиком,',
+      'новые строки пиши без #кода. Остальное maptA не примет.',
+    ],
     why: 'Зачем',
-    state: 'Состояние',
-    tree: 'Дерево:',
-    marks: 'Отметки по датам:',
-    empty: '(пусто)',
+    criterion: 'Дошёл, когда',
+    counter: 'Счётчик',
+    status: 'Статус',
+    goalStatus: { done: 'пройдено', failed: 'не вышло', dropped: 'отпущено' } as Record<
+      string,
+      string
+    >,
+    tree: 'Дерево',
+    days: 'Дни',
+    treeEmpty: '(пока пусто)',
+    daysEmpty: '(отметок пока нет)',
+    question: 'Мой вопрос:',
+    /** Markers after «·»; the parser reads `result` back. */
     result: 'результат',
-    weight: (n: number) => `+${n} к цели`,
     done: 'готово',
-    failed: (reason: string) => `не вышло: «${reason}»`,
-    closed: (reason: string) => (reason ? `закрыт: «${reason}»` : 'закрыт'),
-    goalItself: 'Цель',
+    failed: (reason?: string) => (reason ? `не вышло: ${reason}` : 'не вышло'),
+    closed: (reason?: string) => (reason ? `закрыт: ${reason}` : 'закрыт'),
     removed: (title: string) => `${title} (удалён)`,
+    /** The preview of an import. */
+    willAdd: (n: number) => `Добавится ${n}:`,
+    under: (parent: string, titles: string[]) => `под «${parent}» — ${titles.join(', ')}`,
+    nothingNew: 'В ответе нет новых пунктов.',
+    skippedUnknown: (n: number) =>
+      `${n} ${plural(n, 'строка пропущена', 'строки пропущено', 'строк пропущено')}: не нашёл, куда добавить.`,
+    skippedClosed: (n: number, title: string) =>
+      `${n} ${plural(n, 'строка пропущена', 'строки пропущено', 'строк пропущено')}: «${title}» уже закрыт, внутрь не добавляю.`,
+    skippedNoNest: (n: number, title: string) =>
+      `${n} ${plural(n, 'строка пропущена', 'строки пропущено', 'строк пропущено')}: внутрь «${title}» добавить нельзя.`,
+    added: (n: number) => `Добавлено из ответа ИИ: ${n}`,
   },
 
   /** «Карта» (docs/design/v2 §5). */
