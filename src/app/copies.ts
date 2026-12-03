@@ -174,24 +174,47 @@ const isAbort = (error: unknown) => (error as { name?: unknown } | null)?.name =
  * Offer the copy before «Стереть всё» and say what became of it: a file the
  * person picked where the browser has a save dialog, else the share sheet,
  * else a plain download. A cancelled dialog or share sheet is `cancelled`,
- * never a silent fall back to a download. Other refusals try the next way.
+ * never a silent fall back to a download; other refusals (`NotAllowedError`
+ * included) try the next way.
+ *
+ * The save dialog and the share sheet need the click that started this
+ * (transient user activation, about 5 s in Chrome), and building the zip of a
+ * large workspace can use it up. So the dialog opens first and the copy is
+ * built after the file is picked. Sharing needs the finished file, so there
+ * the copy comes first. A failure while building the copy rejects.
  */
-export async function deliverCopy(blob: Blob, fileName: string): Promise<CopyOutcome> {
+export async function deliverCopy(
+  makeCopy: () => Promise<Blob>,
+  fileName: string,
+): Promise<CopyOutcome> {
+  let made: Promise<Blob> | undefined;
+  const copy = () => (made ??= makeCopy());
+
   const picker = (globalThis as { showSaveFilePicker?: SaveFilePicker }).showSaveFilePicker;
   if (picker) {
+    let handle: Awaited<ReturnType<SaveFilePicker>> | undefined;
     try {
-      const handle = await picker({
+      handle = await picker({
         suggestedName: fileName,
         types: [{ description: 'maptA', accept: { [MAPTA_MEDIA_TYPE]: ['.mapta'] } }],
       });
-      const writable = await handle.createWritable();
-      await writable.write(blob);
-      await writable.close();
-      return 'saved';
     } catch (error) {
       if (isAbort(error)) return 'cancelled';
     }
+    if (handle) {
+      const blob = await copy();
+      try {
+        const writable = await handle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        return 'saved';
+      } catch {
+        // Not written: try the next way.
+      }
+    }
   }
+
+  const blob = await copy();
   const file = new File([blob], fileName, { type: blob.type });
   if (typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
     try {

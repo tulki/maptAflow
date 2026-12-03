@@ -39,7 +39,7 @@ export function WipeSheet(props: { summary: WipeSummary; onClose: () => void }) 
     try {
       const result = await saveCopyThenWipe({
         makeCopy: () => app.copies.saveCopy(),
-        deliver: (blob) => deliverCopy(blob, file),
+        deliver: (makeCopy) => deliverCopy(makeCopy, file),
         confirmDownloaded: () =>
           new Promise<boolean>((answer) => setStep({ kind: 'download', file, answer })),
         wipe: () => {

@@ -16,7 +16,11 @@ export type CopyOutcome =
 
 export interface SaveThenWipeSteps {
   makeCopy: () => Promise<Blob>;
-  deliver: (blob: Blob) => Promise<CopyOutcome>;
+  /**
+   * Offer the copy, building it with `makeCopy` when it is needed: after the
+   * save dialog, so the dialog still has the click that opened it.
+   */
+  deliver: (makeCopy: () => Promise<Blob>) => Promise<CopyOutcome>;
   /** After a plain download: ask the person whether the file is there. */
   confirmDownloaded: () => Promise<boolean>;
   wipe: () => Promise<void>;
@@ -25,13 +29,12 @@ export interface SaveThenWipeSteps {
 export type SaveThenWipeResult = 'wiped' | 'kept';
 
 /**
- * Make the copy, offer it, and wipe only when it was saved or shared, or the
- * person confirms the download. A failure while making or offering the copy
- * rejects without wiping.
+ * Offer the copy and wipe only when it was saved or shared, or the person
+ * confirms the download. A failure while making or offering the copy rejects
+ * without wiping.
  */
 export async function saveCopyThenWipe(steps: SaveThenWipeSteps): Promise<SaveThenWipeResult> {
-  const blob = await steps.makeCopy();
-  const outcome = await steps.deliver(blob);
+  const outcome = await steps.deliver(steps.makeCopy);
   const kept =
     outcome === 'saved' ||
     outcome === 'shared' ||
