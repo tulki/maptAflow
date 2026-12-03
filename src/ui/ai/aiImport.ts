@@ -24,49 +24,70 @@ export interface ReplyLine {
 }
 
 const LIST = /^([ \t]*)(?:[-*•+]|\d+[.)])[ \t]+(.*)$/;
+const MARKER = /^(?:[-*•+]|\d+[.)])[ \t]+/;
 const CODE = /(^|\s)#([0-9a-f]{4,32})(?=\s|·|$)/i;
-const HEADING = /^\s*#{1,6}\s+(.*)$/;
+const HEADING = /^\s*#{1,6}\s/;
 const FENCE = /^\s*(```|~~~)/;
 
 const width = (space: string) => [...space].reduce((n, c) => n + (c === '\t' ? 4 : 1), 0);
 
+/** The words of a line without #, ** and a closing colon: «## **Дерево:**» → «дерево». */
+const bare = (line: string) =>
+  norm(
+    line
+      .replace(/\*\*/g, '')
+      .replace(/^\s*#*\s*/, '')
+      .replace(/:\s*$/, ''),
+  );
+
+/** «Почему так:» — a line that opens something else. */
+const opens = (line: string) => /:\s*$/.test(line.replace(/\*\*/g, ''));
+
 /**
- * The list lines of an answer. When it has a «Дерево» heading, only the list
- * right under it counts — up to the first other text, heading or end of a
- * code block: the header of the export and the AI's comments are lists too.
- * Without the heading every list line counts. Code fences are ignored.
+ * The lines of the tree in an answer. Under a «Дерево» heading (any number
+ * of #, bold or not, colon or not) every non-empty line is a пункт and list
+ * markers are optional: an answer copied from a chat with the mouse keeps
+ * only the indents. The section ends at the next heading, at a line ending
+ * with a colon, or where the code block holding it closes. Without the
+ * heading only lines with a list marker count.
  */
 export function replyLines(text: string): ReplyLine[] {
-  let lines = text.split(/\r?\n/);
-  const start = lines.findIndex((l) => {
-    const h = HEADING.exec(l);
-    return h !== null && norm(h[1] ?? '').startsWith(norm(t.tree));
-  });
-  if (start >= 0) {
-    lines = lines.slice(start + 1);
-    const first = lines.findIndex((l) => LIST.test(l));
-    const rest = first >= 0 ? lines.slice(first) : [];
-    const end = rest.findIndex((l) => l.trim() !== '' && !LIST.test(l));
-    lines = end >= 0 ? rest.slice(0, end) : rest;
-  }
+  const lines = text.split(/\r?\n/);
+  const start = lines.findIndex((l) => bare(l) === norm(t.tree));
   const out: ReplyLine[] = [];
-  for (const line of lines) {
-    if (FENCE.test(line)) continue;
-    const m = LIST.exec(line);
-    if (!m) continue;
-    let content = (m[2] ?? '').replace(/\*\*/g, '');
-    const code = CODE.exec(content);
-    if (code) content = content.replace(CODE, '$1');
-    const [title = '', ...marks] = content.split('·');
-    const item: ReplyLine = {
-      indent: width(m[1] ?? ''),
-      title: title.trim(),
-      result: marks.some((mark) => norm(mark).startsWith(t.result)),
-    };
-    if (code?.[2]) item.code = code[2].toLowerCase();
-    if (item.title !== '' || item.code) out.push(item);
+  if (start < 0) {
+    for (const line of lines) {
+      const m = LIST.exec(line);
+      if (m && !FENCE.test(line)) push(out, m[1] ?? '', m[2] ?? '');
+    }
+    return out;
+  }
+  for (const line of lines.slice(start + 1)) {
+    // A blank line, or the export's own «(пока пусто)».
+    if (line.trim() === '' || line.trim() === t.treeEmpty) continue;
+    if (FENCE.test(line)) {
+      if (out.length > 0) break;
+      continue;
+    }
+    if (HEADING.test(line) || opens(line)) break;
+    const indent = /^[ \t]*/.exec(line)?.[0] ?? '';
+    push(out, indent, line.slice(indent.length).replace(MARKER, ''));
   }
   return out;
+}
+
+function push(out: ReplyLine[], indent: string, text: string): void {
+  let content = text.replace(/\*\*/g, '');
+  const code = CODE.exec(content);
+  if (code) content = content.replace(CODE, '$1');
+  const [title = '', ...marks] = content.split('·');
+  const item: ReplyLine = {
+    indent: width(indent),
+    title: title.trim(),
+    result: marks.some((mark) => norm(mark).startsWith(t.result)),
+  };
+  if (code?.[2]) item.code = code[2].toLowerCase();
+  if (item.title !== '' || item.code) out.push(item);
 }
 
 /** Titles are the same regardless of case and spaces at the ends. */

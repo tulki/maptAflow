@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as cmd from '../../core/commands';
 import type { Id, MaptaEvent } from '../../core/model';
@@ -197,6 +198,55 @@ describe('answers as AIs write them', () => {
     const t = marathons();
     const answer = `- Ташкент 2027 #${codeOf(t.w, t.goal, t.tashkent)}\n  - Полумарафон · результат`;
     expect(planImport(t.w.snapshot, t.goal, answer).add.map((n) => n.type)).toEqual(['task']);
+  });
+});
+
+describe('an answer copied from a chat with the mouse: no markers, only indents', () => {
+  const copied = readFileSync(new URL('./fixtures/copied-answer.md', import.meta.url), 'utf8');
+
+  function check(answer: string) {
+    const w = new World();
+    const goal = w.goal('Заработать 1 млрд ₸', 1, '1 000 000 000 ₸ на счетах');
+    const plan = planImport(w.snapshot, goal, answer);
+    expect(plan.skipped).toEqual([]);
+    expect(plan.add).toHaveLength(24);
+    const ids = apply(w, plan);
+    expect(titles(w, goal)).toEqual([
+      'Этап 1. Фундамент и первые 10 млн ₸',
+      'Этап 2. Масштабирование и выход на 100 млн ₸',
+      'Этап 3. Рывок к 1 миллиарду тенге (100 млн → 1 млрд ₸)',
+    ]);
+    expect(titles(w, ids[0]!)).toEqual([
+      'Выйти на высокий активный доход от 1.5 млн ₸ в месяц',
+      'Выстроить систему накопления капитала',
+      'Запустить первые тесты масштабируемых гипотез',
+    ]);
+    expect(titles(w, ids[1]!)).toHaveLength(2);
+    expect(titles(w, ids[19]!)).toHaveLength(4);
+    expect(planImport(w.snapshot, goal, goalText(w.snapshot, goal)).add).toEqual([]);
+  }
+
+  it('reads every line under «## Дерево» as a пункт, nested by indent', () => {
+    check(copied);
+  });
+
+  it('stops at «Почему так:» and the paragraph after it', () => {
+    check(
+      `Вот дерево:\n\n${copied}\nПочему так:\nЭтапы идут по порядку капитала.\n  Сначала доход, потом система.\n`,
+    );
+  });
+
+  it('takes the heading bold, with a colon, inside a code block', () => {
+    const body = copied.split('\n').slice(1).join('\n');
+    check(`**Дерево:**\n\n${body}`);
+    check(`### Дерево\n\`\`\`\n${body}\n\`\`\`\nУдачи!`);
+  });
+
+  it('skips blank lines inside the section and the empty tree of the export', () => {
+    expect(replyLines('## Дерево\n(пока пусто)\n\nА\n\n  Б\n## Дни').map((l) => l.title)).toEqual([
+      'А',
+      'Б',
+    ]);
   });
 });
 
