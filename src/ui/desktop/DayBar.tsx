@@ -1,11 +1,12 @@
-import { dayDate, dayOn, shiftDay, toggleDay } from '../days/dayView';
+import { Show } from 'solid-js';
+import { isToday, shiftDay, showToday, shownDay } from '../days/dayView';
 import { weekdayDate } from '../format';
 import { strings } from '../strings';
 
 /**
- * The date above the map and the list (simplified UI, item 10): ← date →.
- * A click on the date turns day view on and off; the arrows go a day back
- * or on and turn it on.
+ * The day shown, above the map and the list (simplified UI, item 10):
+ * ← date →, today by default. The arrows go a day back or on; «Сегодня»
+ * comes back. There is nothing to turn on or off.
  */
 export function DayBar() {
   return (
@@ -18,19 +19,9 @@ export function DayBar() {
       >
         ←
       </button>
-      <button
-        type="button"
-        class="day-bar__date"
-        aria-pressed={dayOn()}
-        aria-label={
-          dayOn()
-            ? strings.day.hide(weekdayDate(dayDate()))
-            : strings.day.show(weekdayDate(dayDate()))
-        }
-        onClick={toggleDay}
-      >
-        {weekdayDate(dayDate())}
-      </button>
+      <span class="day-bar__date" aria-live="polite">
+        {weekdayDate(shownDay())}
+      </span>
       <button
         type="button"
         class="day-bar__arrow"
@@ -39,6 +30,11 @@ export function DayBar() {
       >
         →
       </button>
+      <Show when={!isToday()}>
+        <button type="button" class="day-bar__today" onClick={showToday}>
+          {strings.day.today}
+        </button>
+      </Show>
     </div>
   );
 }

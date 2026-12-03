@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as cmd from '../../core/commands';
 import { World } from '../../core/test-utils';
-import { faceOf, glyphOf, glyphWords, hasCounter, isCounted, kindOf, metaOf } from './look';
+import { dayMark } from '../days/days';
+import { faceOf, glyphOf, glyphWords, hasCounter, kindOf, metaOf } from './look';
 
 function tree(target = 100) {
   const w = new World();
@@ -30,45 +31,56 @@ describe('node look', () => {
     expect(faceOf(s.byId[t.habit]!)).toBe('text');
   });
 
-  it('draws a пункт neutral whatever its old status; a result open, done or failed', () => {
+  it('draws a пункт as a circle, a result as a diamond, failed in sienna', () => {
     const t = tree();
     const s = t.w.snapshot;
     expect(glyphOf(s.byId[t.part]!)).toEqual({ shape: 'circle', state: 'open' });
-    expect(glyphOf(s.byId[t.habit]!, true)).toEqual({ shape: 'circle', state: 'day' });
     expect(glyphOf(s.byId[t.book]!)).toEqual({ shape: 'diamond', state: 'open' });
     expect(glyphOf(s.byId[t.late]!)).toEqual({ shape: 'diamond', state: 'failed' });
     // An old «передумал» is shown as an open result.
     expect(glyphOf(s.byId[t.dropped]!)).toEqual({ shape: 'diamond', state: 'open' });
-    t.w.run((c) => cmd.close(c, t.book, 'done'));
-    const done = glyphOf(t.w.snapshot.byId[t.book]!, true);
-    expect(done).toEqual({ shape: 'diamond', state: 'done' });
-    expect(glyphWords(done)).toBe('засчитан');
     expect(glyphWords({ shape: 'circle', state: 'open' })).toBeUndefined();
   });
 
-  it('fills a result counted at least once; «Не вышло» stays as it is', () => {
+  it('fills a glyph only when the node has a mark on the day shown', () => {
     const t = tree();
-    const glyph = (id: string) =>
-      glyphOf(t.w.snapshot.byId[id]!, false, isCounted(t.w.snapshot, id));
-    expect(glyph(t.book).state).toBe('open');
-    t.w.run((c) => cmd.markDone(c, t.book, {}));
-    expect(glyph(t.book)).toEqual({ shape: 'diamond', state: 'done' });
-    t.w.run((c) => cmd.markDone(c, t.late, {}));
-    expect(glyph(t.late).state).toBe('failed');
-    // Marks on a пункт never fill anything.
+    const glyph = (id: string, date: string) =>
+      glyphOf(t.w.snapshot.byId[id]!, dayMark(t.w.snapshot, id, date) !== undefined);
     t.w.run((c) => cmd.markDone(c, t.habit, {}));
-    expect(isCounted(t.w.snapshot, t.habit)).toBe(false);
-    expect(glyph(t.habit).state).toBe('open');
+    t.w.run((c) => cmd.markDone(c, t.book, { date: '2026-11-29' }));
+    expect(glyph(t.habit, t.w.today)).toEqual({ shape: 'circle', state: 'marked' });
+    expect(glyph(t.book, t.w.today)).toEqual({ shape: 'diamond', state: 'open' });
+    expect(glyph(t.book, '2026-11-29')).toEqual({ shape: 'diamond', state: 'marked' });
+    expect(glyphWords(glyph(t.habit, t.w.today))).toBe('есть отметка в этот день');
+    // An old «Готово» no longer fills for good: only on the day of its mark.
+    t.w.run((c) => cmd.close(c, t.book, 'done'));
+    expect(glyph(t.book, t.w.today).state).toBe('marked');
+    expect(glyph(t.book, '2026-11-28').state).toBe('open');
+    // «Не вышло» stays sienna, marked or not.
+    t.w.run((c) => cmd.markDone(c, t.late, {}));
+    expect(glyph(t.late, t.w.today).state).toBe('failed');
   });
 
-  it('writes a result’s share only when the goal counts', () => {
+  it('writes under a result how many times it happened, in indigo', () => {
     const counting = tree(100);
-    expect(hasCounter(counting.w.snapshot, counting.book)).toBe(true);
-    expect(metaOf(counting.w.snapshot, counting.book)).toEqual({
-      text: '+3 к цели',
-      tone: 'plain',
-    });
-    expect(metaOf(counting.w.snapshot, counting.part)).toBeUndefined();
+    const w = counting.w;
+    // Weight 3: nothing counted yet, only the weight.
+    expect(metaOf(w.snapshot, counting.book)).toEqual({ text: 'по +3', tone: 'accent' });
+    w.run((c) => cmd.markDone(c, counting.book, { date: '2026-11-03' }));
+    expect(metaOf(w.snapshot, counting.book)?.text).toBe('засчитано 3 ноя · по +3');
+    w.run((c) => cmd.markDone(c, counting.book, {}));
+    w.run((c) => cmd.markDone(c, counting.book, {}));
+    expect(metaOf(w.snapshot, counting.book)?.text).toBe('засчитано 3 · по +3');
+    // The day shown with two approaches: «×2» first.
+    expect(metaOf(w.snapshot, counting.book, { count: 2 })?.text).toBe('×2 · засчитано 3 · по +3');
+    expect(metaOf(w.snapshot, counting.book, { count: 1 })?.text).toBe('засчитано 3 · по +3');
+    // Weight 1 and never counted: no line.
+    const once = w.add(counting.goal, 'leading', 'Полумарафон');
+    expect(metaOf(w.snapshot, once)).toBeUndefined();
+    // An old «Готово» without marks: once, the day it was closed.
+    w.run((c) => cmd.close(c, once, 'done'));
+    expect(metaOf(w.snapshot, once)?.text).toBe('засчитано 30 ноя');
+    expect(metaOf(w.snapshot, counting.part)).toBeUndefined();
     const binary = tree(1);
     expect(hasCounter(binary.w.snapshot, binary.goal)).toBe(false);
     expect(metaOf(binary.w.snapshot, binary.book)).toBeUndefined();
@@ -78,13 +90,10 @@ describe('node look', () => {
     });
   });
 
-  it('shows the day’s marks in day view: ×N and the first line', () => {
+  it('shows «×N» for a пункт only when the day has more than one approach', () => {
     const t = tree();
     const s = t.w.snapshot;
-    expect(metaOf(s, t.part, { count: 2, text: 'утром' })).toEqual({
-      text: '×2 · утром',
-      tone: 'accent',
-    });
-    expect(metaOf(s, t.book, { count: 1 })).toEqual({ text: '×1', tone: 'accent' });
+    expect(metaOf(s, t.part, { count: 2, text: 'утром' })).toEqual({ text: '×2', tone: 'accent' });
+    expect(metaOf(s, t.part, { count: 1 })).toBeUndefined();
   });
 });

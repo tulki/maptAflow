@@ -75,10 +75,10 @@ function PageView(props: { goal: GoalNode; selected?: Id }) {
   };
   const subtitle = () =>
     strings.goal.subtitle(props.goal.why?.split('\n')[0], props.goal.criterion);
+  const mark = () => dayMark(app.store.snapshot(), props.goal.id, shownDay());
   const day = () => {
-    const date = shownDay();
-    const mark = date ? dayMark(app.store.snapshot(), props.goal.id, date) : undefined;
-    return mark ? metaOf(app.store.snapshot(), props.goal.id, mark) : undefined;
+    const m = mark();
+    return m ? metaOf(app.store.snapshot(), props.goal.id, m) : undefined;
   };
   return (
     <main class="goal-view">
@@ -90,7 +90,7 @@ function PageView(props: { goal: GoalNode; selected?: Id }) {
               class="goal-view__title-button"
               classList={{
                 'goal-view__title-button--selected': props.selected === props.goal.id,
-                'goal-view__title-button--day': day() !== undefined,
+                'goal-view__title-button--day': mark() !== undefined,
               }}
               aria-label={strings.goal.select(props.goal.title)}
               aria-current={props.selected === props.goal.id ? 'true' : undefined}

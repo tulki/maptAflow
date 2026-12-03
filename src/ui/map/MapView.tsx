@@ -98,11 +98,10 @@ export function MapView(props: {
 
   const model = createMemo<SceneModel>(() => {
     const s = app.store.snapshot();
-    const date = shownDay();
     return {
       layout: layout(),
       snapshot: s,
-      day: date ? marksOfDay(s, date) : new Map(),
+      day: marksOfDay(s, shownDay()),
       badge: goalBadge(s, props.goalId, app.store.progress(props.goalId)),
     };
   });
