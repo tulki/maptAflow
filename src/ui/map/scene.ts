@@ -21,7 +21,7 @@ import type { DayMark } from '../days/days';
 import type { GoalBadge } from '../goal/badge';
 import { faceOf, glyphOf, metaOf, type Glyph } from '../goal/look';
 import { curve, isInside, type MapItem, type MapLayout } from './layout';
-import { labelResolution, snapWorld } from './pixels';
+import { backingSize, labelResolution, snapWorld } from './pixels';
 import type { MapTheme, Metrics, Palette } from './theme';
 
 extensions.add(CullerPlugin);
@@ -79,6 +79,11 @@ export class MapScene {
   private readonly fits = new Map<string, string>();
   private model?: SceneModel;
   private current: Overlay = {};
+  /** The canvas box as last observed: CSS pixels, and device pixels where the browser says. */
+  private box: { w: number; h: number; dw?: number; dh?: number } = { w: 0, h: 0 };
+  private observer?: ResizeObserver;
+  /** Matches while the device pixel ratio stays what the renderer was sized for. */
+  private dprQuery?: MediaQueryList;
 
   private readonly palette: Palette;
   private readonly m: Metrics;
@@ -99,22 +104,94 @@ export class MapScene {
 
   static async create(host: HTMLElement, theme: MapTheme): Promise<MapScene> {
     const app = new Application();
+    const box = host.getBoundingClientRect();
     await app.init({
-      resizeTo: host,
+      width: Math.max(1, box.width),
+      height: Math.max(1, box.height),
       // Transparent: the dotted grid of the page shows through.
       backgroundAlpha: 0,
       antialias: true,
-      autoDensity: true,
+      // The canvas fills the host in CSS; its backing store follows its device-pixel box.
+      autoDensity: false,
       resolution: globalThis.devicePixelRatio || 1,
     });
     app.canvas.setAttribute('aria-hidden', 'true');
     host.prepend(app.canvas);
-    return new MapScene(app, theme);
+    const scene = new MapScene(app, theme);
+    scene.box = { w: box.width, h: box.height };
+    scene.watchSize();
+    return scene;
+  }
+
+  /**
+   * Keep the backing store at exactly the device pixels the canvas is shown
+   * on (a canvas off by a fraction of a pixel is resampled by the browser,
+   * all of it blurred) and follow the device pixel ratio when it changes:
+   * browser zoom, or the window moved to another screen.
+   */
+  private watchSize(): void {
+    const canvas = this.app.canvas;
+    if (typeof ResizeObserver !== 'undefined') {
+      this.observer = new ResizeObserver((entries) => {
+        const entry = entries[entries.length - 1];
+        if (!entry) return;
+        const css = entry.contentBoxSize?.[0];
+        const device = entry.devicePixelContentBoxSize?.[0];
+        this.box = {
+          w: css?.inlineSize ?? entry.contentRect.width,
+          h: css?.blockSize ?? entry.contentRect.height,
+          dw: device?.inlineSize,
+          dh: device?.blockSize,
+        };
+        this.syncSize();
+      });
+      try {
+        this.observer.observe(canvas, { box: 'device-pixel-content-box' });
+      } catch {
+        // Not supported (Safari): the CSS box times the ratio.
+        this.observer.observe(canvas);
+      }
+    }
+    this.watchDpr();
+  }
+
+  private watchDpr(): void {
+    this.dprQuery?.removeEventListener('change', this.onDprChange);
+    if (typeof matchMedia === 'undefined') return;
+    this.dprQuery = matchMedia(`(resolution: ${globalThis.devicePixelRatio || 1}dppx)`);
+    this.dprQuery.addEventListener('change', this.onDprChange);
+  }
+
+  private readonly onDprChange = (): void => {
+    this.watchDpr();
+    this.syncSize();
+  };
+
+  /** Resize the backing store when the box or the ratio changed; draw at once (no blank frame). */
+  private syncSize(): void {
+    const dpr = globalThis.devicePixelRatio || 1;
+    const { w, h, dw, dh } = this.box;
+    if (!(w > 0 && h > 0)) return;
+    const pw = backingSize(w, dpr, dw);
+    const ph = backingSize(h, dpr, dh);
+    const renderer = this.app.renderer;
+    const canvas = this.app.canvas;
+    const ratioChanged = renderer.resolution !== dpr;
+    if (!ratioChanged && canvas.width === pw && canvas.height === ph) return;
+    renderer.resize(pw / dpr, ph / dpr, dpr);
+    // A new ratio: the cached picture and the words are drawn again for it.
+    if (ratioChanged) this.touchContent();
+    this.place();
+    cancelAnimationFrame(this.frame);
+    this.frame = 0;
+    this.app.render();
   }
 
   destroy(): void {
     cancelAnimationFrame(this.frame);
     clearTimeout(this.recacheTimer);
+    this.observer?.disconnect();
+    this.dprQuery?.removeEventListener('change', this.onDprChange);
     this.app.destroy(true, { children: true, texture: true });
   }
 
@@ -127,10 +204,11 @@ export class MapScene {
     });
   }
 
-  /** After the host changed size. */
+  /** After the host changed size (the canvas observes itself too; this measures it now). */
   resize(): void {
-    this.app.resize();
-    this.requestRender();
+    const r = this.app.canvas.getBoundingClientRect();
+    if (r.width !== this.box.w || r.height !== this.box.h) this.box = { w: r.width, h: r.height };
+    this.syncSize();
   }
 
   setCamera(cam: Camera): void {
