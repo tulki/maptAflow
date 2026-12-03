@@ -19,6 +19,11 @@ export interface AppOptions {
   channelName?: string;
   /** Ask the browser to keep the data (default true). */
   persist?: boolean;
+  /**
+   * Start over after the storage was wiped, here or in another tab (TZ §7.9).
+   * Default: reload the page.
+   */
+  onReset?: () => void;
 }
 
 export interface App {
@@ -79,7 +84,11 @@ export function createApp(options: AppOptions): App {
     return queue;
   }
 
-  const sync = createTabSync((_ids: Id[]) => void reload(), options.channelName ?? CHANNEL_NAME);
+  const onReset = options.onReset ?? (() => location.reload());
+  const sync = createTabSync(
+    { onEvents: (_ids: Id[]) => void reload(), onReset },
+    options.channelName ?? CHANNEL_NAME,
+  );
   const deps = { store, notices, save, now, offsetMinutes };
   const commands = createCommands(deps);
   const copies = createCopies({ ...deps, storage });
