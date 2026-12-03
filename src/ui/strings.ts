@@ -254,11 +254,6 @@ export const strings = {
   },
 
   node: {
-    countTitle: 'Засчитать?',
-    countText: (title: string, times: number) =>
-      `«${title}» уже отмечен ${times} ${plural(times, 'раз', 'раза', 'раз')}. У результата каждая отметка засчитывается: к счётчику цели прибавится +${times}.`,
-    countYes: 'Засчитать',
-    countNo: 'Не засчитывать',
     docs: 'Документы',
     noDocs: 'Документов нет.',
     newDoc: 'Новый документ',

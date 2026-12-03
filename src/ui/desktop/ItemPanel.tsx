@@ -1,6 +1,5 @@
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
 import type { GoalNode, Id, MaptaEvent, Node } from '../../core/model';
-import { needsCountConfirmation } from '../../core/rules';
 import { goalOf } from '../../core/tree';
 import { markNode, withUndo } from '../actions';
 import { useApp } from '../context';
@@ -13,14 +12,12 @@ import { stepTarget } from '../goal/newGoal';
 import { Docs } from '../panel/Docs';
 import { closeActions, kindOptions, stepWeight, type KindOption } from '../panel/logic';
 import { navigate } from '../router';
-import { CountSheet } from '../sheets/CountSheet';
 import { ReasonSheet } from '../sheets/ReasonSheet';
 import { refusalText, strings } from '../strings';
 import { pushToast } from '../toasts';
 
 type Open = 'goal' | 'notes' | 'docs' | null;
-type Sheet =
-  { kind: 'reason'; status: 'failed' | 'dropped' } | { kind: 'count'; option: KindOption };
+type Sheet = { kind: 'reason'; status: 'failed' | 'dropped' };
 
 /** The entry just made with «Отметить»: its line is asked for at once. */
 interface Fresh {
@@ -61,7 +58,7 @@ export function ItemPanel(props: { id: Id; onClose: () => void }) {
           </div>
 
           <Show when={kindOptions(app.store.snapshot(), n().id).length > 0}>
-            <KindSwitch node={n()} onCount={(option) => setSheet({ kind: 'count', option })} />
+            <KindSwitch node={n()} />
           </Show>
           <Show when={n().type === 'leading' && hasCounter(app.store.snapshot(), n().id)}>
             <WeightLine node={n()} />
@@ -126,18 +123,6 @@ export function ItemPanel(props: { id: Id; onClose: () => void }) {
             >
               {(s) => (
                 <ReasonSheet nodeId={n().id} status={s().status} onClose={() => setSheet(null)} />
-              )}
-            </Match>
-            <Match when={sheet()?.kind === 'count' && (sheet() as { option: KindOption })}>
-              {(s) => (
-                <CountSheet
-                  nodeId={n().id}
-                  onConfirm={() => {
-                    void app.commands.setType(n().id, s().option.type).then(report);
-                    setSheet(null);
-                  }}
-                  onClose={() => setSheet(null)}
-                />
               )}
             </Match>
           </Switch>
@@ -242,17 +227,16 @@ function TitleInput(props: { node: Node }) {
   );
 }
 
-/** "Пункт / Результат". */
-function KindSwitch(props: { node: Node; onCount: (option: KindOption) => void }) {
+/**
+ * "Пункт / Результат". No question: a new result counts only what happens
+ * from now on; the marks before stay effort (SPEC 9).
+ */
+function KindSwitch(props: { node: Node }) {
   const app = useApp();
   const options = () => kindOptions(app.store.snapshot(), props.node.id);
   const choose = (option: KindOption) => {
     if (option.selected) return;
-    const s = app.store.snapshot();
-    // «Засчитать?» only where the counter would move.
-    if (needsCountConfirmation(s, props.node.id, option.type) && hasCounter(s, props.node.id)) {
-      props.onCount(option);
-    } else void app.commands.setType(props.node.id, option.type).then(report);
+    void app.commands.setType(props.node.id, option.type).then(report);
   };
   return (
     <div class="segmented segmented--panel" role="radiogroup" aria-label={strings.panel.kind}>

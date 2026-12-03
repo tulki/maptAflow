@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import * as cmd from './commands';
 import { markId } from './ids';
 import type { Id, Snapshot } from './model';
-import { countedEntries, occurrences, progress, progressHistory } from './progress';
-import * as rules from './rules';
+import { countedEntries, progress, progressHistory } from './progress';
+import { replay, snapshotFrom } from './reduce';
 import { World } from './test-utils';
 import { children } from './tree';
 
@@ -99,18 +99,46 @@ describe('the counter: a mark on a result means it happened', () => {
     expect(progress(w.snapshot, g)).toBe(0);
   });
 
-  it('marks on пункты never count; «Засчитать?» asks when a marked пункт becomes a result', () => {
+  it('a пункт made a result counts only approaches after it (14 days → +0, then +1)', () => {
     const w = new World();
     const g = w.goal('Забеги', 10);
     const train = w.add(g, 'task', 'Тренировки');
-    expect(rules.needsCountConfirmation(w.snapshot, train, 'leading')).toBe(false);
-    w.run((c) => cmd.markDone(c, train, {}));
-    w.run((c) => cmd.markDone(c, train, { date: '2026-11-29' }));
+    for (let day = 1; day <= 14; day += 1) {
+      const date = `2026-11-${String(day).padStart(2, '0')}`;
+      w.run((c) => cmd.markDone(c, train, { date, note: `день ${day}` }));
+    }
     expect(progress(w.snapshot, g)).toBe(0);
-    expect(occurrences(w.snapshot, w.node(train) as never)).toBe(2);
-    expect(rules.needsCountConfirmation(w.snapshot, train, 'leading')).toBe(true);
+    w.advance(1);
     w.run((c) => cmd.setType(c, train, 'leading'));
-    expect(progress(w.snapshot, g)).toBe(2);
+    expect(progress(w.snapshot, g)).toBe(0);
+    w.advance(1);
+    w.run((c) => cmd.markDone(c, train, {}));
+    expect(progress(w.snapshot, g)).toBe(1);
+    // Back to a пункт and a result again: counting starts over.
+    w.advance(1);
+    w.run((c) => cmd.setType(c, train, 'task'));
+    w.advance(1);
+    w.run((c) => cmd.setType(c, train, 'leading'));
+    expect(progress(w.snapshot, g)).toBe(0);
+  });
+
+  it('knows the moment of the change from the log, however the snapshot is built', () => {
+    const w = new World();
+    const g = w.goal('Забеги', 10);
+    const train = w.add(g, 'task', 'Тренировки');
+    w.run((c) => cmd.markDone(c, train, { date: '2026-11-01' }));
+    w.advance(1);
+    w.run((c) => cmd.setType(c, train, 'leading'));
+    w.advance(1);
+    w.run((c) => cmd.markDone(c, train, {}));
+    // Replayed from the log (a file, a copy) and rebuilt from stored rows (IndexedDB).
+    expect(progress(replay(w.events), g)).toBe(1);
+    const rows = snapshotFrom({
+      nodes: Object.values(w.snapshot.byId),
+      marks: Object.values(w.snapshot.marks),
+      events: w.events,
+    });
+    expect(progress(rows, g)).toBe(1);
   });
 
   it('shows marks in the history of the counter', () => {

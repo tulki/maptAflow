@@ -55,36 +55,48 @@ export interface CountedEntry {
   date: Mark['date'];
 }
 
+/** Moments in time: timestamps carry their offset, so compare them as instants. */
+const instant = (at: Timestamp) => Date.parse(at);
+
 /**
  * The times a node happened, as a result counts them (SPEC 9): every visible
- * entry of its marks — but not the one «Готово» wrote itself (T4: it has the
- * time of the closing) — and, when there are none and the node is `done`,
- * that one entry (or nothing to show, for a file without it): «done» means at
- * least once. Works for any node, so «Засчитать?» can tell what a пункт would add.
+ * entry of its marks made since the node became `leading` (from the log;
+ * marks before that were effort) — but not the one «Готово» wrote itself
+ * (T4: it has the time of the closing) — and, when there are none and the
+ * node was closed `done` since then, that one entry: «done» means at least once.
  */
 export function countedEntries(snapshot: Snapshot, node: Node): CountedEntry[] {
   if (node.type === 'goal' || node.type === 'link') return [];
-  const closedAt = node.status === 'done' ? node.closed_at : undefined;
+  const since = snapshot.leadingSince[node.id];
+  const after = (at: Timestamp) => since === undefined || instant(at) >= instant(since);
+  const closedAt = doneSince(snapshot, node) ? node.closed_at : undefined;
   const all: CountedEntry[] = [];
   for (const id of snapshot.marksByNode[node.id] ?? []) {
     const mark = snapshot.marks[id];
     if (!mark || mark.removed) continue;
-    for (const entry of visibleEntries(mark)) all.push({ entry, date: mark.date });
+    for (const entry of visibleEntries(mark)) {
+      if (after(entry.at)) all.push({ entry, date: mark.date });
+    }
   }
   // Exactly one entry is «Готово»'s own: the last one with the closing time
   // (times are to the second, so an approach may share it).
   const own = closedAt === undefined ? -1 : all.findLastIndex(({ entry }) => entry.at === closedAt);
   const approaches = all.filter((_, i) => i !== own);
-  if (approaches.length > 0 || node.status !== 'done') return approaches;
+  if (approaches.length > 0 || closedAt === undefined) return approaches;
   return all.slice(0, 1);
+}
+
+/** Closed `done` since it became `leading` (a пункт done before it does not count). */
+function doneSince(snapshot: Snapshot, node: Node): node is Node & { closed_at?: Timestamp } {
+  if (node.type === 'goal' || node.type === 'link' || node.status !== 'done') return false;
+  const since = snapshot.leadingSince[node.id];
+  return since === undefined || !node.closed_at || instant(node.closed_at) >= instant(since);
 }
 
 /** How many times a node happened: its approaches, at least 1 when it is `done`. */
 export function occurrences(snapshot: Snapshot, node: Node): number {
   const counted = countedEntries(snapshot, node).length;
-  return node.type !== 'goal' && node.type !== 'link' && node.status === 'done'
-    ? Math.max(counted, 1)
-    : counted;
+  return doneSince(snapshot, node) ? Math.max(counted, 1) : counted;
 }
 
 /**

@@ -120,7 +120,7 @@ export class IndexedDbStorage implements StoragePort {
         const sorted = sortEvents(events);
         let clock: ClockState = initialClock(device);
         for (const event of sorted) clock = observe(clock, event.hlc);
-        const snapshot = snapshotFrom({ nodes, marks, docs, attachments, days, texts });
+        const snapshot = snapshotFrom({ nodes, marks, docs, attachments, days, texts, events });
         this.last = snapshot;
         return { snapshot, events: sorted, clock };
       },

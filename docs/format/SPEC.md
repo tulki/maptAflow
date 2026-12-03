@@ -323,6 +323,8 @@ A mark on a `leading` node means **it happened**: every entry is one time it hap
 
 of **max(approaches, own status `done` ? 1 : 0) × `weight`**, where *approaches* is the number of visible entries in the node's visible marks (for a link: its target's), not counting the one entry that closing it as `done` adds (T4, below) — that entry has the closing time, `closed_at`; if several entries share that time, only one is left out.
 
+Only what happened **after the node became `leading`** counts: if the log has a `node.type` event that made it `leading`, only entries with `at` at or after the last such event are approaches, and own status `done` gives "at least once" only if `closed_at` is at or after it too. A node created as `leading` counts everything. The moment is read from the log; nothing is added to the file. Marks made while the node was another type stay effort.
+
 So a result marked three times counts 3 × `weight`; closing it as `done` adds nothing more; a result closed as `done` without other entries counts once (older files give the same numbers as before); `failed` and `dropped` keep what was counted; reopening keeps it too. Marks on any other type never count.
 
 Progress is **computed, never stored**. A node closed only with an ancestor (6.4, rule 3) still counts its approaches, but not the "at least once" of `done`.
@@ -476,7 +478,7 @@ These rules describe maptAflow. They are not required by the format.
 
 **Counting**
 - No partial credit. To count parts, turn the leading node into a `note` and make the parts `leading`. A mark on a `leading` node counts; a mark on anything else is effort and never counts.
-- Making a node that is done or has entries `leading` asks "Count it?": every time it happened will count.
+- Making a node `leading` asks nothing: only what happens from then on counts; its earlier marks (and an earlier `done`) stay effort.
 - Every change of progress is shown in the goal's history as "before → after, because…".
 
 **To-do and marks**
