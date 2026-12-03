@@ -242,11 +242,36 @@ describe('an answer copied from a chat with the mouse: no markers, only indents'
     check(`### Дерево\n\`\`\`\n${body}\n\`\`\`\nУдачи!`);
   });
 
-  it('skips blank lines inside the section and the empty tree of the export', () => {
-    expect(replyLines('## Дерево\n(пока пусто)\n\nА\n\n  Б\n## Дни').map((l) => l.title)).toEqual([
-      'А',
-      'Б',
-    ]);
+  it('skips blank lines inside the section', () => {
+    expect(replyLines('## Дерево\nА\n\n  Б\n## Дни').map((l) => l.title)).toEqual(['А', 'Б']);
+  });
+
+  it('takes only the ```mapta block: text and lists after it do not count', () => {
+    const body = copied.split('\n').slice(1).join('\n');
+    check(
+      [
+        'Вот что я предлагаю:',
+        '- сначала доход',
+        '- потом система',
+        '',
+        '## Дерево',
+        '```mapta',
+        body.replace(/^(\s*)/gm, '$1- '),
+        '```',
+        '',
+        'Почему так',
+        '- этапы идут по порядку капитала',
+        '1. Сначала доход',
+        '   Потом система',
+      ].join('\n'),
+    );
+  });
+
+  it('takes the last ```mapta block: an echoed export comes first', () => {
+    const w = new World();
+    const goal = w.goal('Цель', 1);
+    const answer = `${goalText(w.snapshot, goal)}\nОтвет:\n\`\`\`mapta\n- Новый\n\`\`\``;
+    expect(planImport(w.snapshot, goal, answer).add.map((n) => n.title)).toEqual(['Новый']);
   });
 });
 

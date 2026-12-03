@@ -117,16 +117,14 @@ export function goalText(snapshot: Snapshot, goalId: Id, today?: LocalDate): str
   const nodes = treeNodes(snapshot, goalId);
   const codes = nodeCodes(nodes.map(({ node }) => node.id));
 
-  const out: string[] = [t.intro];
-  if (counts) out.push(t.rulesCounter);
-  out.push(t.rulesTree, ...t.rulesReply, '', `# ${goal.title}`);
+  const out: string[] = [...t.header(counts), '', `# ${goal.title}`];
   out.push(...goalLines(snapshot, goal, counts, today));
 
-  out.push('', `## ${t.tree}`);
+  out.push('', `## ${t.tree}`, `\`\`\`${t.fence}`);
   for (const { node, depth } of nodes) {
     out.push(`${INDENT.repeat(depth)}- ${nodeLine(node, codes.get(node.id) ?? '', counts, today)}`);
   }
-  if (nodes.length === 0) out.push(t.treeEmpty);
+  out.push('```');
 
   out.push('', `## ${t.days}`);
   const days = dayLines(snapshot, goalId, today);

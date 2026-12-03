@@ -28,6 +28,7 @@ const MARKER = /^(?:[-*•+]|\d+[.)])[ \t]+/;
 const CODE = /(^|\s)#([0-9a-f]{4,32})(?=\s|·|$)/i;
 const HEADING = /^\s*#{1,6}\s/;
 const FENCE = /^\s*(```|~~~)/;
+const MAPTA = new RegExp(`^\\s*(\`\`\`|~~~)\\s*${t.fence}\\s*$`, 'i');
 
 const width = (space: string) => [...space].reduce((n, c) => n + (c === '\t' ? 4 : 1), 0);
 
@@ -44,36 +45,50 @@ const bare = (line: string) =>
 const opens = (line: string) => /:\s*$/.test(line.replace(/\*\*/g, ''));
 
 /**
- * The lines of the tree in an answer. Under a «Дерево» heading (any number
- * of #, bold or not, colon or not) every non-empty line is a пункт and list
- * markers are optional: an answer copied from a chat with the mouse keeps
- * only the indents. The section ends at the next heading, at a line ending
- * with a colon, or where the code block holding it closes. Without the
- * heading only lines with a list marker count.
+ * The lines of the tree in an answer, in three tiers:
+ * 1. a ```mapta block (the last one, if there are several) — only its lines;
+ * 2. else a «Дерево» heading (any number of #, bold or not, colon or not) —
+ *    every non-empty line under it, up to the next heading, a line ending
+ *    with a colon, or the end of its code block: an answer copied from a chat
+ *    with the mouse keeps the indents but loses the markers;
+ * 3. else every line with a list marker.
+ * In tiers 1 and 2 list markers are optional and cut off.
  */
 export function replyLines(text: string): ReplyLine[] {
   const lines = text.split(/\r?\n/);
-  const start = lines.findIndex((l) => bare(l) === norm(t.tree));
   const out: ReplyLine[] = [];
-  if (start < 0) {
-    for (const line of lines) {
-      const m = LIST.exec(line);
-      if (m && !FENCE.test(line)) push(out, m[1] ?? '', m[2] ?? '');
+  const block = lines.findLastIndex((l) => MAPTA.test(l));
+  if (block >= 0) {
+    for (const line of lines.slice(block + 1)) {
+      if (FENCE.test(line)) break;
+      bareLine(out, line);
     }
     return out;
   }
-  for (const line of lines.slice(start + 1)) {
-    // A blank line, or the export's own «(пока пусто)».
-    if (line.trim() === '' || line.trim() === t.treeEmpty) continue;
-    if (FENCE.test(line)) {
-      if (out.length > 0) break;
-      continue;
+  const start = lines.findIndex((l) => bare(l) === norm(t.tree));
+  if (start >= 0) {
+    for (const line of lines.slice(start + 1)) {
+      if (FENCE.test(line)) {
+        if (out.length > 0) break;
+        continue;
+      }
+      if (HEADING.test(line) || opens(line)) break;
+      bareLine(out, line);
     }
-    if (HEADING.test(line) || opens(line)) break;
-    const indent = /^[ \t]*/.exec(line)?.[0] ?? '';
-    push(out, indent, line.slice(indent.length).replace(MARKER, ''));
+    return out;
+  }
+  for (const line of lines) {
+    const m = LIST.exec(line);
+    if (m && !FENCE.test(line)) push(out, m[1] ?? '', m[2] ?? '');
   }
   return out;
+}
+
+/** A line of tiers 1 and 2: blank lines skipped, a list marker optional. */
+function bareLine(out: ReplyLine[], line: string): void {
+  if (line.trim() === '') return;
+  const indent = /^[ \t]*/.exec(line)?.[0] ?? '';
+  push(out, indent, line.slice(indent.length).replace(MARKER, ''));
 }
 
 function push(out: ReplyLine[], indent: string, text: string): void {
