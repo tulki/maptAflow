@@ -18,11 +18,13 @@ import { shortDate, weekdayDate } from '../format';
 import { goalBadge } from '../goal/badge';
 import { hasCounter, kindOf } from '../goal/look';
 import { stepTarget } from '../goal/newGoal';
-import { Docs } from '../panel/Docs';
+import { Notes } from '../panel/Notes';
 import {
   closeActions,
   countsToggle,
   kindOptions,
+  longNotesOf,
+  notesValue,
   stepWeight,
   type KindOption,
 } from '../panel/logic';
@@ -32,7 +34,7 @@ import { ReasonSheet } from '../sheets/ReasonSheet';
 import { refusalText, strings } from '../strings';
 import { pushToast } from '../toasts';
 
-type Open = 'goal' | 'notes' | 'docs' | 'more' | null;
+type Open = 'goal' | 'notes' | 'more' | null;
 type Sheet =
   | { kind: 'reason'; mode: 'missed' | 'dropped' }
   | { kind: 'confirm'; take: TakeBack & { text: string } };
@@ -124,25 +126,11 @@ export function ItemPanel(props: { id: Id; onClose: () => void }) {
             >
               {strings.panel.notes}
               <span class="list-row__value list-row__value--clip">
-                {n().notes?.split('\n')[0] || strings.panel.notesEmpty}
+                {notesValue(n(), longNotesOf(app.store.snapshot().docs, n().id).length)}
               </span>
             </button>
             <Show when={open() === 'notes'}>
-              <NotesField node={n()} />
-            </Show>
-            <button
-              type="button"
-              class="list-row"
-              aria-expanded={open() === 'docs'}
-              onClick={() => toggle('docs')}
-            >
-              {strings.panel.docs}
-              <span class="list-row__value">
-                {Object.values(app.store.snapshot().docs).filter((d) => d.node === n().id).length}
-              </span>
-            </button>
-            <Show when={open() === 'docs'}>
-              <Docs node={n()} />
+              <Notes node={n()} />
             </Show>
             <Show when={n().type === 'leading'}>
               <button
@@ -672,19 +660,6 @@ function GoalFields(props: { goal: GoalNode }) {
         />
       </label>
     </div>
-  );
-}
-
-function NotesField(props: { node: Node }) {
-  const app = useApp();
-  return (
-    <textarea
-      class="text-input text-input--plain panel-sub"
-      rows={4}
-      aria-label={strings.panel.notes}
-      value={props.node.notes ?? ''}
-      onChange={(e) => void app.commands.editNotes(props.node.id, e.currentTarget.value)}
-    />
   );
 }
 

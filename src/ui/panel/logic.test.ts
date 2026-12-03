@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import * as cmd from '../../core/commands';
 import { World } from '../../core/test-utils';
-import { closeActions, countsToggle, kindOptions, stepWeight } from './logic';
+import {
+  closeActions,
+  countsToggle,
+  kindOptions,
+  longNotesOf,
+  notesValue,
+  stepWeight,
+} from './logic';
 
 describe('panel', () => {
   it('offers «Пункт / Результат» with reasons for the unavailable one', () => {
@@ -74,5 +81,32 @@ describe('panel', () => {
     const goal = w.goal();
     w.add(goal, 'task', 'Подать документы');
     expect(closeActions(w.snapshot, goal)).toEqual({ kind: 'goal', blocked: false });
+  });
+});
+
+describe('«Заметки» in the panel', () => {
+  it('shows the short note first, else how many long ones, else «нет»', () => {
+    expect(notesValue({ notes: 'Пульс до 150.\nвторая строка' }, 2)).toBe('Пульс до 150.');
+    expect(notesValue({}, 2)).toBe('2 длинные заметки');
+    expect(notesValue({ notes: '  ' }, 1)).toBe('1 длинная заметка');
+    expect(notesValue({}, 0)).toBe('нет');
+  });
+
+  it('lists every document of the node as a long note, oldest first, kind kept', () => {
+    const w = new World();
+    const g = w.goal('Марафон');
+    const step = w.add(g, 'task', 'Подготовка');
+    w.run((c) => cmd.createDoc(c, step, { kind: 'brief', title: 'Бриф', body: 'старый' }));
+    w.advance(1);
+    w.run((c) => cmd.createDoc(c, step, { kind: 'reference', title: 'План', body: 'новый' }));
+    w.run((c) => cmd.createDoc(c, g, { kind: 'guide', title: 'Чужой', body: '' }));
+    const long = longNotesOf(w.snapshot.docs, step);
+    expect(long.map((d) => [d.title, d.kind])).toEqual([
+      ['Бриф', 'brief'],
+      ['План', 'reference'],
+    ]);
+    // Editing a long note never touches its kind.
+    w.run((c) => cmd.editDoc(c, long[0]!.id, { body: 'правка' }));
+    expect(w.snapshot.docs[long[0]!.id]?.kind).toBe('brief');
   });
 });
