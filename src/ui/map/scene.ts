@@ -21,7 +21,7 @@ import type { DayMark } from '../days/days';
 import type { GoalBadge } from '../goal/badge';
 import { faceOf, glyphOf, metaOf, type Glyph } from '../goal/look';
 import { curve, isInside, type MapItem, type MapLayout } from './layout';
-import { labelResolution } from './pixels';
+import { labelResolution, snapWorld } from './pixels';
 import type { MapTheme, Metrics, Palette } from './theme';
 
 extensions.add(CullerPlugin);
@@ -61,6 +61,9 @@ export class MapScene {
   private recacheTimer = 0;
   private contentState = '';
   private camScale = 1;
+  private cam: Camera = { x: 0, y: 0, scale: 1 };
+  /** Top left of the cached picture in map units (Pixi floors its bounds), while it is cached. */
+  private cacheOrigin?: { x: number; y: number };
   /** Texture pixels per map pixel of every word (see `labelResolution`). */
   private labelRes = labelResolution(1, globalThis.devicePixelRatio || 1);
   private readonly edges = new Graphics();
@@ -131,9 +134,10 @@ export class MapScene {
   }
 
   setCamera(cam: Camera): void {
-    this.world.position.set(cam.x, cam.y);
+    this.cam = cam;
     this.world.scale.set(cam.scale);
     this.camScale = cam.scale;
+    this.place();
     // Words too small to read are not drawn (§5 «Карта», 9: 500 nodes stay smooth).
     const words = cam.scale >= LABEL_MIN_SCALE;
     if (this.labels.visible !== words) {
@@ -148,6 +152,26 @@ export class MapScene {
       this.scheduleRecache();
     }
     this.requestRender();
+  }
+
+  /**
+   * Move the world to the camera. While the content is a cached picture, its
+   * top left goes to a whole device pixel (under half a pixel away), so the
+   * picture is shown texel for pixel instead of being smoothed.
+   */
+  private place(): void {
+    const { x, y } = this.cacheOrigin
+      ? snapWorld(this.cam, this.cacheOrigin, this.app.renderer.resolution)
+      : this.cam;
+    this.world.position.set(x, y);
+  }
+
+  /** Draw the content live from now on (the cached picture is dropped). */
+  private uncache(): void {
+    this.content.cacheAsTexture(false);
+    this.cachedScale = 0;
+    this.cacheOrigin = undefined;
+    this.place();
   }
 
   private scheduleRecache(): void {
@@ -174,14 +198,17 @@ export class MapScene {
     const w = (box.w + 120) * res;
     const h = (box.h + 120) * res;
     const fits = Math.max(w, h) <= maxSide && w * h <= CACHE_MAX_AREA;
-    this.content.cacheAsTexture(false);
-    this.cachedScale = 0;
+    this.uncache();
     this.sharpenLabels(dpr);
     // The cached picture must hold everything; culling is only for live drawing.
     this.setCulling(!fits);
     if (fits) {
       this.content.cacheAsTexture({ resolution: res, antialias: true });
       this.cachedScale = this.camScale;
+      // The same bounds Pixi takes for the picture (it floors them to whole map units).
+      const b = this.content.getLocalBounds();
+      this.cacheOrigin = { x: Math.floor(b.minX), y: Math.floor(b.minY) };
+      this.place();
     }
     this.requestRender();
   }
@@ -211,8 +238,7 @@ export class MapScene {
    */
   private touchContent(): void {
     if (this.cachedScale) {
-      this.content.cacheAsTexture(false);
-      this.cachedScale = 0;
+      this.uncache();
       this.setCulling(true);
     }
     this.scheduleRecache();
@@ -247,8 +273,7 @@ export class MapScene {
     if (!model) return;
     // Dragging moves a card every frame: draw live, cache again on drop.
     if (overlay.drag && this.cachedScale) {
-      this.content.cacheAsTexture(false);
-      this.cachedScale = 0;
+      this.uncache();
       this.setCulling(true);
     } else if (!overlay.drag && wasDragging) this.scheduleRecache();
     const state = `${overlay.focus ?? ''}|${overlay.drag ? `${overlay.drag.key}:${overlay.drag.dx}:${overlay.drag.dy}` : ''}`;
