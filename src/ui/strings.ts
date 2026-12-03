@@ -120,9 +120,9 @@ export const strings = {
     back: 'Назад',
     close: 'Закрыть',
     what: 'К чему идёшь?',
-    whatHint: 'Одной фразой — так, как сказал бы другу.',
+    whatHint: 'Одной фразой, своими словами — как другу.',
     whatLabel: 'Цель',
-    criterion: 'Как поймёшь, что дошёл?',
+    criterion: 'Как поймёшь, что получилось?',
     criterionHint: '«Быть начитанным» не проверишь. «100 книг» — проверишь.',
     criterionLabel: 'Критерий',
     target: 'Сколько раз',
@@ -264,7 +264,7 @@ export const strings = {
       `Пока ${points} из ${target}. «Пройдено» станет доступно, когда засчитается ${target}: каждый раз, когда результат случается, — +1. Можно изменить счётчик.`,
     notReachedNoCounter: '«Пройдено» станет доступно, когда результат случится: отметь его.',
     remove: 'Удалить',
-    criterion: 'Как поймёшь, что дошёл',
+    criterion: 'Как поймёшь, что получилось',
     target: 'Сколько раз',
     why: 'Зачем',
     status: (status: string, reason?: string) => (reason ? `${status}: «${reason}»` : status),
@@ -531,7 +531,7 @@ export const strings = {
     under: (parent: string, titles: string[]) => `под «${parent}» — ${titles.join(', ')}`,
     nothingNew: 'В ответе нет новых пунктов.',
     skippedUnknown: (n: number) =>
-      `${n} ${plural(n, 'строка пропущена', 'строки пропущено', 'строк пропущено')}: не нашёл, куда добавить.`,
+      `${n} ${plural(n, 'строка пропущена', 'строки пропущено', 'строк пропущено')}: не нашлось, куда добавить.`,
     skippedClosed: (n: number, title: string) =>
       `${n} ${plural(n, 'строка пропущена', 'строки пропущено', 'строк пропущено')}: «${title}» уже закрыт, внутрь не добавляю.`,
     skippedNoNest: (n: number, title: string) =>

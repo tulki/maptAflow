@@ -101,7 +101,7 @@ export function canCreateGoal(input: {
 }): RuleResult {
   if (isBlank(input.title)) return fail('emptyTitle', 'Напиши, к чему идёшь.');
   if (isBlank(input.criterion)) {
-    return fail('emptyCriterion', 'Напиши, как поймёшь, что дошёл.');
+    return fail('emptyCriterion', 'Напиши, как поймёшь, что получилось.');
   }
   return checkTarget(input.target);
 }
@@ -258,7 +258,7 @@ export function canEditGoal(
     return fail('emptyTitle', 'Напиши, к чему идёшь.');
   }
   if (changes.criterion !== undefined && isBlank(changes.criterion)) {
-    return fail('emptyCriterion', 'Напиши, как поймёшь, что дошёл.');
+    return fail('emptyCriterion', 'Напиши, как поймёшь, что получилось.');
   }
   return changes.target === undefined ? OK : checkTarget(changes.target);
 }
