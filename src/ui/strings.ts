@@ -307,7 +307,7 @@ export const strings = {
   data: {
     title: 'Данные и копии',
     where: 'Где хранятся данные',
-    inBrowser: 'В этом браузере (IndexedDB). Сервера нет, аккаунтов нет.',
+    inBrowser: 'В этом браузере, на этом устройстве. Сервера нет, аккаунтов нет.',
     persisted: 'Браузер обещал не удалять данные.',
     notPersisted: 'Браузер может удалить данные при нехватке места — сохраняй копии.',
     persistUnknown: 'Браузер не сообщает, сохранит ли данные.',
@@ -324,7 +324,11 @@ export const strings = {
       [goal, on && `удалено ${on}`, `${days} дн.`].filter(Boolean).join(' · '),
     restore: 'Вернуть',
     restored: (title: string) => `Возвращено: ${title}`,
-    events: (n: number) => `Событий в журнале: ${n}`,
+    /** What is kept here: «Здесь 3 цели и 12 дней с отметками.» */
+    summary: (goals: number, days: number) =>
+      goals === 0 && days === 0
+        ? 'Здесь пока пусто.'
+        : `Здесь ${goals} ${plural(goals, 'цель', 'цели', 'целей')} и ${days} ${plural(days, 'день', 'дня', 'дней')} с отметками.`,
   },
 
   /** «Стереть всё на этом устройстве» (TZ §7.9). */
