@@ -84,21 +84,33 @@ function PageView(props: { goal: GoalNode; selected?: Id }) {
     <main class="goal-view">
       <header class="goal-view__head">
         <div>
-          <h1 class="goal-view__title">
+          <div class="goal-view__title-row">
+            <h1 class="goal-view__title">
+              <button
+                type="button"
+                class="goal-view__title-button"
+                classList={{
+                  'goal-view__title-button--selected': props.selected === props.goal.id,
+                  'goal-view__title-button--day': mark() !== undefined,
+                }}
+                aria-label={strings.goal.select(props.goal.title)}
+                aria-current={props.selected === props.goal.id ? 'true' : undefined}
+                onClick={() => select(props.goal.id)}
+              >
+                {props.goal.title}
+              </button>
+            </h1>
+            {/* The same as a click on the title: the goal's panel with its actions. */}
             <button
               type="button"
-              class="goal-view__title-button"
-              classList={{
-                'goal-view__title-button--selected': props.selected === props.goal.id,
-                'goal-view__title-button--day': mark() !== undefined,
-              }}
-              aria-label={strings.goal.select(props.goal.title)}
-              aria-current={props.selected === props.goal.id ? 'true' : undefined}
+              class="icon-button goal-view__actions"
+              aria-label={strings.goal.actions(props.goal.title)}
+              aria-expanded={props.selected === props.goal.id}
               onClick={() => select(props.goal.id)}
             >
-              {props.goal.title}
+              <span aria-hidden="true">⋯</span>
             </button>
-          </h1>
+          </div>
           <Show when={day()}>{(m) => <p class="goal-view__day">{m().text}</p>}</Show>
           <Show when={subtitle()}>
             <p class="goal-view__sub">{subtitle()}</p>

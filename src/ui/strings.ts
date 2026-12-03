@@ -179,6 +179,8 @@ export const strings = {
     of: (target: number) => `из ${target}`,
     reopen: 'Открыть снова',
     select: (title: string) => `Цель «${title}»: открыть панель`,
+    /** The «⋯» beside the goal's title: the goal's actions, in its panel. */
+    actions: (title: string) => `Действия цели «${title}»`,
     notFound: 'Такой цели нет — возможно, она удалена.',
   },
 
