@@ -159,7 +159,7 @@ export const strings = {
     label: 'Цели',
     newGoal: '+ Новая цель',
     data: 'Данные и копии',
-    passed: (n: number) => `Пройденное · ${n}`,
+    passed: (n: number) => `Закрытые · ${n}`,
     empty: 'Целей пока нет.',
   },
 
