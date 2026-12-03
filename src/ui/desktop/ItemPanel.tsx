@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
 import type { GoalNode, Id, MaptaEvent, Node } from '../../core/model';
 import { goalOf } from '../../core/tree';
-import { markNode, withUndo } from '../actions';
+import { markOnShownDay, withUndo } from '../actions';
 import { useApp } from '../context';
 import {
   dayEntries,
@@ -13,7 +13,7 @@ import {
   type DayLine,
   type TakeBack,
 } from '../days/days';
-import { isToday, showDay, shownDay } from '../days/dayView';
+import { dayWord, isToday, showDay, shownDay } from '../days/dayView';
 import { shortDate, weekdayDate } from '../format';
 import { goalBadge } from '../goal/badge';
 import { hasCounter, kindOf } from '../goal/look';
@@ -391,9 +391,6 @@ function WeightLine(props: { node: Node }) {
   );
 }
 
-/** «сегодня» or «2 дек»: the day the panel acts on. */
-const dayWord = () => (isToday() ? strings.panel.today : shortDate(shownDay()));
-
 /** «−1»: take back an approach of the day shown, with «Отменить». */
 async function takeBack(app: ReturnType<typeof useApp>, node: Node, take: TakeBack) {
   await withUndo(app, strings.toast.takenBack(node.title), [
@@ -420,7 +417,7 @@ function MarkBox(props: {
     setFresh(null);
   });
   const mark = async () => {
-    const result = await markNode(app, props.node.id, { date: shownDay() });
+    const result = await markOnShownDay(app, props.node.id);
     if (!result.ok) return;
     const added = result.events.find((e: MaptaEvent) => e.type === 'mark.entry.added');
     if (added && added.type === 'mark.entry.added') {

@@ -202,8 +202,9 @@ export const strings = {
     addLabel: (parent: string) => `Добавить ${ITEM.acc} в «${parent}»`,
     inputLabel: `Название ${ITEM.gen}`,
     inputHint: 'Enter — следующий, Tab — внутрь предыдущего, Shift+Tab — выше, Esc — отмена',
-    mark: (title: string) => `Отметить «${title}»`,
-    count: (title: string) => `Засчитать сегодня «${title}»`,
+    /** The glyph's button: on the day shown («сегодня», «2 дек»). */
+    mark: (title: string, day: string) => `Отметить ${day} «${title}»`,
+    count: (title: string, day: string) => `Засчитать ${day} «${title}»`,
     cantNest: `Сюда ${ITEM.acc} не вложить.`,
   },
 

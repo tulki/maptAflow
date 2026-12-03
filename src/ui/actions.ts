@@ -2,6 +2,7 @@
 import type { App } from '../app';
 import type { AppCommandResult } from '../app/commands';
 import { DEFAULT_WEIGHT, type Id, type LocalDate, type MaptaEvent } from '../core/model';
+import { shownDay } from './days/dayView';
 import { hasCounter } from './goal/look';
 import type { ImportPlan } from './ai/aiImport';
 import { refusalText, strings } from './strings';
@@ -70,6 +71,14 @@ export async function markNode(
   const result = await withUndo(app, text, [() => app.commands.markDone(id, args)]);
   if (result.ok) buzz();
   return result;
+}
+
+/**
+ * A click on a glyph in the list, Space on the map, the main button of the
+ * panel: one mark on the day shown (← date →, today by default).
+ */
+export function markOnShownDay(app: App, id: string): Promise<AppCommandResult> {
+  return markNode(app, id, { date: shownDay() });
 }
 
 /**
