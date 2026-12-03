@@ -19,7 +19,7 @@ import {
   type Node,
   type NodeFields,
   type Snapshot,
-  type Timestamp,
+  type TypeChange,
 } from './model';
 
 export function emptySnapshot(): Snapshot {
@@ -34,7 +34,7 @@ export function emptySnapshot(): Snapshot {
     marksByNode: {},
     marksByToward: {},
     marksByDate: {},
-    leadingSince: {},
+    typeChanges: {},
     issues: [],
   };
 }
@@ -52,7 +52,7 @@ function draftOf(snapshot: Snapshot): Snapshot {
     marksByNode: { ...snapshot.marksByNode },
     marksByToward: { ...snapshot.marksByToward },
     marksByDate: { ...snapshot.marksByDate },
-    leadingSince: { ...snapshot.leadingSince },
+    typeChanges: { ...snapshot.typeChanges },
     issues: [...snapshot.issues],
   };
 }
@@ -232,9 +232,9 @@ function applyNodeEvent(draft: Snapshot, event: KnownEvent, index: boolean): voi
       break;
     }
     case 'node.type': {
-      const { from: _from, to, ...fields } = event.data;
-      if (to === 'leading') draft.leadingSince[node.id] = event.at;
-      else delete draft.leadingSince[node.id];
+      const { from, to, ...fields } = event.data;
+      const change = { at: event.at, from, to };
+      draft.typeChanges[node.id] = [...(draft.typeChanges[node.id] ?? []), change];
       let changed = { ...node, type: to } as NodeFields;
       for (const [field, value] of Object.entries(fields)) {
         changed = setField(changed, field, value);
@@ -381,19 +381,19 @@ export function snapshotFrom(parts: {
   for (const day of parts.days ?? []) draft.days[day.date] = day;
   draft.texts = { ...parts.texts };
   rebuildIndexes(draft);
-  draft.leadingSince = leadingSinceOf(parts.events ?? []);
+  draft.typeChanges = typeChangesOf(parts.events ?? []);
   return draft;
 }
 
-/** When each node last became `leading`, from `node.type` events in log order. */
-export function leadingSinceOf(events: readonly MaptaEvent[]): Record<Id, Timestamp> {
-  const since: Record<Id, Timestamp> = {};
+/** Every node's changes of type, from `node.type` events in log order. */
+export function typeChangesOf(events: readonly MaptaEvent[]): Record<Id, TypeChange[]> {
+  const changes: Record<Id, TypeChange[]> = {};
   for (const event of sortEvents(events)) {
     if (event.type !== 'node.type') continue;
-    if (event.data.to === 'leading') since[event.target] = event.at;
-    else delete since[event.target];
+    const { from, to } = event.data;
+    (changes[event.target] ??= []).push({ at: event.at, from, to });
   }
-  return since;
+  return changes;
 }
 
 /** Copy of the snapshot with more text bodies (documents, day notes). */

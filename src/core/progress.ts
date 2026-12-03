@@ -60,15 +60,15 @@ const instant = (at: Timestamp) => Date.parse(at);
 
 /**
  * The times a node happened, as a result counts them (SPEC 9): every visible
- * entry of its marks made since the node became `leading` (from the log;
- * marks before that were effort) — but not the one «Готово» wrote itself
- * (T4: it has the time of the closing) — and, when there are none and the
- * node was closed `done` since then, that one entry: «done» means at least once.
+ * entry of its marks made while the node was `leading` (from the log; marks
+ * made while it was a пункт stay effort for good) — but not the one «Готово»
+ * wrote itself (T4: it has the time of the closing) — and, when there are
+ * none and the node was closed `done` while `leading`, that one entry:
+ * «done» means at least once.
  */
 export function countedEntries(snapshot: Snapshot, node: Node): CountedEntry[] {
   if (node.type === 'goal' || node.type === 'link') return [];
-  const since = snapshot.leadingSince[node.id];
-  const after = (at: Timestamp) => since === undefined || instant(at) >= instant(since);
+  const after = (at: Timestamp) => leadingAt(snapshot, node, at);
   const closedAt = doneSince(snapshot, node) ? node.closed_at : undefined;
   const all: CountedEntry[] = [];
   for (const id of snapshot.marksByNode[node.id] ?? []) {
@@ -88,11 +88,23 @@ export function countedEntries(snapshot: Snapshot, node: Node): CountedEntry[] {
   return all.slice(0, 1);
 }
 
-/** Closed `done` since it became `leading` (a пункт done before it does not count). */
+/**
+ * Whether the node was `leading` at a moment, by its changes of type in the
+ * log: the last change at or before it decides; before the first change, the
+ * type it changed from; never changed, its type now.
+ */
+export function leadingAt(snapshot: Snapshot, node: Node, at: Timestamp): boolean {
+  const changes = snapshot.typeChanges[node.id] ?? [];
+  if (changes.length === 0) return node.type === 'leading';
+  const moment = instant(at);
+  const last = changes.findLast((change) => instant(change.at) <= moment);
+  return (last ? last.to : changes[0]!.from) === 'leading';
+}
+
+/** Closed `done` while it was `leading` (a пункт done does not count). */
 function doneSince(snapshot: Snapshot, node: Node): node is Node & { closed_at?: Timestamp } {
   if (node.type === 'goal' || node.type === 'link' || node.status !== 'done') return false;
-  const since = snapshot.leadingSince[node.id];
-  return since === undefined || !node.closed_at || instant(node.closed_at) >= instant(since);
+  return !node.closed_at || leadingAt(snapshot, node, node.closed_at);
 }
 
 /** How many times a node happened: its approaches, at least 1 when it is `done`. */

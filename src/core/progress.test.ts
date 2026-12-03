@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as cmd from './commands';
 import { markId } from './ids';
 import type { Id, Snapshot } from './model';
-import { countedEntries, progress, progressHistory } from './progress';
+import { countedEntries, occurrences, progress, progressHistory } from './progress';
 import { replay, snapshotFrom } from './reduce';
 import { World } from './test-utils';
 import { children } from './tree';
@@ -114,12 +114,37 @@ describe('the counter: a mark on a result means it happened', () => {
     w.advance(1);
     w.run((c) => cmd.markDone(c, train, {}));
     expect(progress(w.snapshot, g)).toBe(1);
-    // Back to a пункт and a result again: counting starts over.
+    // Back to a пункт and a result again: what counted as a result is back.
     w.advance(1);
     w.run((c) => cmd.setType(c, train, 'task'));
     w.advance(1);
     w.run((c) => cmd.setType(c, train, 'leading'));
+    expect(progress(w.snapshot, g)).toBe(1);
+  });
+
+  it('counts an approach by what the node was when it was made (result → пункт → result)', () => {
+    const w = new World();
+    const g = w.goal('Забеги', 10);
+    const run = w.add(g, 'leading', 'Забег');
+    w.run((c) => cmd.markDone(c, run, {}));
+    w.advance(1);
+    w.run((c) => cmd.markDone(c, run, {}));
+    expect(progress(w.snapshot, g)).toBe(2);
+    w.advance(1);
+    w.run((c) => cmd.setType(c, run, 'task'));
     expect(progress(w.snapshot, g)).toBe(0);
+    w.advance(1);
+    // Made while a пункт: effort, never counted.
+    w.run((c) => cmd.markDone(c, run, {}));
+    w.advance(1);
+    w.run((c) => cmd.setType(c, run, 'leading'));
+    expect(progress(w.snapshot, g)).toBe(2);
+    expect(occurrences(w.snapshot, w.snapshot.byId[run]!)).toBe(2);
+    // The same from the log alone.
+    expect(progress(replay(w.events), g)).toBe(2);
+    w.advance(1);
+    w.run((c) => cmd.markDone(c, run, {}));
+    expect(progress(w.snapshot, g)).toBe(3);
   });
 
   it('knows the moment of the change from the log, however the snapshot is built', () => {

@@ -428,11 +428,11 @@ export interface Snapshot {
   /** Mark IDs per `date`. */
   marksByDate: Record<LocalDate, Id[]>;
   /**
-   * When a node became `leading` by a `node.type` event (from the log, not
-   * stored in the file). A result counts only the approaches made since
-   * (SPEC 9); a node created as `leading` has no entry: everything counts.
+   * A node's changes of type by `node.type` events, in log order (from the
+   * log, not stored in the file). A result counts only the approaches made
+   * while it was `leading` (SPEC 9); a node never changed has no entry.
    */
-  leadingSince: Record<Id, Timestamp>;
+  typeChanges: Record<Id, readonly TypeChange[]>;
 
   /** Events that replay skipped or could not apply. */
   issues: ReplayIssue[];
@@ -441,6 +441,13 @@ export interface Snapshot {
 // ---------------------------------------------------------------------------
 // Rule errors and invariant violations
 // ---------------------------------------------------------------------------
+
+/** One change of a node's type, as the log has it. */
+export interface TypeChange {
+  at: Timestamp;
+  from: NodeType;
+  to: NodeType;
+}
 
 /** Why a command is not allowed. `message` is shown to the person (Russian). */
 export interface RuleError {
