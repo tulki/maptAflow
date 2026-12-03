@@ -331,7 +331,9 @@ function MarkBox(props: { node: Node }) {
   return (
     <div class="mark-box">
       <button type="button" class="pill pill--accent pill--panel" onClick={() => void mark()}>
-        {strings.panel.mark}
+        {props.node.type === 'leading' && hasCounter(app.store.snapshot(), props.node.id)
+          ? strings.panel.count
+          : strings.panel.mark}
       </button>
       <Show when={fresh()}>
         <NoteInput

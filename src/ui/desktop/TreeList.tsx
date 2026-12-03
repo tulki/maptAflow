@@ -6,7 +6,7 @@ import { useApp } from '../context';
 import { dayMark } from '../days/days';
 import { shownDay } from '../days/dayView';
 import { added, indent, outdent, type AddState } from '../goal/inlineAdd';
-import { faceOf, glyphOf, glyphWords, kindOf, metaOf } from '../goal/look';
+import { faceOf, glyphOf, glyphWords, hasCounter, kindOf, metaOf } from '../goal/look';
 import { canHoldSteps, flattenTree } from '../goal/tree';
 import { refusalText, strings } from '../strings';
 import { pushToast } from '../toasts';
@@ -187,7 +187,11 @@ function NodeRow(props: { id: Id; depth: number; selected: boolean; onSelect: ()
           <button
             type="button"
             class="tree-icon tree-icon--button"
-            aria-label={strings.list.mark(n().title)}
+            aria-label={
+              n().type === 'leading' && hasCounter(app.store.snapshot(), n().id)
+                ? strings.list.count(n().title)
+                : strings.list.mark(n().title)
+            }
             onClick={() => void markNode(app, props.id)}
           >
             <Glyph shape={glyph()!.shape} state={glyph()!.state} />
