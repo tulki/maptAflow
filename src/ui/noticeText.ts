@@ -18,7 +18,7 @@ export function noticeText(notice: NoticeBody, title: (id: Id) => string): strin
     case 'merged': {
       const s = notice.summary;
       return [
-        strings.notices.merged(s.added, s.conflicts),
+        strings.notices.merged(s.added),
         s.cycles > 0 ? strings.notices.mergedCycles(s.cycles) : '',
         s.violations > 0 ? strings.notices.mergedViolations(s.violations) : '',
         s.removedWithNewContent.length > 0

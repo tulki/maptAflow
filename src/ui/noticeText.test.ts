@@ -25,7 +25,25 @@ describe('notice text', () => {
       fileIssues: 2,
     };
     expect(noticeText({ kind: 'merged', summary }, title)).toBe(
-      'Копия загружена: добавлено 3 события, конфликтов: 0. Пропущено переносов по кругу: 1. В файле пропущено записей: 2.',
+      'Копия загружена, новое добавлено. Пропущено переносов из копии: 1 — иначе пункт оказался бы внутри самого себя. Часть файла не прочиталась: 2 записи пропущены.',
+    );
+  });
+
+  it('shows no zero counts after a copy is loaded', () => {
+    const quiet = {
+      added: 0,
+      conflicts: 4,
+      cycles: 0,
+      violations: 0,
+      removedWithNewContent: [],
+      fileIssues: 0,
+    };
+    expect(noticeText({ kind: 'merged', summary: quiet }, title)).toBe(
+      'Копия загружена: нового в ней нет.',
+    );
+    const more = { ...quiet, added: 5, violations: 1, removedWithNewContent: ['a', 'b'] };
+    expect(noticeText({ kind: 'merged', summary: more }, title)).toBe(
+      'Копия загружена, новое добавлено. Требуют внимания: 1 — посмотри в «Данных». В копии есть новое для того, что здесь удалено: 2.',
     );
   });
 });
