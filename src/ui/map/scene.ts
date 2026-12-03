@@ -19,7 +19,7 @@ import type { Camera } from './camera';
 import { dashes, roundedRectPoints } from './dash';
 import type { DayMark } from '../days/days';
 import type { GoalBadge } from '../goal/badge';
-import { faceOf, glyphOf, metaOf, type Glyph } from '../goal/look';
+import { faceOf, glyphOf, isCounted, metaOf, type Glyph } from '../goal/look';
 import { curve, isInside, type MapItem, type MapLayout } from './layout';
 import type { MapTheme, Metrics, Palette } from './theme';
 
@@ -577,7 +577,7 @@ export class MapScene {
     // A node of the tree: glyph, title and a mono line, on paper.
     const node = model.snapshot.byId[item.id as Id] as Node;
     const day = model.day.get(node.id);
-    const look = glyphOf(node, day !== undefined);
+    const look = glyphOf(node, day !== undefined, isCounted(model.snapshot, node.id));
     const face = faceOf(node);
     const meta = metaOf(model.snapshot, node.id, day);
 
@@ -587,7 +587,8 @@ export class MapScene {
     const weight = face === 'count' ? m.fwResult : m.fwStep;
     const family = face === 'count' ? fonts.count : fonts.text;
     let colour = p.ink;
-    if (look.state === 'done') colour = p.ink2;
+    // Only the glyph says «counted»; the title dims for an old «Готово» as before.
+    if (node.type === 'leading' && node.status === 'done') colour = p.ink2;
     if (day) colour = p.accent;
 
     const title = this.text(

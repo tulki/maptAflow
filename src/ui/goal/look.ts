@@ -6,6 +6,7 @@
  * failed. One source for the map and the list. Pure; tested in Node.
  */
 import type { Id, Node, Snapshot } from '../../core/model';
+import { occurrences } from '../../core/progress';
 import { goalOf } from '../../core/tree';
 import { strings } from '../strings';
 import type { DayMark } from '../days/days';
@@ -33,7 +34,8 @@ export type GlyphShape = 'circle' | 'diamond';
 
 /**
  * Open — outline; day — marked on the day shown (indigo outline with a dot);
- * done — a result made, filled with a check; failed — sienna with a dash.
+ * done — a result counted at least once, filled with a check; failed —
+ * sienna with a dash.
  */
 export type GlyphState = 'open' | 'day' | 'done' | 'failed';
 
@@ -46,16 +48,24 @@ export interface Glyph {
 }
 
 /**
- * A пункт is always neutral; a result shows done or failed (an old «передумал»
- * is shown as open). `day` wins only over the open state.
+ * A пункт is always neutral; a result shows counted or failed (an old
+ * «передумал» is shown as open). `counted` — the result happened at least
+ * once (`isCounted`); an old «Готово» is counted too. «Не вышло» wins over
+ * counted; `day` wins only over the open state.
  */
-export function glyphOf(node: Node, day = false): Glyph {
+export function glyphOf(node: Node, day = false, counted = false): Glyph {
   if (kindOf(node) !== 'result' || node.type === 'link') {
     return { shape: 'circle', state: day ? 'day' : 'open' };
   }
-  if (node.status === 'done') return { shape: 'diamond', state: 'done' };
   if (node.status === 'failed') return { shape: 'diamond', state: 'failed' };
+  if (node.status === 'done' || counted) return { shape: 'diamond', state: 'done' };
   return { shape: 'diamond', state: day ? 'day' : 'open' };
+}
+
+/** Has the result happened at least once: approaches, or an old «Готово» (SPEC 9)? */
+export function isCounted(snapshot: Snapshot, id: Id): boolean {
+  const node = snapshot.byId[id];
+  return node?.type === 'leading' && occurrences(snapshot, node) > 0;
 }
 
 export function faceOf(node: Node): Face {

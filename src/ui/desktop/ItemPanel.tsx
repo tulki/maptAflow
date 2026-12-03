@@ -1,26 +1,29 @@
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
 import type { GoalNode, Id, MaptaEvent, Node } from '../../core/model';
-import { needsCountConfirmation } from '../../core/rules';
 import { goalOf } from '../../core/tree';
 import { markNode, withUndo } from '../actions';
 import { useApp } from '../context';
-import { daysOf, lineText, type DayLine } from '../days/days';
+import { dayRowText, dayRows, daysOf, lineText, type DayLine } from '../days/days';
 import { showDay } from '../days/dayView';
-import { shortTime, weekdayDate } from '../format';
+import { shortDate, weekdayDate } from '../format';
 import { goalBadge } from '../goal/badge';
 import { hasCounter, kindOf } from '../goal/look';
 import { stepTarget } from '../goal/newGoal';
 import { Docs } from '../panel/Docs';
-import { closeActions, kindOptions, stepWeight, type KindOption } from '../panel/logic';
+import {
+  closeActions,
+  countsToggle,
+  kindOptions,
+  stepWeight,
+  type KindOption,
+} from '../panel/logic';
 import { navigate } from '../router';
-import { CountSheet } from '../sheets/CountSheet';
 import { ReasonSheet } from '../sheets/ReasonSheet';
 import { refusalText, strings } from '../strings';
 import { pushToast } from '../toasts';
 
-type Open = 'goal' | 'notes' | 'docs' | null;
-type Sheet =
-  { kind: 'reason'; status: 'failed' | 'dropped' } | { kind: 'count'; option: KindOption };
+type Open = 'goal' | 'notes' | 'docs' | 'more' | null;
+type Sheet = { kind: 'reason'; status: 'failed' | 'dropped' };
 
 /** The entry just made with «Отметить»: its line is asked for at once. */
 interface Fresh {
@@ -46,7 +49,10 @@ export function ItemPanel(props: { id: Id; onClose: () => void }) {
         <aside class="item-panel" aria-label={strings.panel.label(n().title)}>
           <div>
             <div class="item-panel__top">
-              <p class="cap">{strings.panel[kindOf(n())]}</p>
+              {/* In a goal with a counter the checkbox says what it is. */}
+              <Show when={!countsToggle(app.store.snapshot(), n().id)} fallback={<span />}>
+                <p class="cap">{strings.panel[kindOf(n())]}</p>
+              </Show>
               <button
                 type="button"
                 class="item-panel__close"
@@ -60,11 +66,17 @@ export function ItemPanel(props: { id: Id; onClose: () => void }) {
             <StatusLine node={n()} />
           </div>
 
-          <Show when={kindOptions(app.store.snapshot(), n().id).length > 0}>
-            <KindSwitch node={n()} onCount={(option) => setSheet({ kind: 'count', option })} />
-          </Show>
-          <Show when={n().type === 'leading' && hasCounter(app.store.snapshot(), n().id)}>
-            <WeightLine node={n()} />
+          <Show
+            when={countsToggle(app.store.snapshot(), n().id)}
+            fallback={
+              <Show when={kindOptions(app.store.snapshot(), n().id).length > 0}>
+                <KindSwitch node={n()} />
+              </Show>
+            }
+          >
+            {(toggle) => (
+              <CountsBox node={n()} checked={toggle().checked} reason={toggle().reason} />
+            )}
           </Show>
           <MarkBox node={n()} />
           <DaysList node={n()} />
@@ -116,6 +128,19 @@ export function ItemPanel(props: { id: Id; onClose: () => void }) {
             <Show when={open() === 'docs'}>
               <Docs node={n()} />
             </Show>
+            <Show when={n().type === 'leading' && hasCounter(app.store.snapshot(), n().id)}>
+              <button
+                type="button"
+                class="list-row"
+                aria-expanded={open() === 'more'}
+                onClick={() => toggle('more')}
+              >
+                {strings.panel.more}
+              </button>
+              <Show when={open() === 'more'}>
+                <WeightLine node={n()} />
+              </Show>
+            </Show>
           </div>
 
           <Footer node={n()} onReason={(status) => setSheet({ kind: 'reason', status })} />
@@ -126,18 +151,6 @@ export function ItemPanel(props: { id: Id; onClose: () => void }) {
             >
               {(s) => (
                 <ReasonSheet nodeId={n().id} status={s().status} onClose={() => setSheet(null)} />
-              )}
-            </Match>
-            <Match when={sheet()?.kind === 'count' && (sheet() as { option: KindOption })}>
-              {(s) => (
-                <CountSheet
-                  nodeId={n().id}
-                  onConfirm={() => {
-                    void app.commands.setType(n().id, s().option.type).then(report);
-                    setSheet(null);
-                  }}
-                  onClose={() => setSheet(null)}
-                />
               )}
             </Match>
           </Switch>
@@ -163,8 +176,8 @@ function StatusLine(props: { node: Node }) {
       const badge = goalBadge(app.store.snapshot(), n.id);
       return badge.kind === 'closed' ? strings.panel.status(badge.text, n.reason) : undefined;
     }
-    if (n.type !== 'leading' || n.status === 'active') return undefined;
-    if (n.status === 'done') return strings.panel.resultDone;
+    // An old «Готово» is simply counted: its ◆ is filled, nothing more to say.
+    if (n.type !== 'leading' || n.status === 'active' || n.status === 'done') return undefined;
     if (n.status === 'failed') return strings.panel.status(strings.panel.resultFailed, n.reason);
     return strings.panel.status(strings.panel.closed, n.reason);
   };
@@ -242,17 +255,16 @@ function TitleInput(props: { node: Node }) {
   );
 }
 
-/** "Пункт / Результат". */
-function KindSwitch(props: { node: Node; onCount: (option: KindOption) => void }) {
+/**
+ * "Пункт / Результат". No question: a new result counts only what happens
+ * from now on; the marks before stay effort (SPEC 9).
+ */
+function KindSwitch(props: { node: Node }) {
   const app = useApp();
   const options = () => kindOptions(app.store.snapshot(), props.node.id);
   const choose = (option: KindOption) => {
     if (option.selected) return;
-    const s = app.store.snapshot();
-    // «Засчитать?» only where the counter would move.
-    if (needsCountConfirmation(s, props.node.id, option.type) && hasCounter(s, props.node.id)) {
-      props.onCount(option);
-    } else void app.commands.setType(props.node.id, option.type).then(report);
+    void app.commands.setType(props.node.id, option.type).then(report);
   };
   return (
     <div class="segmented segmented--panel" role="radiogroup" aria-label={strings.panel.kind}>
@@ -275,6 +287,34 @@ function KindSwitch(props: { node: Node; onCount: (option: KindOption) => void }
         )}
       </For>
     </div>
+  );
+}
+
+/**
+ * «Засчитывается в цель»: a пункт or a result in a goal with a counter. No
+ * question: a new result counts only what happens from now on (SPEC 9).
+ */
+function CountsBox(props: { node: Node; checked: boolean; reason: string | undefined }) {
+  const app = useApp();
+  return (
+    <label class="radio counts-box" title={props.reason}>
+      <input
+        type="checkbox"
+        checked={props.checked}
+        disabled={props.reason !== undefined}
+        onChange={(e) => {
+          const box = e.currentTarget;
+          void app.commands.setType(props.node.id, box.checked ? 'leading' : 'task').then((r) => {
+            report(r);
+            if (!r.ok) box.checked = props.checked;
+          });
+        }}
+      />
+      {strings.panel.countsToggle}
+      <Show when={props.reason}>
+        <span class="visually-hidden">. {props.reason}</span>
+      </Show>
+    </label>
   );
 }
 
@@ -331,7 +371,9 @@ function MarkBox(props: { node: Node }) {
   return (
     <div class="mark-box">
       <button type="button" class="pill pill--accent pill--panel" onClick={() => void mark()}>
-        {strings.panel.mark}
+        {props.node.type === 'leading' && hasCounter(app.store.snapshot(), props.node.id)
+          ? strings.panel.count
+          : strings.panel.mark}
       </button>
       <Show when={fresh()}>
         <NoteInput
@@ -381,13 +423,17 @@ function NoteInput(props: {
 }
 
 /**
- * The node's days, newest first; under each date the lines of its marks
- * (time, the пункт below when it is not the node itself, the line). A click
- * on a date turns day view on at it; a click on a line edits it.
+ * The node's days, newest first: one row a day — «3 дек · ×N» for its own
+ * approaches (×N only when N > 1) and the names of the пункты below whose
+ * approaches say nothing, «Растяжка ×2, Длинные по субботам» — and under it
+ * only the lines that say something. A click on a date turns day view
+ * on at it; a click on a line edits it.
  */
 function DaysList(props: { node: Node }) {
   const app = useApp();
-  const days = createMemo(() => daysOf(app.store.snapshot(), props.node.id, app.store.events()));
+  const days = createMemo(() =>
+    dayRows(daysOf(app.store.snapshot(), props.node.id, app.store.events())),
+  );
   const [editing, setEditing] = createSignal<string | null>(null);
   const save = (line: DayLine, value: string) => {
     setEditing(null);
@@ -410,45 +456,48 @@ function DaysList(props: { node: Node }) {
                   aria-label={strings.panel.dayLabel(weekdayDate(day.date))}
                   onClick={() => showDay(day.date)}
                 >
-                  {weekdayDate(day.date)}
+                  {shortDate(day.date)}
+                  {dayRowText(day)}
                 </button>
-                <ul class="days__lines">
-                  <For each={day.lines}>
-                    {(line) => (
-                      <li class="days__line" classList={{ [`days__line--${line.kind}`]: true }}>
-                        <Show
-                          when={line.kind !== 'failed'}
-                          fallback={
-                            <p class="days__line-body">
-                              <LineContent line={line} />
-                            </p>
-                          }
-                        >
+                <Show when={day.lines.length > 0}>
+                  <ul class="days__lines">
+                    <For each={day.lines}>
+                      {(line) => (
+                        <li class="days__line" classList={{ [`days__line--${line.kind}`]: true }}>
                           <Show
-                            when={line.entry !== undefined && editing() === line.entry}
+                            when={line.kind !== 'failed'}
                             fallback={
-                              <button
-                                type="button"
-                                class="days__line-body days__line-button"
-                                onClick={() => setEditing(line.entry ?? null)}
-                              >
+                              <p class="days__line-body">
                                 <LineContent line={line} />
-                                <span class="visually-hidden">{strings.panel.lineEdit}</span>
-                              </button>
+                              </p>
                             }
                           >
-                            <NoteInput
-                              label={strings.panel.note}
-                              placeholder={strings.panel.notePlaceholder}
-                              value={line.text ?? ''}
-                              onDone={(value) => save(line, value)}
-                            />
+                            <Show
+                              when={line.entry !== undefined && editing() === line.entry}
+                              fallback={
+                                <button
+                                  type="button"
+                                  class="days__line-body days__line-button"
+                                  onClick={() => setEditing(line.entry ?? null)}
+                                >
+                                  <LineContent line={line} />
+                                  <span class="visually-hidden">{strings.panel.lineEdit}</span>
+                                </button>
+                              }
+                            >
+                              <NoteInput
+                                label={strings.panel.note}
+                                placeholder={strings.panel.notePlaceholder}
+                                value={line.text ?? ''}
+                                onDone={(value) => save(line, value)}
+                              />
+                            </Show>
                           </Show>
-                        </Show>
-                      </li>
-                    )}
-                  </For>
-                </ul>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                </Show>
               </li>
             )}
           </For>
@@ -458,11 +507,10 @@ function DaysList(props: { node: Node }) {
   );
 }
 
-/** Time, the пункт (when it is not the node itself), and what the line says. */
+/** The пункт (when it is not the node itself) and what the line says. */
 function LineContent(props: { line: DayLine }) {
   return (
     <>
-      <span class="days__time">{shortTime(props.line.at)}</span>
       <Show when={!props.line.own}>
         <span class="days__item">
           {props.line.removed ? strings.panel.removed(props.line.title) : props.line.title}
@@ -545,6 +593,8 @@ function Footer(props: { node: Node; onReason: (status: 'failed' | 'dropped') =>
       },
     );
   };
+  // A result has no «Готово»: «Не вышло» is a quiet link beside «Удалить».
+  const failable = () => actions().kind === 'result';
   const reopen = () => {
     const { id, title } = props.node;
     void app.commands.reopen(id).then((r) => {
@@ -572,14 +622,6 @@ function Footer(props: { node: Node; onReason: (status: 'failed' | 'dropped') =>
   return (
     <div class="item-panel__foot">
       <Switch>
-        <Match when={actions().kind === 'result'}>
-          <button type="button" class="pill pill--outline pill--panel" onClick={closeDone}>
-            {strings.panel.resultDone}
-          </button>
-          <button type="button" class="quiet-link" onClick={() => props.onReason('failed')}>
-            {strings.panel.resultFailed}
-          </button>
-        </Match>
         <Match when={actions().kind === 'goal' && (actions() as { blocked: boolean })}>
           {(a) => (
             <>
@@ -610,9 +652,16 @@ function Footer(props: { node: Node; onReason: (status: 'failed' | 'dropped') =>
         </Match>
       </Switch>
       <Show when={props.node.type !== 'goal' && !props.node.removed}>
-        <button type="button" class="quiet-link" onClick={remove}>
-          {strings.panel.remove}
-        </button>
+        <div class="item-panel__quiet">
+          <Show when={failable()}>
+            <button type="button" class="quiet-link" onClick={() => props.onReason('failed')}>
+              {strings.panel.resultFailed}
+            </button>
+          </Show>
+          <button type="button" class="quiet-link" onClick={remove}>
+            {strings.panel.remove}
+          </button>
+        </div>
       </Show>
     </div>
   );

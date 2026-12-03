@@ -19,6 +19,7 @@ import {
   type Node,
   type NodeFields,
   type Snapshot,
+  type Timestamp,
 } from './model';
 
 export function emptySnapshot(): Snapshot {
@@ -33,6 +34,7 @@ export function emptySnapshot(): Snapshot {
     marksByNode: {},
     marksByToward: {},
     marksByDate: {},
+    leadingSince: {},
     issues: [],
   };
 }
@@ -50,6 +52,7 @@ function draftOf(snapshot: Snapshot): Snapshot {
     marksByNode: { ...snapshot.marksByNode },
     marksByToward: { ...snapshot.marksByToward },
     marksByDate: { ...snapshot.marksByDate },
+    leadingSince: { ...snapshot.leadingSince },
     issues: [...snapshot.issues],
   };
 }
@@ -230,6 +233,8 @@ function applyNodeEvent(draft: Snapshot, event: KnownEvent, index: boolean): voi
     }
     case 'node.type': {
       const { from: _from, to, ...fields } = event.data;
+      if (to === 'leading') draft.leadingSince[node.id] = event.at;
+      else delete draft.leadingSince[node.id];
       let changed = { ...node, type: to } as NodeFields;
       for (const [field, value] of Object.entries(fields)) {
         changed = setField(changed, field, value);
@@ -365,6 +370,8 @@ export function snapshotFrom(parts: {
   attachments?: readonly Attachment[];
   days?: readonly DayNote[];
   texts?: Readonly<Record<string, string>>;
+  /** The log, for what only it knows (when a node became `leading`). */
+  events?: readonly MaptaEvent[];
 }): Snapshot {
   const draft = emptySnapshot();
   for (const node of parts.nodes ?? []) draft.byId[node.id] = node;
@@ -374,7 +381,19 @@ export function snapshotFrom(parts: {
   for (const day of parts.days ?? []) draft.days[day.date] = day;
   draft.texts = { ...parts.texts };
   rebuildIndexes(draft);
+  draft.leadingSince = leadingSinceOf(parts.events ?? []);
   return draft;
+}
+
+/** When each node last became `leading`, from `node.type` events in log order. */
+export function leadingSinceOf(events: readonly MaptaEvent[]): Record<Id, Timestamp> {
+  const since: Record<Id, Timestamp> = {};
+  for (const event of sortEvents(events)) {
+    if (event.type !== 'node.type') continue;
+    if (event.data.to === 'leading') since[event.target] = event.at;
+    else delete since[event.target];
+  }
+  return since;
 }
 
 /** Copy of the snapshot with more text bodies (documents, day notes). */

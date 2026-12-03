@@ -215,18 +215,6 @@ export function canSetType(snapshot: Snapshot, id: Id, type: NodeType): RuleResu
   return OK;
 }
 
-/** The node is done and would become `leading`: the UI asks "Count it?" first (K3). */
-export function needsCountConfirmation(snapshot: Snapshot, id: Id, type: NodeType): boolean {
-  const node = snapshot.byId[id];
-  return (
-    type === 'leading' &&
-    !!node &&
-    node.type !== 'leading' &&
-    node.type !== 'link' &&
-    node.status === 'done'
-  );
-}
-
 function ofType(snapshot: Snapshot, id: Id, type: NodeType, field: string): Node | RuleResult {
   const node = snapshot.byId[id];
   if (!node) return notFound();

@@ -422,6 +422,12 @@ export interface Snapshot {
   marksByToward: Record<Id, Id[]>;
   /** Mark IDs per `date`. */
   marksByDate: Record<LocalDate, Id[]>;
+  /**
+   * When a node became `leading` by a `node.type` event (from the log, not
+   * stored in the file). A result counts only the approaches made since
+   * (SPEC 9); a node created as `leading` has no entry: everything counts.
+   */
+  leadingSince: Record<Id, Timestamp>;
 
   /** Events that replay skipped or could not apply. */
   issues: ReplayIssue[];

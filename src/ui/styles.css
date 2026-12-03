@@ -1357,6 +1357,17 @@ body {
   gap: var(--gap-row);
 }
 
+.item-panel__quiet {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+}
+
+.counts-box {
+  font-size: var(--fs-body);
+  color: var(--ink);
+}
+
 .pill--panel {
   min-height: var(--row-s);
   font-size: var(--fs-body);
@@ -1955,19 +1966,8 @@ body {
   cursor: text;
 }
 
-.days__line--done .days__text {
-  color: var(--accent);
-}
-
 .days__line--failed .days__text {
   color: var(--signal-ink);
-}
-
-.days__time {
-  font-family: var(--font-mono);
-  font-size: var(--fs-cap);
-  color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
 }
 
 .days__item {
