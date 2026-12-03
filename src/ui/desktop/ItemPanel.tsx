@@ -431,8 +431,9 @@ function MarkBox(props: {
     void app.commands.editEntry(f.mark, f.entry, { note: value }).then(report);
   };
   const result = () => props.node.type === 'leading';
-  const count = () =>
-    dayEntries(app.store.snapshot(), props.node.id, shownDay())?.entries.length ?? 0;
+  // «×N» counts the tries that happened; a day with only «Не вышло» says so in words.
+  const entries = () => dayEntries(app.store.snapshot(), props.node.id, shownDay())?.entries ?? [];
+  const count = () => entries().filter((e) => !e.failed).length;
   const minus = () => {
     const take = takeBackOf(app.store.snapshot(), props.node.id, shownDay());
     if (!take) return;
@@ -449,9 +450,14 @@ function MarkBox(props: {
       >
         {result() ? strings.panel.countOn(dayWord()) : strings.panel.markOn(dayWord())}
       </button>
-      <Show when={count() > 0}>
+      <Show when={entries().length > 0}>
         <p class="mark-box__day">
-          <span class="mark-box__times">{strings.look.times(count())}</span>
+          <Show
+            when={count() > 0}
+            fallback={<span class="mark-box__missed-day">{strings.look.missedDay}</span>}
+          >
+            <span class="mark-box__times">{strings.look.times(count())}</span>
+          </Show>
           <button
             type="button"
             class="quiet-link mark-box__minus"

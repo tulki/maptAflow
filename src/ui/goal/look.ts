@@ -119,6 +119,14 @@ export function metaOf(snapshot: Snapshot, id: Id, day?: DayMark): MetaLine | un
   return parts.length > 0 ? { text: parts.join(' · '), tone } : undefined;
 }
 
+/**
+ * The words of a day with only «Не вышло» (no try happened): «не вышло», in
+ * sienna, never a number. Undefined on any other day.
+ */
+export function missedWords(day?: DayMark): string | undefined {
+  return day?.missed ? strings.look.missedDay : undefined;
+}
+
 /** For screen readers: what a glyph that is only a picture says. */
 export function glyphWords(glyph: Glyph): string | undefined {
   if (glyph.state === 'marked') return strings.look.status.marked;
