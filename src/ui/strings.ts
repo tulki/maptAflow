@@ -345,7 +345,7 @@ export const strings = {
    */
   ai: {
     title: 'Для ИИ',
-    hint: 'Скопируйте, вставьте в разговор с ИИ и допишите вопрос. Если ИИ предложит новые пункты — вставьте его ответ сюда.',
+    hint: 'Скопируй → спроси ИИ → вставь ответ: новые пункты добавятся',
     copy: 'Скопировать',
     paste: 'Вставить ответ',
     answer: 'Ответ ИИ',
@@ -375,9 +375,10 @@ export const strings = {
     question: 'Мой вопрос:',
     /** Markers after «·»; the parser reads `result` back. */
     result: 'результат',
-    done: 'готово',
-    failed: (reason?: string) => (reason ? `не вышло: ${reason}` : 'не вышло'),
-    closed: (reason?: string) => (reason ? `закрыт: ${reason}` : 'закрыт'),
+    /** A result whose weight is not 1: «результат +3». */
+    resultWeight: (weight: number) => `результат +${weight}`,
+    /** How a result ended: the word, then the date and the reason, if any. */
+    nodeStatus: { done: 'готово', failed: 'не вышло', dropped: 'закрыт' } as Record<string, string>,
     removed: (title: string) => `${title} (удалён)`,
     /** The preview of an import. */
     willAdd: (n: number) => `Добавится ${n}:`,

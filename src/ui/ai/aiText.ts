@@ -3,7 +3,7 @@
  * docs/ai-format.md). A short header, the goal, «## Дерево» with a #код on
  * every node, «## Дни» with every mark, newest first. Pure; tested in Node.
  */
-import type { GoalNode, Id, LocalDate, Node, Snapshot } from '../../core/model';
+import type { GoalNode, Id, LocalDate, Node, Snapshot, Timestamp } from '../../core/model';
 import { progress } from '../../core/progress';
 import { localDateOf } from '../../core/time';
 import { children } from '../../core/tree';
@@ -63,13 +63,24 @@ function dateText(date: LocalDate, today?: LocalDate): string {
   return today && today.slice(0, 4) !== date.slice(0, 4) ? `${short} ${year}` : short;
 }
 
-function nodeLine(node: Node, code: string, counts: boolean): string {
+/** «готово 22 сен», «не вышло 14 окт: травма». */
+function ended(
+  word: string,
+  node: { closed_at?: Timestamp; reason?: string },
+  today?: LocalDate,
+): string {
+  const date = node.closed_at ? ` ${dateText(localDateOf(node.closed_at), today)}` : '';
+  const reason = node.reason ? `: ${oneLine(node.reason)}` : '';
+  return `${word}${date}${reason}`;
+}
+
+function nodeLine(node: Node, code: string, counts: boolean, today?: LocalDate): string {
   const parts = [`${node.title} #${code}`];
   if (node.type === 'leading') {
-    if (counts) parts.push(t.result);
-    if (node.status === 'done') parts.push(t.done);
-    else if (node.status === 'failed') parts.push(t.failed(node.reason));
-    else if (node.status === 'dropped') parts.push(t.closed(node.reason));
+    const weight = node.weight ?? 1;
+    if (counts) parts.push(weight === 1 ? t.result : t.resultWeight(weight));
+    const word = t.nodeStatus[node.status];
+    if (node.status !== 'active' && word) parts.push(ended(word, node, today));
   }
   return parts.join(' · ');
 }
@@ -113,7 +124,7 @@ export function goalText(snapshot: Snapshot, goalId: Id, today?: LocalDate): str
 
   out.push('', `## ${t.tree}`);
   for (const { node, depth } of nodes) {
-    out.push(`${INDENT.repeat(depth)}- ${nodeLine(node, codes.get(node.id) ?? '', counts)}`);
+    out.push(`${INDENT.repeat(depth)}- ${nodeLine(node, codes.get(node.id) ?? '', counts, today)}`);
   }
   if (nodes.length === 0) out.push(t.treeEmpty);
 
@@ -134,10 +145,7 @@ function goalLines(snapshot: Snapshot, goal: GoalNode, counts: boolean, today?: 
     out.push(`${t.counter}: ${strings.badge.of(progress(snapshot, goal.id), goal.target)}`);
   }
   if (goal.status !== 'active') {
-    const word = t.goalStatus[goal.status] ?? goal.status;
-    const date = goal.closed_at ? ` ${dateText(localDateOf(goal.closed_at), today)}` : '';
-    const reason = goal.reason ? `: ${oneLine(goal.reason)}` : '';
-    out.push(`${t.status}: ${word}${date}${reason}`);
+    out.push(`${t.status}: ${ended(t.goalStatus[goal.status] ?? goal.status, goal, today)}`);
   }
   return out;
 }

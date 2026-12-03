@@ -24,9 +24,9 @@ describe('«Для ИИ» export', () => {
         '## Дерево',
         `- Тренировки #${c(t.train)}`,
         `  - Длинные по субботам #${c(t.long)}`,
-        `- Алматы 2026 #${c(t.almaty)} · результат · готово`,
+        `- Алматы 2026 #${c(t.almaty)} · результат +3 · готово 30 ноя`,
         `- Ташкент 2027 #${c(t.tashkent)} · результат`,
-        `- Сочи 2026 #${c(t.sochi)} · результат · не вышло: травма`,
+        `- Сочи 2026 #${c(t.sochi)} · результат · не вышло 30 ноя: травма`,
         '',
         '## Дни',
         '30 ноя — Тренировки: 12 км; тяжело после перерыва',
@@ -47,7 +47,7 @@ describe('«Для ИИ» export', () => {
     w.run((c) => cmd.close(c, offer, 'done'));
     const text = goalText(w.snapshot, goal);
     expect(text).not.toMatch(/Счётчик|результат|Зачем/);
-    expect(text).toContain(`- Оффер #${codeOf(w, goal, offer)} · готово\n`);
+    expect(text).toContain(`- Оффер #${codeOf(w, goal, offer)} · готово 30 ноя\n`);
     expect(text).toContain('## Дни\n30 ноя — Оффер\n');
   });
 

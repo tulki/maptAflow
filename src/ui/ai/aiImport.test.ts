@@ -113,6 +113,48 @@ describe('answers as AIs write them', () => {
     expect(plan.add).toEqual([{ key: 0, parent: { node: t.train }, title: 'Пресс', type: 'task' }]);
   });
 
+  it('does not stop at blank lines between the пункты of «## Дерево»', () => {
+    const t = marathons();
+    const answer = [
+      '## Дерево',
+      `- Тренировки #${codeOf(t.w, t.goal, t.train)}`,
+      '',
+      '  - Интервалы',
+      '',
+      '',
+      '- Минск 2027',
+      '',
+      'Почему так:',
+      '- это пояснение',
+    ].join('\n');
+    const plan = planImport(t.w.snapshot, t.goal, answer);
+    expect(plan.add.map((n) => [n.title, n.parent])).toEqual([
+      ['Интервалы', { node: t.train }],
+      ['Минск 2027', { node: t.goal }],
+    ]);
+  });
+
+  it('skips a code that fits several nodes: it does not pick one', () => {
+    const w = new World();
+    const goal = w.goal('Цель', 10);
+    const a = w.add(goal, 'task', 'А');
+    const b = w.add(goal, 'task', 'Б');
+    // The same log with ids that end alike: «…1ba1f3» and «…2ba1f3».
+    const ids: Record<string, string> = {
+      [a]: '019ae3f2-0000-7000-8000-0000001ba1f3',
+      [b]: '019ae3f2-0000-7000-8000-0000002ba1f3',
+    };
+    w.adopt(JSON.parse(JSON.stringify(w.events).replace(/[0-9a-f-]{36}/g, (id) => ids[id] ?? id)));
+    const plan = planImport(w.snapshot, goal, '- А #ba1f3\n  - Внутри\n- Новое');
+    expect(plan.add.map((n) => n.title)).toEqual(['Новое']);
+    expect(previewLines(w.snapshot, plan)).toContain(
+      '2 строки пропущено: не нашёл, куда добавить.',
+    );
+    expect(planImport(w.snapshot, goal, '- А #1ba1f3\n  - Внутри').add).toEqual([
+      { key: 0, parent: { node: ids[a] }, title: 'Внутри', type: 'task' },
+    ]);
+  });
+
   it('skips an unknown code with its children', () => {
     const t = marathons();
     const answer = '- Что-то #ffff9999\n  - Внутри\n    - Глубже\n- Новое';
@@ -188,6 +230,7 @@ describe('reply lines', () => {
     expect(replyLines('  - Алматы #C9D0 · результат · готово')).toEqual([
       { indent: 2, code: 'c9d0', title: 'Алматы', result: true },
     ]);
+    expect(replyLines('- Минск · результат +3').map((l) => l.result)).toEqual([true]);
   });
 
   it('reads only the list under «Дерево» when there is one', () => {

@@ -19,7 +19,7 @@ export interface ReplyLine {
   indent: number;
   code?: string;
   title: string;
-  /** «· результат» after the title. */
+  /** «· результат» (or «· результат +N») after the title. */
   result: boolean;
 }
 
@@ -61,7 +61,7 @@ export function replyLines(text: string): ReplyLine[] {
     const item: ReplyLine = {
       indent: width(m[1] ?? ''),
       title: title.trim(),
-      result: marks.some((mark) => norm(mark) === t.result),
+      result: marks.some((mark) => norm(mark).startsWith(t.result)),
     };
     if (code?.[2]) item.code = code[2].toLowerCase();
     if (item.title !== '' || item.code) out.push(item);
