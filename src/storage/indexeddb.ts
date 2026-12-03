@@ -10,8 +10,9 @@
  * `wipe` clears every table in one transaction instead of deleting the
  * database: `Dexie.delete()` waits for every other open tab to close it.
  * Because a tab holding an old snapshot would write only its difference into
- * the empty tables, `append` checks that the device ID it loaded is still in
- * `meta`; after a wipe it is not, and `append` throws `StorageWipedError`.
+ * the empty tables, `append`, `putBlob` and `manifest` check that the device
+ * ID it loaded is still in `meta`; after a wipe it is not, and they throw
+ * `StorageWipedError`.
  */
 import Dexie, { type Table } from 'dexie';
 import { observe, initialClock } from '../core/hlc';
@@ -144,10 +145,7 @@ export class IndexedDbStorage implements StoragePort {
       'rw',
       [db.events, db.nodes, db.marks, db.docs, db.attachments, db.meta],
       async () => {
-        if (this.device !== undefined) {
-          const row = await db.meta.get(DEVICE_KEY);
-          if (row?.value !== this.device) throw new StorageWipedError();
-        }
+        await this.checkNotWiped();
         await db.events.bulkPut(events);
         await db.nodes.bulkPut(changed(prev.byId, snapshot.byId));
         await db.marks.bulkPut(changed(prev.marks, snapshot.marks));
@@ -171,8 +169,22 @@ export class IndexedDbStorage implements StoragePort {
     this.last = snapshot;
   }
 
+  /**
+   * Inside a transaction over `meta`: throw `StorageWipedError` when the device
+   * ID read by the last `load` is gone, i.e. another tab wiped the storage.
+   */
+  private async checkNotWiped(): Promise<void> {
+    if (this.device === undefined) return;
+    const row = await this.db.meta.get(DEVICE_KEY);
+    if (row?.value !== this.device) throw new StorageWipedError();
+  }
+
   async putBlob(id: string, blob: Blob): Promise<void> {
-    await this.db.blobs.put({ id, blob });
+    const db = this.db;
+    await db.transaction('rw', [db.blobs, db.meta], async () => {
+      await this.checkNotWiped();
+      await db.blobs.put({ id, blob });
+    });
   }
 
   async getBlob(id: string): Promise<Blob | undefined> {
@@ -181,11 +193,15 @@ export class IndexedDbStorage implements StoragePort {
 
   /** Manifest of this workspace, created on first use. */
   async manifest(create: () => Manifest): Promise<Manifest> {
-    const row = await this.db.meta.get(MANIFEST_KEY);
-    if (row) return row.value as Manifest;
-    const manifest = create();
-    await this.db.meta.put({ key: MANIFEST_KEY, value: manifest });
-    return manifest;
+    const db = this.db;
+    return db.transaction('rw', db.meta, async () => {
+      await this.checkNotWiped();
+      const row = await db.meta.get(MANIFEST_KEY);
+      if (row) return row.value as Manifest;
+      const manifest = create();
+      await db.meta.put({ key: MANIFEST_KEY, value: manifest });
+      return manifest;
+    });
   }
 
   async wipe(): Promise<void> {

@@ -24,7 +24,7 @@ export interface StoragePort {
 }
 
 /**
- * `append` refused because the storage was wiped after this instance loaded
+ * `append`, `putBlob` or `manifest` refused because the storage was wiped after this instance loaded
  * it (another tab erased everything). The caller should reload, not retry.
  */
 export class StorageWipedError extends Error {

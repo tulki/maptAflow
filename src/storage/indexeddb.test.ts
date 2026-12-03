@@ -137,6 +137,24 @@ describe('wipe', () => {
     expect(after.snapshot.byId).toEqual({});
   });
 
+  it('refuses a stale putBlob and manifest too, writing nothing', async () => {
+    const name = `db-${++n}`;
+    const { storage } = await filled(name);
+    const stale = open(name);
+    await stale.load();
+    await storage.wipe();
+    await expect(stale.putBlob('q', new Blob(['xyz']))).rejects.toThrow(StorageWipedError);
+    const create = vi.fn(() => ({ format: 'mapta' as const, version: '0.1', title: 'Обломок' }));
+    await expect(stale.manifest(create)).rejects.toThrow(StorageWipedError);
+    expect(create).not.toHaveBeenCalled();
+    const fresh = open(name);
+    await fresh.load();
+    expect(await fresh.getBlob('q')).toBeUndefined();
+    expect(
+      (await fresh.manifest(() => ({ format: 'mapta', version: '0.1', title: 'Новый' }))).title,
+    ).toBe('Новый');
+  });
+
   it('lets the wiping instance load and write again from scratch', async () => {
     const name = `db-${++n}`;
     const { storage } = await filled(name);
