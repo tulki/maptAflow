@@ -149,7 +149,7 @@ describe('answers as AIs write them', () => {
     const plan = planImport(w.snapshot, goal, '- А #ba1f3\n  - Внутри\n- Новое');
     expect(plan.add.map((n) => n.title)).toEqual(['Новое']);
     expect(previewLines(w.snapshot, plan)).toContain(
-      '2 строки пропущено: не нашёл, куда добавить.',
+      '2 строки пропущено: не нашлось, куда добавить.',
     );
     expect(planImport(w.snapshot, goal, '- А #1ba1f3\n  - Внутри').add).toEqual([
       { key: 0, parent: { node: ids[a] }, title: 'Внутри', type: 'task' },
@@ -164,7 +164,7 @@ describe('answers as AIs write them', () => {
     expect(previewLines(t.w.snapshot, plan)).toEqual([
       'Добавится 1:',
       'под «Пробежать 10 марафонов» — Новое',
-      '3 строки пропущено: не нашёл, куда добавить.',
+      '3 строки пропущено: не нашлось, куда добавить.',
     ]);
   });
 

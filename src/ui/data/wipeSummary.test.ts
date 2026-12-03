@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as cmd from '../../core/commands';
 import { emptySnapshot } from '../../core/reduce';
 import { World } from '../../core/test-utils';
+import { strings } from '../strings';
 import { wipeSummary } from './wipeSummary';
 
 describe('wipeSummary', () => {
@@ -21,5 +22,11 @@ describe('wipeSummary', () => {
 
   it('is zero for an empty workspace', () => {
     expect(wipeSummary(emptySnapshot())).toEqual({ goals: 0, days: 0 });
+  });
+
+  it('reads on the data screen as goals and days, never as events', () => {
+    expect(strings.data.summary(3, 12)).toBe('Здесь 3 цели и 12 дней с отметками.');
+    expect(strings.data.summary(1, 1)).toBe('Здесь 1 цель и 1 день с отметками.');
+    expect(strings.data.summary(0, 0)).toBe('Здесь пока пусто.');
   });
 });

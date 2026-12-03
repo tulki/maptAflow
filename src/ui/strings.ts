@@ -120,17 +120,17 @@ export const strings = {
     back: 'Назад',
     close: 'Закрыть',
     what: 'К чему идёшь?',
-    whatHint: 'Одной фразой — так, как сказал бы другу.',
+    whatHint: 'Одной фразой, своими словами — как другу.',
     whatLabel: 'Цель',
-    criterion: 'Как поймёшь, что дошёл?',
+    criterion: 'Как поймёшь, что получилось?',
     criterionHint: '«Быть начитанным» не проверишь. «100 книг» — проверишь.',
     criterionLabel: 'Критерий',
-    target: 'Счётчик до',
-    targetLabel: 'Счётчик до, число',
+    target: 'Сколько раз',
+    targetLabel: 'Сколько раз, число',
     less: 'Меньше',
     more: 'Больше',
     targetHint:
-      'Счётчик растёт, когда результат случается: забег, победа, поход в зал. Для «найти работу» поставьте 1 — тогда цифр не будет.',
+      'Счётчик растёт, когда результат случается: забег, победа, поход в зал. Для «найти работу» поставь 1 — тогда цифр не будет.',
     examples: 'Или как у других',
     examplesList: [
       { criterion: '10 официальных забегов', target: 10 },
@@ -159,14 +159,14 @@ export const strings = {
     label: 'Цели',
     newGoal: '+ Новая цель',
     data: 'Данные и копии',
-    passed: (n: number) => `Пройденное · ${n}`,
+    passed: (n: number) => `Закрытые · ${n}`,
     empty: 'Целей пока нет.',
   },
 
   home: {
     title: 'maptA',
     text: 'Дневник, где дни лежат вокруг целей.',
-    noGoals: 'Целей пока нет. Начните с одной.',
+    noGoals: 'Целей пока нет. Начни с одной.',
     newGoal: 'Новая цель',
   },
 
@@ -262,10 +262,10 @@ export const strings = {
     reopen: 'Открыть снова',
     notReached: (points: number, target: number) =>
       `Пока ${points} из ${target}. «Пройдено» станет доступно, когда засчитается ${target}: каждый раз, когда результат случается, — +1. Можно изменить счётчик.`,
-    notReachedNoCounter: '«Пройдено» станет доступно, когда результат случится: отметьте его.',
+    notReachedNoCounter: '«Пройдено» станет доступно, когда результат случится: отметь его.',
     remove: 'Удалить',
-    criterion: 'Как поймёшь, что дошёл',
-    target: 'Счётчик до',
+    criterion: 'Как поймёшь, что получилось',
+    target: 'Сколько раз',
     why: 'Зачем',
     status: (status: string, reason?: string) => (reason ? `${status}: «${reason}»` : status),
   },
@@ -294,12 +294,15 @@ export const strings = {
       `Внутри ${n} ${plural(n, 'открытый результат', 'открытых результата', 'открытых результатов')} — уже засчитанное в ${plural(n, 'нём', 'них', 'них')} остаётся.`,
     saveFailed: 'Не получилось записать в браузер. Данные пока в памяти этой вкладки.',
     retry: 'Повторить',
-    merged: (added: number, conflicts: number) =>
-      `Копия загружена: добавлено ${added} ${plural(added, 'событие', 'события', 'событий')}, конфликтов: ${conflicts}.`,
-    mergedCycles: (n: number) => `Пропущено переносов по кругу: ${n}.`,
-    mergedViolations: (n: number) => `Требуют внимания: ${n} — посмотрите в «Данных».`,
-    mergedRevive: (n: number) => `Удалённое получило новое с другой копии: ${n}.`,
-    mergedFileIssues: (n: number) => `В файле пропущено записей: ${n}.`,
+    /** After «Загрузить копию»: only what the person can see or act on; no zero counts. */
+    merged: (added: number) =>
+      added > 0 ? 'Копия загружена, новое добавлено.' : 'Копия загружена: нового в ней нет.',
+    mergedCycles: (n: number) =>
+      `Пропущено переносов из копии: ${n} — иначе пункт оказался бы внутри самого себя.`,
+    mergedViolations: (n: number) => `Требуют внимания: ${n} — посмотри в «Данных».`,
+    mergedRevive: (n: number) => `К удалённому пришли правки из копии: ${n}.`,
+    mergedFileIssues: (n: number) =>
+      `Часть файла не прочиталась: ${n} ${plural(n, 'запись пропущена', 'записи пропущены', 'записей пропущено')}.`,
     removed: 'Удалено',
     undo: 'Вернуть',
   },
@@ -307,9 +310,9 @@ export const strings = {
   data: {
     title: 'Данные и копии',
     where: 'Где хранятся данные',
-    inBrowser: 'В этом браузере (IndexedDB). Сервера нет, аккаунтов нет.',
+    inBrowser: 'В этом браузере, на этом устройстве. Сервера нет, аккаунтов нет.',
     persisted: 'Браузер обещал не удалять данные.',
-    notPersisted: 'Браузер может удалить данные при нехватке места — сохраняйте копии.',
+    notPersisted: 'Браузер может удалить данные при нехватке места — сохраняй копии.',
     persistUnknown: 'Браузер не сообщает, сохранит ли данные.',
     copies: 'Копии',
     saveCopy: 'Сохранить копию (.mapta)',
@@ -324,7 +327,11 @@ export const strings = {
       [goal, on && `удалено ${on}`, `${days} дн.`].filter(Boolean).join(' · '),
     restore: 'Вернуть',
     restored: (title: string) => `Возвращено: ${title}`,
-    events: (n: number) => `Событий в журнале: ${n}`,
+    /** What is kept here: «Здесь 3 цели и 12 дней с отметками.» */
+    summary: (goals: number, days: number) =>
+      goals === 0 && days === 0
+        ? 'Здесь пока пусто.'
+        : `Здесь ${goals} ${plural(goals, 'цель', 'цели', 'целей')} и ${days} ${plural(days, 'день', 'дня', 'дней')} с отметками.`,
   },
 
   /** «Стереть всё на этом устройстве» (TZ §7.9). */
@@ -363,7 +370,7 @@ export const strings = {
     reopened: (title: string) => `Открыто снова: ${title}`,
     goalCreated: (title: string) => `Новая цель: ${title}`,
     copied: 'Скопировано',
-    copyFailed: 'Не получилось скопировать — выделите текст и скопируйте вручную.',
+    copyFailed: 'Не получилось скопировать — выдели текст и скопируй вручную.',
   },
 
   /** The reason sheet: «Не вышло» of a result on a day; «Отпустить» a result or a goal. */
@@ -416,7 +423,7 @@ export const strings = {
     copy: 'Скопировать',
     paste: 'Вставить ответ',
     answer: 'Ответ ИИ',
-    answerHint: 'Вставьте ответ целиком — maptA возьмёт из него только новые пункты.',
+    answerHint: 'Вставь ответ целиком — maptA возьмёт из него только новые пункты.',
     add: 'Добавить',
     cancel: 'Отмена',
     /** The export, line by line. */
@@ -524,7 +531,7 @@ export const strings = {
     under: (parent: string, titles: string[]) => `под «${parent}» — ${titles.join(', ')}`,
     nothingNew: 'В ответе нет новых пунктов.',
     skippedUnknown: (n: number) =>
-      `${n} ${plural(n, 'строка пропущена', 'строки пропущено', 'строк пропущено')}: не нашёл, куда добавить.`,
+      `${n} ${plural(n, 'строка пропущена', 'строки пропущено', 'строк пропущено')}: не нашлось, куда добавить.`,
     skippedClosed: (n: number, title: string) =>
       `${n} ${plural(n, 'строка пропущена', 'строки пропущено', 'строк пропущено')}: «${title}» уже закрыт, внутрь не добавляю.`,
     skippedNoNest: (n: number, title: string) =>

@@ -23,6 +23,7 @@ export function DataScreen() {
   const [wiping, setWiping] = createSignal(false);
   const s = () => app.store.snapshot();
   const removed = () => removedNodes(s(), app.store.events());
+  const summary = () => wipeSummary(s());
   const restore = (id: string, title: string) =>
     void app.commands.restore(id).then((r) => {
       pushToast({ text: r.ok ? strings.data.restored(title) : refusalText(r.error) });
@@ -42,7 +43,7 @@ export function DataScreen() {
               ? strings.data.notPersisted
               : strings.data.persistUnknown}
         </p>
-        <p class="hint">{strings.data.events(app.store.events().length)}</p>
+        <p class="hint">{strings.data.summary(summary().goals, summary().days)}</p>
       </section>
 
       <section class="stack" aria-labelledby="data-copies">
@@ -117,7 +118,7 @@ export function DataScreen() {
       </section>
 
       <Show when={wiping()}>
-        <WipeSheet summary={wipeSummary(s())} onClose={() => setWiping(false)} />
+        <WipeSheet summary={summary()} onClose={() => setWiping(false)} />
       </Show>
     </main>
   );
