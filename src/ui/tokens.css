@@ -196,6 +196,10 @@
   --bar-h: 4px;
   --bar-wide-max: 420px;
   --content-width: 720px;
+  /* The goal column (head, day bar, list): the map still takes the whole place. */
+  --goal-column-max: 960px;
+  /* The meta line of a row never takes more than this: a long reason wraps, the title keeps room. */
+  --tree-meta-max: 45%;
   --sidebar-width: 280px;
   --sidebar-min: 220px;
   --panel-min: 320px;

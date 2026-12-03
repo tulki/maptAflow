@@ -948,6 +948,13 @@ body {
   padding: var(--space-6) var(--column-pad);
 }
 
+/* On a wide screen the list keeps its meta near the titles: the column of a
+   goal stops at --goal-column-max, left-aligned. The map is not limited. */
+.goal-view:not(.goal-view--map) > * {
+  width: 100%;
+  max-width: var(--goal-column-max);
+}
+
 .goal-view__head {
   display: flex;
   align-items: flex-end;
@@ -1129,6 +1136,7 @@ body {
   justify-content: flex-end;
   align-items: baseline;
   gap: var(--space-2);
+  max-width: var(--tree-meta-max);
   margin-left: auto;
 }
 
