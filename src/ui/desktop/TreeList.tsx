@@ -6,7 +6,7 @@ import { useApp } from '../context';
 import { dayMark } from '../days/days';
 import { shownDay } from '../days/dayView';
 import { added, indent, outdent, type AddState } from '../goal/inlineAdd';
-import { faceOf, glyphOf, glyphWords, hasCounter, isCounted, kindOf, metaOf } from '../goal/look';
+import { faceOf, glyphOf, glyphWords, hasCounter, kindOf, metaOf } from '../goal/look';
 import { canHoldSteps, flattenTree } from '../goal/tree';
 import { refusalText, strings } from '../strings';
 import { pushToast } from '../toasts';
@@ -162,12 +162,11 @@ function NodeRow(props: { id: Id; depth: number; selected: boolean; onSelect: ()
   const app = useApp();
   const node = () => app.store.snapshot().byId[props.id];
   const day = () => {
-    const date = shownDay();
-    return date ? dayMark(app.store.snapshot(), props.id, date) : undefined;
+    return dayMark(app.store.snapshot(), props.id, shownDay());
   };
   const glyph = () => {
     const n = node();
-    return n ? glyphOf(n, day() !== undefined, isCounted(app.store.snapshot(), n.id)) : undefined;
+    return n ? glyphOf(n, day() !== undefined) : undefined;
   };
   const meta = () => metaOf(app.store.snapshot(), props.id, day());
 

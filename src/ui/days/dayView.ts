@@ -1,32 +1,33 @@
 /**
- * Day view (simplified UI, item 10): a date with ← → above the map and the
- * list. Off by default; when on, the nodes marked that day are lit. View
- * state of this visit, not data.
+ * The day shown (simplified UI, item 10): a date with ← → above the map and
+ * the list, today by default. Always on: the glyphs of the nodes marked
+ * that day are filled. View state of this visit, not data.
  */
 import { createSignal } from 'solid-js';
 import type { LocalDate } from '../../core/model';
 import { addDays } from '../../core/time';
 import { today } from '../context';
 
-const [dayOn, setDayOn] = createSignal(false);
-const [dayDate, setDayDate] = createSignal<LocalDate>(today());
+/** A day other than today, or `null`: today, whatever the date is now. */
+const [picked, setPicked] = createSignal<LocalDate | null>(null);
 
-export { dayDate, dayOn };
+/** The day whose marks fill the glyphs on the map and in the list. */
+export const shownDay = (): LocalDate => picked() ?? today();
 
-/** The date lit on the map and in the list, or `undefined` when day view is off. */
-export const shownDay = (): LocalDate | undefined => (dayOn() ? dayDate() : undefined);
+/** Is the day shown today? */
+export const isToday = (): boolean => shownDay() === today();
 
-export function toggleDay(): void {
-  setDayOn(!dayOn());
-}
-
-/** Turn day view on at `date` (a click on a date in the panel). */
+/** Show `date` (a click on a date in the panel). */
 export function showDay(date: LocalDate): void {
-  setDayDate(date);
-  setDayOn(true);
+  setPicked(date === today() ? null : date);
 }
 
-/** ← and →: the day before or after, day view on. */
+/** ← and →: the day before or after. */
 export function shiftDay(days: number): void {
-  showDay(addDays(dayDate(), days));
+  showDay(addDays(shownDay(), days));
+}
+
+/** «Сегодня»: back to today. */
+export function showToday(): void {
+  setPicked(null);
 }

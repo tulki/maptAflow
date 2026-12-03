@@ -385,16 +385,7 @@ body {
   color: var(--ink);
 }
 
-.glyph__check {
-  stroke: var(--paper);
-  stroke-width: var(--glyph-line);
-}
-
-.glyph__dot {
-  fill: var(--accent);
-}
-
-.glyph--done .glyph__shape {
+.glyph--marked .glyph__shape {
   fill: var(--accent);
   stroke: var(--accent);
 }
@@ -1786,7 +1777,7 @@ body {
   color: var(--accent);
 }
 
-/* The date of day view: ← date →. */
+/* The day shown: ← date →, and «Сегодня» when it is another day. */
 .day-bar {
   display: inline-flex;
   align-items: center;
@@ -1795,7 +1786,7 @@ body {
 }
 
 .day-bar__arrow,
-.day-bar__date {
+.day-bar__today {
   min-height: var(--touch);
   padding: 0 var(--space-3);
   border: var(--border-width) solid var(--line-2);
@@ -1812,14 +1803,21 @@ body {
   padding: 0;
 }
 
-.day-bar__date[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-wash);
+.day-bar__date {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  padding: 0 var(--space-2);
+  font-size: var(--fs-small);
+  color: var(--ink);
+}
+
+.day-bar__today {
   color: var(--accent);
 }
 
 .day-bar__arrow:hover,
-.day-bar__date:hover {
+.day-bar__today:hover {
   border-color: var(--accent-border);
 }
 
@@ -1865,14 +1863,6 @@ body {
 
 .tree-icon--button:hover .glyph__shape {
   stroke: var(--accent);
-}
-
-.glyph--day .glyph__shape {
-  stroke: var(--accent);
-}
-
-.glyph--day .glyph__dot {
-  fill: var(--accent);
 }
 
 /* Panel: kind and ✕ on top; «Отметить» with its line; the days. */

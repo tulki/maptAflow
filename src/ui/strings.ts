@@ -187,8 +187,7 @@ export const strings = {
     label: 'День',
     prev: 'Предыдущий день',
     next: 'Следующий день',
-    show: (date: string) => `${date}: показать отметки дня`,
-    hide: (date: string) => `${date}: выключить вид дня`,
+    today: 'Сегодня',
   },
 
   /** The line of the days that tells a result did not happen. */
@@ -338,11 +337,23 @@ export const strings = {
 
   /** The node's mono line and glyph words (ui/goal/look.ts, docs/design/v3). */
   look: {
-    counts: (weight: number) => `+${weight} к цели`,
     failed: (reason: string) => `не вышло · ${reason}`,
-    day: (count: number, text?: string) => (text ? `×${count} · ${text}` : `×${count}`),
+    /** The approaches of the day shown, when more than one. */
+    times: (count: number) => `×${count}`,
+    /**
+     * Under a result of a goal with a counter: how many times it happened —
+     * «засчитано 5», «засчитано 3 дек» if once — and «по +3» when it gives more.
+     */
+    counted: (count: number, last: string | undefined, weight: number): string => {
+      const total =
+        count === 0 ? '' : count === 1 && last ? `засчитано ${last}` : `засчитано ${count}`;
+      const each = weight === 1 ? '' : `по +${weight}`;
+      return [total, each].filter(Boolean).join(' · ');
+    },
+    /** Under a counted result of a goal without a counter: no numbers, only the date. */
+    countedOn: (last: string) => `засчитано ${last}`,
     /** For screen readers, next to a glyph that is only a picture. */
-    status: { done: 'засчитан', failed: 'не вышло' },
+    status: { marked: 'есть отметка в этот день', failed: 'не вышло' },
   },
 
   /**

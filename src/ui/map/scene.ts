@@ -19,7 +19,7 @@ import type { Camera } from './camera';
 import { dashes, roundedRectPoints } from './dash';
 import type { DayMark } from '../days/days';
 import type { GoalBadge } from '../goal/badge';
-import { faceOf, glyphOf, isCounted, metaOf, type Glyph } from '../goal/look';
+import { faceOf, glyphOf, metaOf, type Glyph } from '../goal/look';
 import { curve, isInside, type MapItem, type MapLayout } from './layout';
 import type { MapTheme, Metrics, Palette } from './theme';
 
@@ -456,8 +456,7 @@ export class MapScene {
     const { shape, state } = glyph;
     let fill = p.paper;
     let stroke = p.ink;
-    if (state === 'day') stroke = p.accent;
-    if (state === 'done') fill = stroke = p.accent;
+    if (state === 'marked') fill = stroke = p.accent;
     if (state === 'failed') {
       fill = p.signalSoft;
       stroke = p.signal;
@@ -471,17 +470,10 @@ export class MapScene {
     g.fill(fill).stroke({ width: line, color: stroke, join: 'round' });
 
     const at = (x: number, y: number): [number, number] => [cx + (x - 10) * k, cy + (y - 10) * k];
-    if (state === 'done') {
-      g.moveTo(...at(6.2, 10.3))
-        .lineTo(...at(8.8, 12.9))
-        .lineTo(...at(14, 7.3))
-        .stroke({ width: line, color: p.paper, cap: 'round', join: 'round' });
-    } else if (state === 'failed') {
+    if (state === 'failed') {
       g.moveTo(...at(6.8, 10))
         .lineTo(...at(13.2, 10))
         .stroke({ width: line, color: p.signal, cap: 'round' });
-    } else if (state === 'day') {
-      g.circle(cx, cy, 2.2 * k).fill(p.accent);
     }
   }
 
@@ -577,7 +569,7 @@ export class MapScene {
     // A node of the tree: glyph, title and a mono line, on paper.
     const node = model.snapshot.byId[item.id as Id] as Node;
     const day = model.day.get(node.id);
-    const look = glyphOf(node, day !== undefined, isCounted(model.snapshot, node.id));
+    const look = glyphOf(node, day !== undefined);
     const face = faceOf(node);
     const meta = metaOf(model.snapshot, node.id, day);
 
@@ -586,10 +578,7 @@ export class MapScene {
     const size = face === 'count' ? m.fsResult : m.fsStep;
     const weight = face === 'count' ? m.fwResult : m.fwStep;
     const family = face === 'count' ? fonts.count : fonts.text;
-    let colour = p.ink;
-    // Only the glyph says «counted»; the title dims for an old «Готово» as before.
-    if (node.type === 'leading' && node.status === 'done') colour = p.ink2;
-    if (day) colour = p.accent;
+    const colour = day ? p.accent : p.ink;
 
     const title = this.text(
       this.fit(node.title, size, weight, max, family),
