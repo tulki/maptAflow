@@ -711,7 +711,8 @@ export class MapScene {
     const size = face === 'count' ? m.fsResult : m.fsStep;
     const weight = face === 'count' ? m.fwResult : m.fwStep;
     const family = face === 'count' ? fonts.count : fonts.text;
-    const colour = day ? p.accent : p.ink;
+    // A day with only «Не вышло» is not a marked day: the title stays ink, as in the list.
+    const colour = day && !day.missed ? p.accent : p.ink;
 
     const title = this.text(
       this.fit(node.title, size, weight, max, family),
